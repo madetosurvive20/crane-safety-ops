@@ -2,6 +2,8 @@ import { classStanding, programStandings, type ProgramStanding } from '../certif
 import type { CertificationFile, EquipmentFile } from '../compliance/records.ts'
 import type { VerticalConfig } from '../config/schema.ts'
 import { type FieldRecords, type Tag, type WindStanding, noFieldRecords, withFieldRecords } from './field.ts'
+import { type ActionItem, actionLine } from './actions.ts'
+import { type BriefingRecords, type LiftBriefing, briefingsOn, noBriefingRecords } from './briefings.ts'
 import { type LiftPlan, type LiftRecords, liftLine, liftsOn, noLiftRecords } from './lifts.ts'
 import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from './records.ts'
 
@@ -20,8 +22,12 @@ import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from 
  *         not certified for, on that type of crane, that day;
  *   todo  to be done before or soon: the shift inspection of a crane assigned
  *         today, an inspection coming due, a certification about to expire,
- *         wind near the limit or a reading with no limit to judge it by;
- *   note  worth knowing: a deficiency being watched.
+ *         wind near the limit or a reading with no limit to judge it by; the
+ *         lift briefing at a crane assigned today, and each person assigned
+ *         to it who has not signed in; a corrective action with no owner, or
+ *         past its due date;
+ *   note  worth knowing: a deficiency being watched; a person refused at a
+ *         lift briefing; a corrective action coming due.
  *
  * The board advises nothing and clears nothing; it shows what the records say.
  */
@@ -76,6 +82,8 @@ export interface CraneRow {
   wind: WindStanding
   /** The lifts planned on it for the day. */
   lifts: LiftPlan[]
+  /** The lift briefings held at it that day; null where the company keeps none. */
+  briefings: LiftBriefing[] | null
   assigned: AssignedPerson[]
   /** Whether today's shift inspection is on record; null where none is asked (not assigned today, or not to be used). */
   shift_inspected: boolean | null
@@ -137,7 +145,11 @@ export function checkRole(vertical: VerticalConfig, roleId: string, equipmentTyp
 /** The assignments in force on `day`: on that day and not cancelled. */
 export const inForceOn = (assignments: Assignment[], day: string) => assignments.filter((a) => a.work_date === day && !a.cancelled)
 
-export function morningBoard(vertical: VerticalConfig, day: string, files: { equipment: EquipmentFile[]; people: CertificationFile[]; assignments: Assignment[]; field?: FieldRecords; lifts?: LiftRecords }): Board {
+export function morningBoard(
+  vertical: VerticalConfig,
+  day: string,
+  files: { equipment: EquipmentFile[]; people: CertificationFile[]; assignments: Assignment[]; field?: FieldRecords; lifts?: LiftRecords; briefings?: BriefingRecords; actions?: ActionItem[] },
+): Board {
   const cfg = vertical.equipment_records
   if (!cfg) throw new Error(`${vertical.identity.industry_name} keeps no equipment records.`)
   const asg = assignmentsOf(vertical)
@@ -146,6 +158,8 @@ export function morningBoard(vertical: VerticalConfig, day: string, files: { equ
   const today = inForceOn(files.assignments, day)
   const field = files.field ?? noFieldRecords()
   const lifts = files.lifts ?? noLiftRecords()
+  const briefingRecords = files.briefings ?? noBriefingRecords()
+  const actions = cfg.corrective_actions ? (files.actions ?? []) : []
   const items: BoardItem[] = []
   const add = (level: Level, equipment_number: string | null, worker_number: string | null, text: string) => items.push({ level, equipment_number, worker_number, text })
 
@@ -183,6 +197,27 @@ export function morningBoard(vertical: VerticalConfig, day: string, files: { equ
       if (!shift_inspected) add('todo', number, null, `${number}: no ${shift.title.toLowerCase()} on record today; it is made before the ${word} is used (${shift.authority}).`)
     }
 
+    // Today's lift briefing, and who has not signed in to it.
+    const held = cfg.lift_briefing ? briefingsOn(briefingRecords, number, day) : []
+    if (cfg.lift_briefing && isAssigned && standing.usable) {
+      if (!held.length) add('todo', number, null, `${number}: no lift briefing on record today; it is held before the first lift, with everyone working it (${cfg.lift_briefing.authority}).`)
+      else {
+        const signed = new Set(held.flatMap((b) => b.sign_ins.map((x) => x.worker_number)))
+        for (const p of assigned.filter((x) => !x.check.problem && !signed.has(x.assignment.worker_number))) {
+          add('todo', number, p.assignment.worker_number, `${p.assignment.worker_name} (${p.assignment.worker_number}), ${p.role_title.toLowerCase()} on ${number}, has not signed in to today's lift briefing.`)
+        }
+      }
+    }
+    for (const r of held.flatMap((b) => b.refusals)) {
+      add('note', number, r.worker_number, `${number}: a sign-in to the lift briefing was refused: ${r.reasons.join('; ')}.`)
+    }
+
+    // Its corrective actions that are unowned, overdue or coming due.
+    for (const a of actions.filter((x) => x.equipment_number === number)) {
+      const line = actionLine(cfg.corrective_actions!, a, day, field.time_zone)
+      if (line) add(line.level, number, null, `${number}: ${line.text}`)
+    }
+
     // Each person assigned to it.
     for (const p of assigned) {
       const a = p.assignment
@@ -195,11 +230,29 @@ export function morningBoard(vertical: VerticalConfig, day: string, files: { equ
 
     const mine = items.slice(first)
     const level: CraneRow['level'] = mine.length ? mine.map((i) => i.level).sort((x, y) => LEVEL_ORDER[x] - LEVEL_ORDER[y])[0]! : 'ok'
-    return { number, type: file.equipment.type, type_title: typeOf(cfg, file.equipment.type)?.title ?? file.equipment.type, description: file.equipment.description, standing, tags, wind, lifts: planned, assigned, shift_inspected, level }
+    return {
+      number,
+      type: file.equipment.type,
+      type_title: typeOf(cfg, file.equipment.type)?.title ?? file.equipment.type,
+      description: file.equipment.description,
+      standing,
+      tags,
+      wind,
+      lifts: planned,
+      briefings: cfg.lift_briefing ? held : null,
+      assigned,
+      shift_inspected,
+      level,
+    }
   })
 
   // An assignment to a crane that is not on record.
   const known = new Set(files.equipment.map((f) => f.equipment.number))
+  // Corrective actions that are on no crane on the board.
+  for (const a of actions.filter((x) => !x.equipment_number || !known.has(x.equipment_number))) {
+    const line = actionLine(cfg.corrective_actions!, a, day, field.time_zone)
+    if (line) add(line.level, a.equipment_number, null, `${a.equipment_number ? `${a.equipment_number}: ` : ''}${line.text.charAt(0).toUpperCase()}${line.text.slice(1)}`)
+  }
   for (const a of today.filter((x) => !known.has(x.equipment_number))) add('stop', a.equipment_number, a.worker_number, `${a.worker_name} (${a.worker_number}) is assigned to ${a.equipment_number}, which is not on record as a ${word}.`)
 
   // Everyone's certifications under the programs the roles name, expiring soon.

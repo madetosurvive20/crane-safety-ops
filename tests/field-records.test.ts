@@ -66,6 +66,7 @@ describe('a tag', () => {
       'stop: MC-204 is assigned today (operator Morgan Operator, rigger Sky Hoister, rigger Casey Rigger) and is not to be used. Tagged out of service Dec 17, 2026, 08:30 AM CST by Morgan Operator: "Outrigger pad cracked through." (tag at Cab controls). Only a person designated to take tags off may remove it (29 CFR 1926.1417(f)).',
       'todo: MC-204: Monthly inspection due by 2026-12-20.',
       'todo: MC-204: Wind read Dec 17, 2026, 07:06 AM CST from a handheld anemometer: 22 mph gusting 26 mph, 87% of its limit of 30 mph (Example Cranes TS-40 load chart, wind notes, page 2); the company marks 80% and over as a caution.',
+      'todo: MC-204: corrective action raised 2026-12-17 by Casey Rigger has no owner yet: "Two of the tag lines in the Riverside gang box are frayed".',
       'note: MC-204: critical lift today ("Rooftop air handling unit 1, set on its curb" at Riverside, 410 River Road (made up), 79.9% of the chart), planned by Lou Competent and approved by Sam Supervisor.',
     ])
     // The shift inspection is not asked for while the crane is not to be used.

@@ -122,7 +122,7 @@ describe('the morning board', () => {
     expect(res.status).toBe(200)
     const t = text(await res.text())
     expect(t).toContain('Morning board')
-    expect(t).toContain('4 stop 4 to do 2 notes')
+    expect(t).toContain('4 stop 7 to do 4 notes')
     expect(t).toContain('Casey Rigger (E-208) is assigned as rigger on MC-204 and cannot work as one today: stopped from Qualified rigger service since 2026-12-16.')
     expect(t).toContain('TC-2: Monthly inspection overdue since 2026-11-12')
     expect(t.indexOf('Stop: not to work until put right')).toBeLessThan(t.indexOf('To do'))

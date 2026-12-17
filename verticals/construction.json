@@ -3140,6 +3140,81 @@
       "power_lines": {
         "authority": "29 CFR 1926.1408 and its Table A"
       }
+    },
+    "lift_briefing": {
+      "authority": "the company's lift briefing procedure; 29 CFR 1926.1431 (the meeting before people are hoisted) and 1926.1408 (the planning meeting when power lines are near)",
+      "topics": [
+        {
+          "id": "the_lift",
+          "title": "The lift: what is lifted, its weight, the radius and its share of the chart",
+          "required": "lift_planned"
+        },
+        {
+          "id": "rigging",
+          "title": "Rigging: the hitch, the gear and its inspection, tag lines",
+          "required": "always"
+        },
+        {
+          "id": "signals",
+          "title": "Signals: who gives them, by hand or radio, and that anyone may signal stop",
+          "required": "always"
+        },
+        {
+          "id": "swing_area",
+          "title": "The swing area: barricades, and no one under the load",
+          "required": "always"
+        },
+        {
+          "id": "ground",
+          "title": "Ground, mats, and outriggers or tracks",
+          "required": "lift_planned"
+        },
+        {
+          "id": "weather",
+          "title": "Wind and weather: this crane's limit and today's readings",
+          "required": "always"
+        },
+        {
+          "id": "power_lines",
+          "title": "Power lines: where they are, the distance kept, and who watches it",
+          "required": "power_lines"
+        },
+        {
+          "id": "personnel",
+          "title": "Hoisting people: the platform, its trial lift, and fall protection",
+          "required": "personnel"
+        },
+        {
+          "id": "emergency",
+          "title": "If something goes wrong: stopping, lowering the load, calling for help",
+          "required": "always"
+        }
+      ],
+      "other_roles": [
+        {
+          "id": "in_area",
+          "title": "Works in the swing area or near the load"
+        },
+        {
+          "id": "hoisted",
+          "title": "To be hoisted in a personnel platform"
+        }
+      ],
+      "led_by": [
+        "lift_plan_approver",
+        "competent_crane_inspector",
+        "qualified_crane_inspector"
+      ],
+      "requires_assignment": true
+    },
+    "corrective_actions": {
+      "authority": "the company's corrective action procedure; 29 CFR 1926.1412 (a deficiency that is a hazard is corrected before the crane is used)",
+      "verified_by": [
+        "qualified_crane_inspector",
+        "competent_crane_inspector",
+        "lift_plan_approver"
+      ],
+      "due_soon_days": 3
     }
   }
 }

@@ -2,10 +2,13 @@ import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
 import type { Db } from '../db/client.ts'
 import { assignCrane, cancelAssignment } from '../db/assignments.ts'
 import { recordAssembly, recordInspection, registerEquipment } from '../db/equipment.ts'
+import { raiseAction, updateAction } from '../db/actions.ts'
+import { SignInRefused, holdBriefing, signIn } from '../db/briefings.ts'
 import { clearTag, logWind, setWindLimit, tagOut } from '../db/field.ts'
 import * as held from '../db/held.ts'
 import { approveLiftPlan, checkLoadChart, enterLoadChart, planLift } from '../db/lifts.ts'
 import { syncTenant, syncVertical } from '../db/sync.ts'
+import { SIGN_IN_STATEMENT } from '../equipment/briefings.ts'
 import type { ChartRow, LiftInputs } from '../equipment/lifts.ts'
 import { addDays, startOfDay } from '../export/dates.ts'
 
@@ -38,6 +41,18 @@ import { addDays, startOfDay } from '../export/dates.ts'
  * yesterday; tomorrow's second unit is critical too, and not yet approved.
  * MC-310 has a chart entered and not yet checked. The charts' figures are
  * made up, and are no manufacturer's.
+ *
+ * This morning's lift briefings: at TC-1, led by its operator, where the
+ * signal person has not yet signed in; at MC-204, led by the lift supervisor,
+ * where Casey Rigger tried to sign in as a rigger from their own phone and was
+ * refused (stopped from rigging work yesterday), and a roofing subcontractor
+ * signed in as working near the load.
+ *
+ * Corrective actions: MC-310's hydraulic hose, a day overdue; LC-150's hoist
+ * rope, due in 2 days; TC-1's counterweight rust, done and waiting for a
+ * second person to verify it; a check of the other tower crane's
+ * anti-two-block switch, done and verified; and frayed tag lines Casey
+ * reported this morning, with no owner yet.
  *
  * Every name, number and company is made up.
  */
@@ -179,7 +194,7 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
   // MC-310: a hydraulic leak found 2 days ago.
   await mobile('MC-310', 'telescopic_swing_cab', 'TS-60', 'EC-60-0218', '60-ton telescopic crane')
   await inspect('MC-310', { kind: 'annual', inspected_on: d(-150), ...PAT, items: answers('annual', 'telescopic_swing_cab') })
-  await inspect('MC-310', {
+  const leak = await inspect('MC-310', {
     kind: 'monthly',
     inspected_on: d(-2),
     ...LOU,
@@ -221,7 +236,7 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
   await logWind(db, p, { equipment_number: 'MC-204', read_at: clock(0, 7.1), speed_mph: 22, gust_mph: 26, source: 'handheld', note: 'Read at the setup, roof level.', recorded_by: 'Morgan Operator', now })
   const old = await tagOut(db, p, { equipment_number: 'TC-1', tagged_at: clock(-20, 7.5), reason: 'Anti-two-block alarm does not sound when tested.', tag_location: 'Cab controls', tagged_by: 'Avery Director', recorded_by: 'Avery Director', now })
   await clearTag(db, p, { tag_id: old, what_was_done: 'Replaced the anti-two-block limit switch; tested three times, alarm and lockout work.', cleared_by: 'Pat Inspector', cleared_by_title: 'Crane Inspector', recorded_by: 'Pat Inspector', now: clock(-19, 10) })
-  await tagOut(db, p, { equipment_number: 'LC-150', tagged_at: clock(-1, 15.5), reason: 'Boom hoist rope: broken wires at the drum end.', tag_location: 'Cab door and boom hoist drum', tagged_by: 'Jesse Operator', recorded_by: 'Jesse Operator', now })
+  const rope = await tagOut(db, p, { equipment_number: 'LC-150', tagged_at: clock(-1, 15.5), reason: 'Boom hoist rope: broken wires at the drum end.', tag_location: 'Cab door and boom hoist drum', tagged_by: 'Jesse Operator', recorded_by: 'Jesse Operator', now })
 
   // ── load charts and lift plans ────────────────────────────────────────────
   const ts40 = await enterLoadChart(db, p, {
@@ -280,6 +295,111 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
     attestation: statement,
     recorded_by: 'Lou Competent',
     now: clock(0, 8),
+  })
+
+  // ── this morning's lift briefings ─────────────────────────────────────────
+  const all = (na: string[] = []) => Object.fromEntries(cfg.lift_briefing!.topics.map((t) => [t.id, na.includes(t.id) ? 'not_applicable' : 'covered']))
+  const leaderStatement = 'I led this briefing and covered what is marked covered.'
+  const tc1 = await holdBriefing(db, p, {
+    equipment_number: 'TC-1',
+    briefing_date: day,
+    led_by: 'Avery Director',
+    led_by_title: 'Operator',
+    topics: all(['the_lift', 'ground', 'power_lines', 'personnel']),
+    note: 'Steel picks for level 6. No planned lift today; each pick is under 40% of the chart.',
+    attestation: leaderStatement,
+    recorded_by: 'Avery Director',
+    today: day,
+    now: clock(0, 6.9),
+  })
+  const byLeader = (briefing_id: string, leader: string, worker_number: string, role: string, at: number) =>
+    signIn(db, p, { briefing_id, person_name: '', worker_number, role, signed_how: 'by_leader', statement: SIGN_IN_STATEMENT.by_leader, recorded_by: leader, on: day, now: clock(0, at) })
+  await byLeader(tc1, 'Avery Director', 'E-201', 'operator', 6.95)
+  await byLeader(tc1, 'Avery Director', 'E-202', 'rigger', 6.97)
+  const mc204 = await holdBriefing(db, p, {
+    equipment_number: 'MC-204',
+    briefing_date: day,
+    led_by: 'Lou Competent',
+    led_by_title: 'Lift Supervisor',
+    topics: all(['personnel']),
+    note: 'Walked the street side with the spotter; warning line set at 20 ft.',
+    attestation: leaderStatement,
+    recorded_by: 'Lou Competent',
+    today: day,
+    now: clock(0, 7.25),
+  })
+  await byLeader(mc204, 'Lou Competent', 'E-206', 'operator', 7.3)
+  await byLeader(mc204, 'Lou Competent', 'E-205', 'rigger', 7.32)
+  try {
+    await signIn(db, p, { briefing_id: mc204, person_name: 'Casey Rigger', worker_number: 'E-208', role: 'rigger', signed_how: 'own_account', statement: SIGN_IN_STATEMENT.own_account, recorded_by: 'Casey Rigger', on: day, now: clock(0, 7.35) })
+  } catch (e) {
+    if (!(e instanceof SignInRefused)) throw e
+  }
+  await signIn(db, p, {
+    briefing_id: mc204,
+    person_name: 'Quinn Roofer',
+    employer: 'Example Roofing (made up)',
+    role: 'in_area',
+    signed_how: 'by_leader',
+    statement: SIGN_IN_STATEMENT.by_leader,
+    recorded_by: 'Lou Competent',
+    on: day,
+    now: clock(0, 7.4),
+  })
+
+  // ── corrective actions ────────────────────────────────────────────────────
+  const raise = (on: number, hour: number, x: Omit<Parameters<typeof raiseAction>[2], 'raised_on' | 'today' | 'now'>) =>
+    raiseAction(db, p, { ...x, raised_on: d(on), today: d(on), now: clock(on, hour) })
+  const update = (action_id: string, on: number, hour: number, x: Omit<Parameters<typeof updateAction>[2], 'action_id' | 'on' | 'today' | 'now'>) =>
+    updateAction(db, p, { ...x, action_id, on: d(on), today: d(on), now: clock(on, hour) })
+  const hose = await raise(-2, 15, {
+    raised_by: 'Lou Competent',
+    source_kind: 'deficiency',
+    source_id: `${leak}:pressure_lines`,
+    finding: 'Hydraulic hose weeping at the boom hoist cylinder fitting.',
+    action: 'Replace the hose and its fitting; run the boom hoist under load and check for leaks.',
+    owner: 'Jesse Operator',
+    due_on: d(-1),
+    recorded_by: 'Lou Competent',
+  })
+  await update(hose, -1, 9, { kind: 'progress', note: 'Hose ordered from the dealer; it arrives tomorrow.', by_name: 'Jesse Operator', recorded_by: SUPERVISOR })
+  const hoist = await raise(-1, 16, {
+    raised_by: SUPERVISOR,
+    source_kind: 'tag',
+    source_id: rope,
+    finding: 'Boom hoist rope has broken wires at the drum end.',
+    recorded_by: SUPERVISOR,
+  })
+  await update(hoist, -1, 16.2, { kind: 'assigned', owner: 'Pat Inspector', due_on: d(2), action: 'Replace the boom hoist rope; inspect the drum and sheaves before the crane is used.', by_name: SUPERVISOR, recorded_by: SUPERVISOR })
+  const rust = await raise(-10, 11, {
+    raised_by: 'Lou Competent',
+    source_kind: 'deficiency',
+    source_id: `${pre1}:counterweight`,
+    finding: 'Surface rust on counterweight slab 3, no section loss.',
+    action: 'Wire-brush and paint slab 3; check it again at the next monthly inspection.',
+    owner: 'Avery Director',
+    due_on: d(4),
+    recorded_by: 'Lou Competent',
+  })
+  await update(rust, -1, 16, { kind: 'done', note: 'Brushed to bare metal and painted with two coats of primer.', by_name: 'Avery Director', recorded_by: SUPERVISOR })
+  const switchCheck = await raise(-19, 11, {
+    raised_by: 'Pat Inspector',
+    source_kind: 'tag',
+    source_id: old,
+    finding: "TC-1's anti-two-block limit switch failed in service.",
+    action: "Check TC-2's anti-two-block switch, which is from the same batch.",
+    owner: 'Lou Competent',
+    due_on: d(-12),
+    recorded_by: 'Pat Inspector',
+  })
+  await update(switchCheck, -15, 11, { kind: 'done', note: "TC-2's switch tested: it worked, but it is from the same batch, so it was replaced too.", by_name: 'Lou Competent', recorded_by: 'Lou Competent' })
+  await update(switchCheck, -14, 9, { kind: 'verified', note: 'Saw the new switch fitted and tested it three times myself.', by_name: 'Pat Inspector', by_title: 'Crane Inspector', recorded_by: 'Pat Inspector' })
+  await raise(0, 7.5, {
+    raised_by: 'Casey Rigger',
+    equipment_number: 'MC-204',
+    source_kind: 'observation',
+    finding: 'Two of the tag lines in the Riverside gang box are frayed.',
+    recorded_by: 'Casey Rigger',
   })
 }
 

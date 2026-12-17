@@ -27,8 +27,8 @@ stand that morning. Lines are grouped, most serious first:
 | Group | What puts a line there |
 |---|---|
 | **Stop**: not to work until put right | A tag on a crane. Wind at or over the crane's limit. An open hazard on a crane. A monthly or annual inspection overdue or never recorded. A crane assigned today that is not to be used. A person assigned to a role they are not certified for, on that type of crane, that day: expired, suspended, stopped from service, or owing retraining. |
-| **To do** | Today's shift inspection is not yet recorded for a crane that is assigned. An inspection is due within 7 days. An assigned person's certification expires within 30 days. Wind at 80% or more of the limit, or a reading for a crane with no limit on record. |
-| **Worth knowing** | A deficiency being watched from one inspection to the next. |
+| **To do** | Today's shift inspection is not yet recorded for a crane that is assigned. An inspection is due within 7 days. An assigned person's certification expires within 30 days. Wind at 80% or more of the limit, or a reading for a crane with no limit on record. No lift briefing yet today at a crane that is assigned and in service, or an assigned person who has not signed in to it. A corrective action with no owner, or past its due date. |
+| **Worth knowing** | A deficiency being watched from one inspection to the next. A sign-in to a lift briefing that was refused. A corrective action due within 3 days. |
 
 Below that are cards for each crane: in service, not to be used, or down in the yard; up or
 down for cranes that are erected; the shift, monthly and annual inspections; open and watched
@@ -151,6 +151,55 @@ Charts, chart rows, checks, plans and approvals are write-once and sealed (migra
 before its chart was entered, or an approval timed before its plan was made. The math is in
 `src/equipment/lifts.ts` (no database), and storage is in `src/db/lifts.ts`.
 
+### Lift briefings
+
+A lift briefing is held at each crane assigned today, before its first lift, with everyone
+working it. It is the tailgate meeting, kept as a record.
+
+- **Who leads it.** A person designated that day as a lift plan approver or a crane inspector,
+  or a person assigned to the crane that day who is still cleared for that work. A person
+  assigned to the crane but stopped from service, or whose certification has lapsed, does not
+  lead its briefing.
+- **What it covers.** The leader answers every topic in the company's list as covered or not
+  applicable; nothing is pre-filled. Some topics can't be marked "not applicable": the lift
+  itself and the ground when a lift is planned on the crane that day, power lines when a
+  planned lift has a line in reach, and hoisting people when a planned lift hoists people. The
+  lifts planned on the crane that day are linked to the briefing.
+- **Signing in.** Each person signs in from their own phone, or the leader signs them in. The
+  record says which. Anyone signing in for a role on the crane (operator, rigger, signal person)
+  is checked as an assignment is: on the roster, certified for that role on that type of crane
+  that day, and assigned to it. Others (a worker in the swing area, a person to be hoisted) give
+  their employer.
+- **Refusals stay on record.** A sign-in the rules refuse is not taken, and the refusal, with
+  its reasons, is recorded and shown on the briefing, on the person's *My day* and on the board.
+  A sign-in with a mistake in it (no role, the statement not confirmed, a second sign-in for the
+  same person) writes nothing.
+- **On the board.** A crane assigned and in service with no briefing yet is a to-do. So is
+  every assigned person, cleared for their role, who has not signed in.
+
+### Corrective actions
+
+One list of everything that needs putting right, from finding to verified fix.
+
+- **Where they come from.** An inspection deficiency, a tag, a briefing, a lift plan, or
+  something seen on site. For staff, the tracker lists every open deficiency and tag that no
+  action covers yet, with a button to raise one; the crane comes from the source.
+- **Who does what.** Anyone signed in, crew included, can report something. A manager or
+  inspector gives it an owner, a due date and what is to be done. The owner, or a manager or
+  inspector, adds progress notes and marks it done. Moving a due date needs a reason, and each
+  move stays on the history and is counted on the board.
+- **Verified by a second person.** An action is closed only when someone designated as a crane
+  inspector or lift plan approver, other than the person who marked it done, verifies it. If it
+  isn't put right, they reopen it. Cancelling an action also needs a designated person and a
+  reason.
+- **An action does not stop a crane.** A crane that is not safe to use is tagged out; the tag
+  is what stops it. An overdue action is a to-do on the board.
+
+Briefings, sign-ins, refusals, actions and their updates are write-once and sealed (migration
+`0012_briefings_and_actions`). The rules are in `src/equipment/briefings.ts` and
+`src/equipment/actions.ts` (no database), and storage is in `src/db/briefings.ts` and
+`src/db/actions.ts`.
+
 ### The app
 
 The app is a small web server with pages built on the server. It works on a phone with no
@@ -159,8 +208,8 @@ JavaScript.
 | Role | Can |
 |---|---|
 | manager | Everything an inspector can do, plus register cranes and add people to the roster |
-| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own) |
-| crew | *My day* (their assignments, whether they may work them, their certifications), the cranes, tagging a crane out, the wind log, reading lift plans and load charts |
+| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work) |
+| crew | *My day* (their assignments, whether they may work them, their certifications, today's briefing), the cranes, tagging a crane out, the wind log, reading lift plans and load charts, signing in to a lift briefing, leading one at a crane they are assigned to and cleared for, reporting something that needs putting right, and recording progress on an action they own |
 
 Security:
 
@@ -188,7 +237,10 @@ npm run demo
 The demo prints a sign-in for a manager, two inspectors, a crew member, and the manager of a
 second made-up company that sees none of the first company's records. It has a checked load
 chart, an unchecked one, an approved critical lift today and a critical lift tomorrow that is
-waiting for approval. The dates are counted
+waiting for approval. Two cranes have had their lift briefing: at one, the signal person has
+not signed in yet; at the other, a rigger stopped from service tried to sign in and was
+refused. The corrective actions include one overdue, one with no owner, one waiting to be
+verified and one verified and closed. The dates are counted
 from today, so the board always has one of each kind of line.
 
 For real use, with the data kept on disk in `./data`:
@@ -218,7 +270,8 @@ Still without screens:
 - A/D (assembly and disassembly) work records.
 
 Until then, enter these through the record functions in `src/db/` (see `src/demo/seed.ts`).
-The equipment file export does not yet include tags, wind, photos, load charts or lift plans.
+The equipment file export does not yet include tags, wind, photos, load charts, lift plans,
+briefings or corrective actions. Corrective actions can't yet carry photos.
 
 The database needs PostgreSQL 15 or later (migration 0010 uses `unique nulls not distinct`).
 
@@ -242,12 +295,20 @@ The configuration and the board cite 29 CFR 1926 Subpart CC:
 - 1926.1417(o): staying within rated capacity (the load chart)
 - 1926.1402: ground conditions
 - 1926.1408 and its Table A: power line clearance
-- 1926.1431: hoisting people (no more than 50% of rated capacity)
+- 1926.1431: hoisting people (no more than 50% of rated capacity), and the meeting held before
+  people are hoisted
+- 1926.1408: the planning meeting when power lines are near
+- 1926.1412: a deficiency that is a hazard is corrected before the crane is used
 
 The 75% critical-lift share is the made-up company's own procedure, not a federal rule or an
 ASME requirement. Set it to your company's figure. The 20 ft / 50 ft clearance choice is a
 cautious reading of 1926.1408: the app uses the larger distance unless the utility has
 confirmed the voltage.
+
+A briefing at every crane every day, its topic list and the second-person verification of a
+corrective action are also the company's own procedure. The federal rules cited above call for
+a meeting before people are hoisted and when power lines are near, and for a hazard to be
+corrected before the crane is used; they do not prescribe this form.
 
 These citations were written from memory and have not yet been checked against the current
 eCFR text. Have them checked before you rely on them.
@@ -256,9 +317,7 @@ eCFR text. Have them checked before you rely on them.
 
 These are the approved build steps that remain:
 
-1. **Daily lift briefing sign-in.** It refuses people who aren't qualified. Plus a tracker for
-   corrective actions.
-2. **AI layer.**
+1. **AI layer.**
    - Risk explanations and trends. The risk score is a published weighted formula. The AI
      explains its top three items, with links to the records.
    - Efficiency suggestions: inspection routing, qualified and available crew, renewals moved
@@ -270,4 +329,4 @@ These are the approved build steps that remain:
    - Asking questions of the records, and drafting.
    - Every AI output is recorded write-once: what it saw, what it said, and who accepted or
      dismissed it and why.
-3. **More for mobile cranes.**
+2. **More for mobile cranes.**

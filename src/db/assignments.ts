@@ -3,6 +3,8 @@ import { type Assignment, type Board, checkRole, morningBoard } from '../equipme
 import type { Db } from './client.ts'
 import { loadEquipmentFiles } from './equipment.ts'
 import { loadFieldRecords } from './field.ts'
+import { loadActions } from './actions.ts'
+import { loadBriefingRecords } from './briefings.ts'
 import { loadLiftRecords } from './lifts.ts'
 import { asTenant, insert, loadCertificationFiles, reading } from './held.ts'
 
@@ -118,5 +120,8 @@ export async function loadBoard(db: Db, scope: Scope, day: string): Promise<Boar
   const [equipment, people, assignments] = [await loadEquipmentFiles(db, tenantId), await loadCertificationFiles(db, tenantId), await loadAssignments(db, tenantId, { from: day, to: day })]
   const field = await loadFieldRecords(db, scope, { readings_from: day })
   const lifts = scope.vertical.equipment_records?.lift_planning ? await loadLiftRecords(db, scope, { plans_from: day }) : undefined
-  return morningBoard(scope.vertical, day, { equipment, people, assignments, field, lifts })
+  const cfg = scope.vertical.equipment_records
+  const briefings = cfg?.lift_briefing ? await loadBriefingRecords(db, scope, { from: day, to: day }) : undefined
+  const actions = cfg?.corrective_actions ? await loadActions(db, scope) : undefined
+  return morningBoard(scope.vertical, day, { equipment, people, assignments, field, lifts, briefings, actions })
 }

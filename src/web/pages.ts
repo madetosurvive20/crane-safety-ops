@@ -21,7 +21,7 @@ export interface Frame {
   account: Account | null
   csrf: string | null
   title: string
-  active?: 'board' | 'assign' | 'cranes' | 'lifts' | 'tag' | 'wind' | 'people' | 'me'
+  active?: 'board' | 'assign' | 'cranes' | 'lifts' | 'briefings' | 'actions' | 'tag' | 'wind' | 'people' | 'me'
   /** The company's time zone, for printing times. */
   time_zone?: string
 }
@@ -33,7 +33,7 @@ export function layout(f: Frame, body: string): string {
     ? `<nav class="nav">
         ${a.role !== 'crew' ? link('/board', 'board', 'Board') + link('/assign', 'assign', 'Assign') : ''}
         ${a.worker_number ? link('/me', 'me', 'My day') : ''}
-        ${link('/cranes', 'cranes', 'Cranes')}${link('/lifts', 'lifts', 'Lifts')}${link('/tag', 'tag', 'Tag out')}${link('/wind', 'wind', 'Wind')}
+        ${link('/cranes', 'cranes', 'Cranes')}${link('/lifts', 'lifts', 'Lifts')}${link('/briefings', 'briefings', 'Briefings')}${link('/actions', 'actions', 'Actions')}${link('/tag', 'tag', 'Tag out')}${link('/wind', 'wind', 'Wind')}
         ${a.role !== 'crew' ? link('/people', 'people', 'People') : ''}
         <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="${esc(f.csrf)}"><button class="link">Sign out</button></form>
       </nav>`
@@ -110,6 +110,18 @@ export function craneCard(c: CraneRow, timeZone = 'UTC', link = true): string {
   const status = craneStatus(c)
   const up = s.up ? '<span class="tag">Up</span>' : ''
   const shift = c.shift_inspected === null ? '' : `<li>Shift inspection today: <strong>${c.shift_inspected ? 'on record' : 'not yet'}</strong></li>`
+  const briefing = !c.briefings
+    ? ''
+    : c.briefings.length
+      ? c.briefings
+          .map((b) => {
+            const refused = b.refusals.length ? `, <span class="bad-text">${b.refusals.length} refused</span>` : ''
+            return `<li>Lift briefing ${esc(printTime(b.held_at, timeZone).replace(/^.*, (\d\d:\d\d [AP]M)/, '$1'))} by ${esc(b.led_by)}: <a href="/briefings/${esc(b.id)}">${b.sign_ins.length} signed in</a>${refused}</li>`
+          })
+          .join('')
+      : c.assigned.length && s.usable
+        ? '<li>Lift briefing today: <strong>not yet</strong></li>'
+        : ''
   const periodic = s.periodic.map((p) => `<li${p.overdue ? ' class="bad"' : ''}>${esc(p.kind.title)}: last ${esc(day(p.last))}, due ${esc(day(p.due_on))}${p.overdue ? ' — overdue' : ''}</li>`).join('')
   const open = s.open.map((d) => `<li class="${d.status === 'hazard' ? 'bad' : ''}">${d.status === 'hazard' ? 'Hazard' : 'Watched'}: ${esc(d.label)} (found ${esc(day(d.found_on))})${d.note ? ` — ${esc(d.note)}` : ''}</li>`).join('')
   const people = c.assigned.length
@@ -126,7 +138,7 @@ export function craneCard(c: CraneRow, timeZone = 'UTC', link = true): string {
   <header><h3>${link ? `<a href="/cranes/${encodeURIComponent(c.number)}">${esc(c.number)}</a>` : esc(c.number)}</h3><span class="badge ${c.level}">${LABEL[c.level]}</span></header>
   <p class="muted">${esc(c.type_title)}${c.description ? ` · ${esc(c.description)}` : ''}</p>
   <p><strong class="${status.cls}">${status.text}</strong> ${up}</p>
-  <ul class="facts">${fieldFacts(c, timeZone)}${shift}${periodic}${open}</ul>
+  <ul class="facts">${fieldFacts(c, timeZone)}${shift}${briefing}${periodic}${open}</ul>
   ${people}
 </article>`
 }
@@ -211,6 +223,22 @@ ${list}`,
   )
 }
 
+/** Where a person stands with the lift briefings at a crane today: signed in, refused, or not yet. */
+function myBriefing(c: CraneRow, workerNumber: string, timeZone: string): string {
+  if (!c.briefings) return ''
+  const time = (t: string) => esc(printTime(t, timeZone).replace(/^.*, (\d\d:\d\d [AP]M)/, '$1'))
+  const signed = c.briefings.flatMap((b) => b.sign_ins).find((x) => x.worker_number === workerNumber)
+  if (signed) return `<p class="ok-text">You signed in to the lift briefing at ${time(signed.signed_at)}.</p>`
+  const refused = c.briefings
+    .flatMap((b) => b.refusals)
+    .filter((x) => x.worker_number === workerNumber)
+    .map((r) => `<p class="bad-text">Your sign-in at ${time(r.refused_at)} was refused: ${esc(r.reasons.join('; '))}.</p>`)
+    .join('')
+  const latest = c.briefings[c.briefings.length - 1]
+  if (!latest) return '<p class="muted">No lift briefing yet today. Sign in when it is held.</p>'
+  return `${refused}<p>Lift briefing held at ${time(latest.held_at)} by ${esc(latest.led_by)}.</p><div class="actions"><a class="primary" href="/briefings/${esc(latest.id)}">Open the briefing to sign in</a></div>`
+}
+
 export function myDayPage(f: Frame, o: { day: string; board: Board; person: CertificationFile | undefined; standings: { title: string; standing: string; expires_on: string | null }[] }): string {
   const mine = o.board.cranes.flatMap((c) => c.assigned.filter((p) => p.assignment.worker_number === f.account!.worker_number).map((p) => ({ c, p })))
   const rows = mine.length
@@ -221,6 +249,7 @@ export function myDayPage(f: Frame, o: { day: string; board: Board; person: Cert
   <p>${esc(p.role_title)}${p.assignment.site ? ` · ${esc(p.assignment.site)}` : ''}</p>
   <p>${p.check.problem ? `<span class="bad-text">You cannot work as ${esc(p.role_title.toLowerCase())} today: ${esc(p.check.problem)}. Tell your supervisor.</span>` : 'You are certified for this role on this crane today.'}</p>
   ${c.standing.usable ? '' : `<p class="bad-text">This crane is not to be used: ${esc(c.standing.reasons.join(' '))}</p>`}
+  ${myBriefing(c, f.account!.worker_number!, f.time_zone ?? 'UTC')}
 </article>`,
         )
         .join('')
@@ -307,7 +336,8 @@ button.danger{background:var(--stop);border-color:var(--stop);color:#fff}
 .people .mark{font-weight:900;font-size:1.2rem;width:1.4rem;text-align:center}
 .people .good .mark{color:var(--ok)}.people .bad .mark{color:var(--stop)}.people .bad{color:var(--stop)}
 .muted{color:var(--muted);font-size:.9rem}
-.ok-text{color:var(--ok)}.bad-text{color:var(--stop)}
+.ok-text{color:var(--ok)}.bad-text{color:var(--stop)}.warn-text{color:var(--todo);font-weight:600}
+.refused{border-left:6px solid var(--stop)}.list li .actions{margin:.4rem 0 0}
 table{width:100%;border-collapse:collapse;font-size:.95rem}td,th{text-align:left;padding:.45rem .3rem;border-bottom:1px solid var(--line);vertical-align:top}
 .assignments{list-style:none;padding:0}.assignments li{background:#fff;border:1px solid var(--line);border-radius:10px;padding:.75rem;margin:.5rem 0;display:grid;gap:.5rem}
 .assignments li.cancelled{opacity:.7}
@@ -315,6 +345,7 @@ table{width:100%;border-collapse:collapse;font-size:.95rem}td,th{text-align:left
 .basis{font-size:.85rem;color:var(--muted);margin-top:1.5rem}
 .working{border-bottom:1px solid var(--line);padding:.4rem 0}.working:last-child{border-bottom:0}.working h3{font-size:1rem;margin:.2rem 0}.working ul{margin:.2rem 0;padding-left:1.1rem}
 .kv td:first-child{white-space:nowrap;width:1%}.kv td a{white-space:normal}
+.topics td:last-child{width:1%;white-space:nowrap;padding-left:.8rem}
 .scroll{overflow-x:auto}.grid td,.grid th{text-align:right;white-space:nowrap;padding:.3rem .5rem}.grid thead th{position:sticky;top:0;background:#fff}
 .rule{max-width:980px;margin:0 auto;padding:1rem;font-size:.85rem;color:var(--muted)}
 @media (min-width:700px){.nav{width:auto}}

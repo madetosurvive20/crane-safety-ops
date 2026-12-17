@@ -652,6 +652,43 @@ const EquipmentRecords = z.strictObject({
       power_lines: z.strictObject({ authority: text }),
     })
     .optional(),
+  /**
+   * The lift briefing held at a crane before its first lift of the day, and who
+   * signed in to it. A person signing in for a role on the crane is checked as
+   * an assignment is, and refused if not certified for it that day.
+   */
+  lift_briefing: z
+    .strictObject({
+      authority: text,
+      /**
+       * What a briefing covers. Each is answered "covered" or "does not apply";
+       * one that is required is answered "covered": always, or when a lift
+       * planned on the crane that day is of the kind named.
+       */
+      topics: z
+        .array(z.strictObject({ id, title: text, required: z.enum(['always', 'lift_planned', 'power_lines', 'personnel', 'critical']).default('always') }))
+        .min(1),
+      /** Roles a person may sign in for that ask no certification, e.g. working in the swing area. */
+      other_roles: z.array(z.strictObject({ id, title: text })).default([]),
+      /** The kinds of designation, one of which a person leading a briefing holds that day; a person assigned to the crane that day may lead one too. */
+      led_by: z.array(id).min(1),
+      /** A person signing in for a role on the crane is assigned to it in that role that day. */
+      requires_assignment: z.boolean().default(true),
+    })
+    .optional(),
+  /**
+   * Corrective actions: what was found, what is to be done, who owns it, by
+   * when, and a second person's check that it was done.
+   */
+  corrective_actions: z
+    .strictObject({
+      authority: text,
+      /** The kinds of designation, one of which the person verifying (or cancelling) an action holds that day. */
+      verified_by: z.array(id).min(1),
+      /** An action due within this many days is shown as coming due. */
+      due_soon_days: z.number().int().min(0).max(60).default(3),
+    })
+    .optional(),
   /** Under the title of each equipment file, e.g. the rules it is kept under. */
   citation: text.optional(),
 })
@@ -880,6 +917,16 @@ export const VerticalConfig = z
       for (const k of eq.tags?.cleared_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'tags', 'cleared_by'], `"${k}" is not one of certification_file.designation_kinds`)
       for (const k of eq.lift_planning?.chart_checked_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'lift_planning', 'chart_checked_by'], `"${k}" is not one of certification_file.designation_kinds`)
       for (const k of eq.lift_planning?.critical.approved_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'lift_planning', 'critical', 'approved_by'], `"${k}" is not one of certification_file.designation_kinds`)
+      for (const k of eq.lift_briefing?.led_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'lift_briefing', 'led_by'], `"${k}" is not one of certification_file.designation_kinds`)
+      for (const k of eq.corrective_actions?.verified_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'corrective_actions', 'verified_by'], `"${k}" is not one of certification_file.designation_kinds`)
+      if (eq.lift_briefing) {
+        const lb = eq.lift_briefing
+        if (!eq.assignments) issue(['equipment_records', 'lift_briefing'], 'a lift briefing checks people against the day\'s assignments, and there is no equipment_records.assignments')
+        for (const d of duplicates(lb.topics.map((t) => t.id))) issue(['equipment_records', 'lift_briefing', 'topics'], `duplicate id "${d}"`)
+        const roleIds = [...(eq.assignments?.roles.map((r) => r.id) ?? []), ...lb.other_roles.map((r) => r.id)]
+        for (const d of duplicates(roleIds)) issue(['equipment_records', 'lift_briefing', 'other_roles'], `"${d}" is named twice among the assignment roles and other roles`)
+        if (lb.topics.some((t) => t.required !== 'always') && !eq.lift_planning) issue(['equipment_records', 'lift_briefing', 'topics'], 'a topic is required by the lifts planned, and there is no equipment_records.lift_planning')
+      }
       const asg = eq.assignments
       if (asg) {
         for (const d of duplicates(asg.roles.map((r) => r.id))) issue(['equipment_records', 'assignments', 'roles'], `duplicate id "${d}"`)

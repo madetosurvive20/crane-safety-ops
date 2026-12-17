@@ -15,6 +15,8 @@ import { dateIn } from '../export/dates.ts'
 import { initPlatform, type Platform } from '../startup.ts'
 import { type Session, createAccount, sameSecret, sessionFor, signIn, signOut } from './accounts.ts'
 import { fieldRoute } from './field-routes.ts'
+import { actionRoute } from './action-routes.ts'
+import { briefingRoute } from './briefing-routes.ts'
 import { liftRoute } from './lift-routes.ts'
 import { HttpError, type Posted, cookies, readForm, redirect, send } from './http.ts'
 import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage } from './pages.ts'
@@ -206,6 +208,8 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res }
     if (await fieldRoute(context)) return
     if (await liftRoute(context)) return
+    if (await briefingRoute(context)) return
+    if (await actionRoute(context)) return
 
     throw new HttpError(404, 'There is no such page.')
   }
