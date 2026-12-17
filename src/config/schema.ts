@@ -595,6 +595,27 @@ const Assignments = z.strictObject({
   /** Under the board's title: the rules the assignments are checked against. */
   authority: text,
 })
+/** The factors of the risk score, each counted per open item; see src/equipment/risk.ts. */
+export const RISK_FACTOR_IDS = [
+  'tagged',
+  'hazard',
+  'inspection_overdue',
+  'wind_over',
+  'wind_caution',
+  'person_not_cleared',
+  'critical_lift_unapproved',
+  'critical_lift_approved',
+  'no_shift_inspection',
+  'no_briefing',
+  'not_signed_in',
+  'sign_in_refused',
+  'action_overdue',
+  'action_no_owner',
+  'inspection_due_soon',
+  'deficiency_watched',
+  'certification_expiring',
+] as const
+
 const EquipmentRecords = z.strictObject({
   /** What the records call a piece of equipment. */
   word: z.strictObject({ singular: text, plural: text }),
@@ -688,6 +709,21 @@ const EquipmentRecords = z.strictObject({
       /** An action due within this many days is shown as coming due. */
       due_soon_days: z.number().int().min(0).max(60).default(3),
     })
+    .optional(),
+  /**
+   * The risk score: a published, weighted count of what is open on each
+   * crane. It ranks where to look first. It clears nothing: a low score does
+   * not make a crane fit to use.
+   */
+  risk: z
+    .strictObject({
+      authority: text,
+      /** Points per item, by factor; a factor left out keeps its default. 0 leaves it out of the score. */
+      weights: z.partialRecord(z.enum(RISK_FACTOR_IDS), z.number().int().min(0).max(100)).default({}),
+      /** A crane at or over `elevated` points is marked elevated; at or over `high`, high. */
+      bands: z.strictObject({ elevated: z.number().int().min(1), high: z.number().int().min(1) }).default({ elevated: 10, high: 30 }),
+    })
+    .refine((r) => r.bands.high > r.bands.elevated, { message: 'bands.high is above bands.elevated', path: ['bands', 'high'] })
     .optional(),
   /** Under the title of each equipment file, e.g. the rules it is kept under. */
   citation: text.optional(),

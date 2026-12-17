@@ -86,13 +86,21 @@ ${alerts(o)}
 
 // ── a chart ───────────────────────────────────────────────────────────────────
 
-export function chartNewPage(f: Frame, o: Notice & { cranes: string[] }): string {
+export function chartNewPage(f: Frame, o: Notice & { cranes: string[]; read?: { id: string; unreadable: string[]; notes: string; row_problems: string[] } }): string {
+  const r = o.read
+  const fromAi = r
+    ? `<section class="card ai-card"><h2><span class="ai-mark">AI</span> Rows read from a photo</h2>
+  <p>The AI read these rows from the photo (<a href="/ai/${esc(r.id)}">its record</a>). Check every row against the manufacturer's chart before you enter it. A second, designated person checks the chart again before it can be used.</p>
+  ${r.row_problems.length ? `<p class="warn-text">${esc(r.row_problems.join('; '))}</p>` : ''}
+  ${r.unreadable.length ? `<p class="warn-text">Could not be read: ${esc(r.unreadable.join('; '))}</p>` : ''}
+  ${r.notes ? `<p class="muted">${esc(r.notes)}</p>` : ''}</section>`
+    : ''
   return layout(
     f,
     `<h1>Enter a load chart</h1>
-${alerts(o)}
+${alerts(o)}${fromAi}
 <section class="card"><form method="post" action="/charts/new" class="stack">
-  ${csrf(f)}
+  ${csrf(f)}${r ? `<input type="hidden" name="ai" value="${esc(r.id)}">` : ''}
   <label>Crane<select name="equipment_number" required><option value="">Choose a crane</option>${o.cranes.map((n) => `<option${o.values?.equipment_number === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
   <label>Configuration<input name="title" required value="${v(o, 'title')}" placeholder="e.g. Main boom, full counterweight, outriggers fully extended, 360°"></label>
   <label>Where it comes from<input name="source" required value="${v(o, 'source')}" placeholder="The manufacturer's chart, its number and page"></label>

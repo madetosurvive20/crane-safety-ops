@@ -84,7 +84,7 @@ ${recent.length ? `<section class="card"><h2>Closed or cancelled in the last 30 
 
 export function actionNewPage(
   f: Frame,
-  o: Notice & { source: { kind: string; id: string; equipment_number: string; text: string } | null; cranes: string[]; people: string[]; staff: boolean; today: string },
+  o: Notice & { source: { kind: string; id: string; equipment_number: string; text: string } | null; cranes: string[]; people: string[]; staff: boolean; today: string; ai?: boolean; drafted?: string },
 ): string {
   const src = o.source
   const owner = o.staff
@@ -96,6 +96,13 @@ export function actionNewPage(
     f,
     `<h1>${src ? 'Raise a corrective action' : 'Report something to put right'}</h1>
 ${alerts(o)}
+${
+  o.drafted
+    ? `<p class="ai-card"><span class="ai-mark">AI</span> The wording below was drafted by the AI (<a href="/ai/${esc(o.drafted)}">record</a>). Read it and change it as needed: what you record is yours.</p>`
+    : o.ai && src
+      ? `<form method="post" action="/ai/draft?source=${encodeURIComponent(src.kind)}&amp;id=${encodeURIComponent(src.id)}" class="actions">${csrf(f)}<button><span class="ai-mark">AI</span> Draft the wording</button></form>`
+      : ''
+}
 <section class="card"><form method="post" action="/actions/new${src ? `?source=${encodeURIComponent(src.kind)}&amp;id=${encodeURIComponent(src.id)}` : ''}" class="stack">
   ${csrf(f)}
   ${

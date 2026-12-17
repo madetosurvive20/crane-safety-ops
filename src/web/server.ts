@@ -16,7 +16,10 @@ import { initPlatform, type Platform } from '../startup.ts'
 import { type Session, createAccount, sameSecret, sessionFor, signIn, signOut } from './accounts.ts'
 import { fieldRoute } from './field-routes.ts'
 import { actionRoute } from './action-routes.ts'
+import { aiOn, aiRoute } from './ai-routes.ts'
 import { briefingRoute } from './briefing-routes.ts'
+import { type Advisor, demoAdvisor, noAdvisor } from '../ai/advisor.ts'
+import { anthropicAdvisor } from '../ai/anthropic.ts'
 import { liftRoute } from './lift-routes.ts'
 import { HttpError, type Posted, cookies, readForm, redirect, send } from './http.ts'
 import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage } from './pages.ts'
@@ -38,7 +41,7 @@ import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPa
 const COOKIE_NAME = 'cso_session'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 /** The forms that carry photos. */
-const UPLOADS = new Set(['/inspect', '/tag'])
+const UPLOADS = new Set(['/inspect', '/tag', '/ai/chart'])
 const LOCK_AFTER = 5
 const LOCK_MINUTES = 15
 
@@ -46,11 +49,14 @@ export interface AppOptions {
   now?: () => Date
   /** Mark the session cookie Secure (behind HTTPS). */
   secureCookies?: boolean
+  /** Who the AI questions go to. None, when left out. */
+  advisor?: Advisor
 }
 
 export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) {
   const byTenant = new Map(platforms.map((p) => [p.tenant.tenant_id, p]))
   const now = opts.now ?? (() => new Date())
+  const advisor = opts.advisor ?? noAdvisor
   const failures = new Map<string, number[]>()
   const cookieFlags = `Path=/; HttpOnly; SameSite=Lax${opts.secureCookies ? '; Secure' : ''}`
 
@@ -62,6 +68,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     title,
     active,
     time_zone: p?.tenant.time_zone ?? 'UTC',
+    ai: p ? aiOn(p) : false,
   })
   const today = (p: Platform) => dateIn(p.tenant.time_zone ?? 'UTC', now())
   const dayParam = (p: Platform, value: string | null | undefined) => (value && DAY.test(value) ? value : today(p))
@@ -89,7 +96,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     })
   }
 
-  async function route(req: IncomingMessage, res: ServerResponse, sent: Posted): Promise<void> {
+  async function route(req: IncomingMessage, res: ServerResponse, sent: Posted, outside: Outside): Promise<void> {
     const posted = sent.fields
     const url = new URL(req.url ?? '/', 'http://app.local')
     const path = url.pathname
@@ -205,31 +212,59 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
       return send(res, 200, myDayPage(frame(p, s, 'My day', 'me'), { day, board, person, standings }))
     }
 
-    const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res }
+    const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res, outside, advisor }
     if (await fieldRoute(context)) return
     if (await liftRoute(context)) return
     if (await briefingRoute(context)) return
     if (await actionRoute(context)) return
+    if (await aiRoute(context)) return
 
     throw new HttpError(404, 'There is no such page.')
   }
 
   // One request at a time reaches the database: it is one connection, and a
   // transaction is not to be interleaved with another. The form is read first,
-  // so a slow sender holds up no one.
-  let queue: Promise<unknown> = Promise.resolve()
+  // so a slow sender holds up no one; and a request waiting on the AI lets go
+  // of the database while it waits (see `outside`).
+  const lock = new Lock()
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    let release: (() => void) | null = null
     try {
       const path = new URL(req.url ?? '/', 'http://app.local').pathname
       const posted: Posted = req.method === 'POST' ? await readForm(req, UPLOADS.has(path)) : { fields: {}, files: [] }
-      const turn = queue.then(() => route(req, res, posted))
-      queue = turn.catch(() => undefined)
-      await turn
+      release = await lock.take()
+      const outside: Outside = async (work) => {
+        release!()
+        release = null
+        try {
+          return await work()
+        } finally {
+          release = await lock.take()
+        }
+      }
+      await route(req, res, posted, outside)
     } catch (e) {
       if (e instanceof HttpError) return send(res, e.status, messagePage(frame(null, null, 'Not done'), e.status === 404 ? 'Not found' : 'Not done', e.message))
       console.error(e)
       send(res, 500, messagePage(frame(null, null, 'Error'), 'Something went wrong', 'Nothing was recorded. Try again; if it keeps happening, tell the administrator.'))
+    } finally {
+      release?.()
     }
+  }
+}
+
+/** Runs `work` with the database let go, for a wait that does not touch it. */
+export type Outside = <T>(work: () => Promise<T>) => Promise<T>
+
+/** Turns at the database, first come first served. */
+class Lock {
+  private last: Promise<void> = Promise.resolve()
+  take(): Promise<() => void> {
+    let free!: () => void
+    const mine = new Promise<void>((ok) => (free = ok))
+    const before = this.last
+    this.last = before.then(() => mine)
+    return before.then(() => free)
   }
 }
 
@@ -274,7 +309,13 @@ export async function startServer(platform: Platform): Promise<Server> {
   if (role?.ok) db.actingRole = 'crane_app'
   else console.warn('The database has no crane_app role, so the app acts as the connecting user. The row rules still hold each company apart only where that user does not own the tables.')
 
-  const app = createApp(platforms, db, { secureCookies: process.env.COOKIE_SECURE === '1' })
+  // The AI: Claude when AI=anthropic (the default outside the demo), the demo
+  // advisor when AI=demo (the default in the demo), and none when AI=off.
+  const choice = process.env.AI ?? (demo ? 'demo' : 'anthropic')
+  const advisor = choice === 'anthropic' ? anthropicAdvisor() : choice === 'demo' ? demoAdvisor : noAdvisor
+  console.log(`AI: ${advisor.name}. A company has it only with the "ai_advisor" feature on.`)
+
+  const app = createApp(platforms, db, { secureCookies: process.env.COOKIE_SECURE === '1', advisor })
   const server = createServer((req, res) => void app(req, res))
   const port = Number(process.env.PORT ?? 3000)
   const host = process.env.HOST ?? '127.0.0.1'

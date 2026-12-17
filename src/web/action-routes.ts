@@ -1,4 +1,6 @@
+import type { ActionDraft } from '../ai/tasks.ts'
 import { loadActions, ownerNames, raiseAction, updateAction } from '../db/actions.ts'
+import { loadAi } from '../db/ai.ts'
 import { loadEquipmentFiles } from '../db/equipment.ts'
 import { loadFieldRecords } from '../db/field.ts'
 import { loadDesignations } from '../db/held.ts'
@@ -8,6 +10,7 @@ import { designationWord } from '../equipment/lifts.ts'
 import { openDeficiencies } from '../equipment/records.ts'
 import { addDays } from '../export/dates.ts'
 import { type Untracked, actionNewPage, actionPage, actionsPage } from './action-pages.ts'
+import { aiOn } from './ai-routes.ts'
 import type { FieldContext } from './field-routes.ts'
 import { HttpError, redirect, send } from './http.ts'
 
@@ -36,6 +39,26 @@ const DONE: Record<string, string> = {
 }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/** Open deficiencies and tags, each with whether an action (not cancelled) covers it. */
+export async function actionSources(c: FieldContext): Promise<(Untracked & { covered: boolean })[]> {
+  const { db, p } = c
+  const cfg = p.vertical.equipment_records!
+  const tz = p.tenant.time_zone ?? 'UTC'
+  const [files, field, actions] = [await loadEquipmentFiles(db, p.tenant.tenant_id), await loadFieldRecords(db, p), await loadActions(db, p)]
+  const live = actions.filter((a) => actionState(a, c.today, tz).status !== 'cancelled')
+  const covered = (kind: string, id: string) => live.some((a) => a.source_kind === kind && a.source_id === id)
+  const list: (Untracked & { covered: boolean })[] = []
+  for (const file of files) {
+    const number = file.equipment.number
+    for (const d of openDeficiencies(cfg, file, c.today)) {
+      const id = `${d.ref.inspection_id}:${d.ref.item}`
+      list.push({ kind: 'deficiency', id, equipment_number: number, text: `${d.label} (found ${d.found_on}, ${d.found_in.toLowerCase()})${d.note ? `: ${d.note}` : ''}`, hazard: d.status === 'hazard', covered: covered('deficiency', id) })
+    }
+    for (const t of openTags(field, number, c.today)) list.push({ kind: 'tag', id: t.id, equipment_number: number, text: `Tagged by ${t.tagged_by}: ${t.reason}`, hazard: true, covered: covered('tag', t.id) })
+  }
+  return list
+}
+
 export async function actionRoute(c: FieldContext): Promise<boolean> {
   const { db, p, s, url, method, path, body, res } = c
   const ca = p.vertical.equipment_records?.corrective_actions
@@ -46,22 +69,7 @@ export async function actionRoute(c: FieldContext): Promise<boolean> {
   const me = s.account.display_name
   const done = DONE[url.searchParams.get('done') ?? '']
 
-  /** Open deficiencies and tags, each with whether an action (not cancelled) covers it. */
-  const sources = async (): Promise<(Untracked & { covered: boolean })[]> => {
-    const [files, field, actions] = [await loadEquipmentFiles(db, p.tenant.tenant_id), await loadFieldRecords(db, p), await loadActions(db, p)]
-    const live = actions.filter((a) => actionState(a, c.today, tz).status !== 'cancelled')
-    const covered = (kind: string, id: string) => live.some((a) => a.source_kind === kind && a.source_id === id)
-    const list: (Untracked & { covered: boolean })[] = []
-    for (const file of files) {
-      const number = file.equipment.number
-      for (const d of openDeficiencies(cfg, file, c.today)) {
-        const id = `${d.ref.inspection_id}:${d.ref.item}`
-        list.push({ kind: 'deficiency', id, equipment_number: number, text: `${d.label} (found ${d.found_on}, ${d.found_in.toLowerCase()})${d.note ? `: ${d.note}` : ''}`, hazard: d.status === 'hazard', covered: covered('deficiency', id) })
-      }
-      for (const t of openTags(field, number, c.today)) list.push({ kind: 'tag', id: t.id, equipment_number: number, text: `Tagged by ${t.tagged_by}: ${t.reason}`, hazard: true, covered: covered('tag', t.id) })
-    }
-    return list
-  }
+  const sources = () => actionSources(c)
 
   if (method === 'GET' && path === '/actions') {
     const tracked = (await loadActions(db, p)).map((item) => ({ item, state: actionState(item, c.today, tz) }))
@@ -82,9 +90,18 @@ export async function actionRoute(c: FieldContext): Promise<boolean> {
     }
     const cranes = (await loadEquipmentFiles(db, p.tenant.tenant_id)).map((e) => e.equipment.number).sort()
     const people = c.staff ? await ownerNames(db, p.tenant.tenant_id) : []
-    const view = (status: number, o: { error?: string; values?: Record<string, string> } = {}) =>
-      send(res, status, actionNewPage(c.frame('Corrective action', 'actions'), { source, cranes, people, staff: c.staff, today: c.today, ...o }))
-    if (method === 'GET') return view(200), true
+    const ai = aiOn(p) && c.staff && source !== null
+    const view = (status: number, o: { error?: string; values?: Record<string, string>; drafted?: string } = {}) =>
+      send(res, status, actionNewPage(c.frame('Corrective action', 'actions'), { source, cranes, people, staff: c.staff, today: c.today, ai, ...o }))
+    if (method === 'GET') {
+      const draftId = url.searchParams.get('ai')
+      if (draftId && ai) {
+        const [r] = UUID.test(draftId) ? await loadAi<ActionDraft>(db, p, { id: draftId, task: 'draft' }) : []
+        if (!r || r.outcome !== 'shown' || !r.output) throw new HttpError(404, 'There is no such AI draft.')
+        return view(200, { values: { finding: r.output.finding, action: r.output.action }, drafted: r.id }), true
+      }
+      return view(200), true
+    }
     if (method === 'POST') {
       let id: string
       try {

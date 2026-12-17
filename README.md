@@ -8,8 +8,9 @@ it, AI included, clears a crane, certifies a person, approves a lift or sets asi
 
 - Safety numbers come from fixed rules, and each result shows the record and the rule it came
   from. No guesses and no hidden scores.
-- AI (to come; see the roadmap) reads notes, finds trends, explains risks with links to the
-  records, and drafts. It never makes a safety decision.
+- AI explains the risk ranking with links to the records, suggests better routes, crews and
+  booking dates, reads load charts from photos, answers questions from the records, and
+  drafts. It never makes a safety decision, and everything it says is kept on record.
 - Every record is written once and sealed into the company's hash chain. A correction is a
   later record, and the original stays as it was.
 - Each company's records are walled off from every other company's by the database's own
@@ -200,6 +201,53 @@ Briefings, sign-ins, refusals, actions and their updates are write-once and seal
 `src/equipment/actions.ts` (no database), and storage is in `src/db/briefings.ts` and
 `src/db/actions.ts`.
 
+### The AI advisor
+
+For managers and inspectors, and only in a company that has switched on the `ai_advisor`
+feature in its tenant file. When the advisor answers, the records it is shown leave the app
+for the AI provider, so a company opts in.
+
+**Risk ranking.** Each crane gets a score from a published weighted formula
+(`src/equipment/risk.ts`). The AI does not count it. Every point comes from one record and
+links to it: a tag, an open hazard, an overdue inspection, wind, a person who may not work
+their role, a critical lift, a missing shift inspection or briefing, an overdue or unowned
+corrective action, and so on. The weights and bands are printed on the screen, and a company
+can set its own in `equipment_records.risk`. A low score does not mean a crane is fit to use:
+the score ranks where to look first, and the board still decides.
+
+**What the AI does, and the rules that check it:**
+
+| Task | What the AI gives | What the rules do with it |
+|---|---|---|
+| Explain the top three | Why each of the formula's three highest items carries its points, and the next step | Withheld unless it explains exactly the three items the formula put first |
+| Suggestions | Inspection routes, who could fill a role, when to book inspections and renewals, where out-of-service hours go | Each suggestion is checked against every rule: a designated inspector, a certified and cleared person who is not booked elsewhere, never past an inspection's due date, an overdue inspection booked today, a renewal before the expiry. One that fails is **dropped**, not shown. It is kept on the record with the reason |
+| Ask the records | An answer citing the records it relies on, each a link | Withheld if it cites a record it was not shown, or cites none |
+| Read a load chart | The rows from a photo of the manufacturer's chart, and what it could not read | The rows go into the chart form. A person checks each one against the chart and enters it, and a second, designated person checks the chart before it can be used, as for a chart typed by hand |
+| Draft an action | The wording of a corrective action for a deficiency or a tag | It goes into the action form. A person reads it, changes it and records it |
+
+Every answer, whatever the task, is also checked for words that clear or approve ("safe to
+use", "cleared to", "no need to inspect", "skip the tag" and the like). If it has any, the
+answer is withheld. The records are passed to the AI as data, so an instruction hidden in a
+note is not followed as one, and the check above runs on every answer whatever the AI was told.
+
+**On record.** Every request is written once and sealed (migration `0013_ai_record`): what
+the AI was shown (the instruction, the records, and any photo, kept with its SHA-256), the
+SHA-256 of all of that, what it said, the model, and whether the answer was shown, withheld by
+the rules, or not given. A person accepts or dismisses an answer, or each suggestion, with
+the reason. That decision is written once too, and is not changed. Accepting changes nothing
+by itself: each suggestion links to the screen where a person makes the change, and the rules
+check it again there.
+
+**Which AI.** Claude, through the Anthropic API, with structured output checked against a
+schema. If the model declines, runs out of room or returns something that does not fit, that
+is recorded as no answer. Set `ANTHROPIC_API_KEY` (or sign in with `ant auth login`) and run
+with `AI=anthropic`, the default outside the demo. The demo uses a made-up advisor that answers
+from the records with fixed rules, calls no model, and says so on every screen. `AI=off` turns
+the advisor off everywhere.
+
+The tasks and their rules are in `src/ai/tasks.ts` and `src/ai/guard.ts` (no database). The
+Claude client is in `src/ai/anthropic.ts`, and storage is in `src/db/ai.ts`.
+
 ### The app
 
 The app is a small web server with pages built on the server. It works on a phone with no
@@ -208,7 +256,7 @@ JavaScript.
 | Role | Can |
 |---|---|
 | manager | Everything an inspector can do, plus register cranes and add people to the roster |
-| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work) |
+| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work), and the AI advisor where the company has it on |
 | crew | *My day* (their assignments, whether they may work them, their certifications, today's briefing), the cranes, tagging a crane out, the wind log, reading lift plans and load charts, signing in to a lift briefing, leading one at a crane they are assigned to and cleared for, reporting something that needs putting right, and recording progress on an action they own |
 
 Security:
@@ -240,7 +288,8 @@ chart, an unchecked one, an approved critical lift today and a critical lift tom
 waiting for approval. Two cranes have had their lift briefing: at one, the signal person has
 not signed in yet; at the other, a rigger stopped from service tried to sign in and was
 refused. The corrective actions include one overdue, one with no owner, one waiting to be
-verified and one verified and closed. The dates are counted
+verified and one verified and closed. The AI advisor is on, with the made-up demo advisor
+(no model is called). The dates are counted
 from today, so the board always has one of each kind of line.
 
 For real use, with the data kept on disk in `./data`:
@@ -261,6 +310,8 @@ history.
 | `DATA_DIR` | Where the on-disk data is kept. |
 | `PORT` / `HOST` | Where to listen. Default: `127.0.0.1:3000`. |
 | `COOKIE_SECURE=1` | Mark the session cookie Secure. Set this behind HTTPS. |
+| `AI` | `anthropic` (Claude; the default for real use), `demo` (made-up answers; the default in the demo) or `off`. A company still needs the `ai_advisor` feature. |
+| `ANTHROPIC_API_KEY` | The key for `AI=anthropic`, unless you signed in with `ant auth login`. |
 
 If the database user may not create roles, the app runs as that user and prints a warning.
 
@@ -317,16 +368,4 @@ eCFR text. Have them checked before you rely on them.
 
 These are the approved build steps that remain:
 
-1. **AI layer.**
-   - Risk explanations and trends. The risk score is a published weighted formula. The AI
-     explains its top three items, with links to the records.
-   - Efficiency suggestions: inspection routing, qualified and available crew, renewals moved
-     into slow weeks, out-of-service hours by cause. Every suggestion is filtered by every
-     safety rule. One that breaks a rule is dropped, not shown with a warning. Nothing moves a
-     required inspection past its due date.
-   - Reading load charts from photos. A person checks every row against the manufacturer's
-     chart before the chart can be used, as for a chart typed by hand.
-   - Asking questions of the records, and drafting.
-   - Every AI output is recorded write-once: what it saw, what it said, and who accepted or
-     dismissed it and why.
-2. **More for mobile cranes.**
+1. **More for mobile cranes.**

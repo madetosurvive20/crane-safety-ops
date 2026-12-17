@@ -21,7 +21,9 @@ export interface Frame {
   account: Account | null
   csrf: string | null
   title: string
-  active?: 'board' | 'assign' | 'cranes' | 'lifts' | 'briefings' | 'actions' | 'tag' | 'wind' | 'people' | 'me'
+  active?: 'board' | 'assign' | 'cranes' | 'lifts' | 'briefings' | 'actions' | 'tag' | 'wind' | 'people' | 'me' | 'ai'
+  /** Whether the company has the AI advisor switched on (the nav shows it to managers and inspectors). */
+  ai?: boolean
   /** The company's time zone, for printing times. */
   time_zone?: string
 }
@@ -35,6 +37,7 @@ export function layout(f: Frame, body: string): string {
         ${a.worker_number ? link('/me', 'me', 'My day') : ''}
         ${link('/cranes', 'cranes', 'Cranes')}${link('/lifts', 'lifts', 'Lifts')}${link('/briefings', 'briefings', 'Briefings')}${link('/actions', 'actions', 'Actions')}${link('/tag', 'tag', 'Tag out')}${link('/wind', 'wind', 'Wind')}
         ${a.role !== 'crew' ? link('/people', 'people', 'People') : ''}
+        ${a.role !== 'crew' && f.ai ? link('/ai', 'ai', '<span class="ai-mark">AI</span> Advisor') : ''}
         <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="${esc(f.csrf)}"><button class="link">Sign out</button></form>
       </nav>`
     : ''
@@ -48,7 +51,7 @@ export function layout(f: Frame, body: string): string {
 </head>
 <body>
 <header class="top">
-  <div class="brand"><strong>${esc(f.product)}</strong><span>${esc(f.company)}</span></div>
+  <a class="brand" href="/">${MARK}<span class="brand-text"><strong>${esc(f.product)}</strong><span>${esc(f.company)}</span></span></a>
   ${a ? `<div class="who">${esc(a.display_name)} · ${esc(a.role)}</div>` : ''}
   ${nav}
 </header>
@@ -60,20 +63,69 @@ ${body}
 </html>`
 }
 
+/** The product's mark: a tower crane, drawn in lines. */
+const MARK = `<svg class="mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M8 44h20M18 44V10M18 10l-4 6M18 10h24M10 10h8M18 16h24M42 10v6M24 10l-6 6M30 10l-6 6M36 10l-6 6M42 10l-6 6M18 22l6-6M38 16v12M35 28h6v4h-6zM18 10l4-6h-8z"/></svg>`
+
+/** A tower crane in lines, for the sign-in screen. Markup, not a script: the page runs none. */
+const CRANE = `<svg class="crane-art" viewBox="0 0 320 300" aria-hidden="true" focusable="false">
+  <g class="grid-lines"><path d="M0 280h320M0 240h320M0 200h320M0 160h320M0 120h320M0 80h320M0 40h320M40 0v300M80 0v300M120 0v300M160 0v300M200 0v300M240 0v300M280 0v300"/></g>
+  <g class="steel">
+    <path d="M96 286V58M120 286V58M96 286h24M96 58h24"/>
+    <path d="M96 286l24-24M120 262l-24-24M96 238l24-24M120 214l-24-24M96 190l24-24M120 166l-24-24M96 142l24-24M120 118l-24-24M96 94l24-24M120 70l-12-12"/>
+    <path d="M108 58V20M108 20L40 58M108 20l196 38"/>
+    <path d="M20 58h290M20 72h290M20 58v14M310 58v14"/>
+    <path d="M34 72l14-14M48 72l14-14M62 72l14-14M76 72l14-14M130 72l14-14M150 72l14-14M170 72l14-14M190 72l14-14M210 72l14-14M230 72l14-14M250 72l14-14M270 72l14-14M290 72l14-14"/>
+    <path d="M22 72h40v24H22z"/>
+  </g>
+  <g class="hook"><path d="M246 72v120M240 72h12"/><path d="M240 192h12v8h-12zM246 200v8a6 6 0 1 1-6 6"/></g>
+  <g class="load"><path d="M226 220h40l6 22h-52z"/></g>
+  <g class="scan"><path d="M150 140h120M150 140v100" /><circle cx="246" cy="214" r="22"/><circle cx="246" cy="214" r="34"/></g>
+  <g class="readout"><text x="152" y="132">RADIUS</text><text x="152" y="256">LOAD vs CHART</text></g>
+</svg>`
+
 export function loginPage(f: Frame, o: { company?: string; username?: string; error?: string }): string {
-  return layout(
-    f,
-    `<section class="card narrow">
-  <h1>Sign in</h1>
-  ${o.error ? `<p class="alert stop" role="alert">${esc(o.error)}</p>` : ''}
-  <form method="post" action="/login" class="stack">
-    <label>Company code<input name="company" autocomplete="organization" required value="${esc(o.company)}" autocapitalize="none"></label>
-    <label>User name<input name="username" autocomplete="username" required value="${esc(o.username)}" autocapitalize="none"></label>
-    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-    <button class="primary">Sign in</button>
-  </form>
-</section>`,
-  )
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Sign in · ${esc(f.product)}</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body class="login">
+<main class="login-main">
+  <section class="login-hero" aria-label="${esc(f.product)}">
+    <p class="login-brand">${MARK}<span>${esc(f.product)}</span></p>
+    <h1>Crane safety, <em>computed</em>.<br>Decided by people.</h1>
+    <p class="login-lede">Inspections, tags, wind, lift plans, briefings and corrective actions on one record. The AI ranks the risk and finds what to do first. The rules decide, and a person signs.</p>
+  </section>
+  <section class="login-panel">
+    <div class="login-card">
+      <p class="login-kicker">Secure sign-in</p>
+      <h2>Sign in</h2>
+      ${o.error ? `<p class="alert stop" role="alert">${esc(o.error)}</p>` : ''}
+      <form method="post" action="/login" class="stack">
+        <label>Company code<input name="company" autocomplete="organization" required value="${esc(o.company)}" autocapitalize="none" spellcheck="false"></label>
+        <label>User name<input name="username" autocomplete="username" required value="${esc(o.username)}" autocapitalize="none" spellcheck="false"></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary">Sign in</button>
+      </form>
+      <p class="login-fine">For authorized staff of the company only. Repeated failed sign-ins lock the account for a while.</p>
+    </div>
+    <p class="login-motto"><span>AI advises</span><span>Rules decide</span><span>People sign</span></p>
+  </section>
+  <section class="login-visual">
+    ${CRANE}
+    <ul class="login-readouts">
+      <li><span class="dot ok"></span><span><strong>Sealed records</strong> Written once, chained by hash</span></li>
+      <li><span class="dot amber"></span><span><strong>Published risk formula</strong> Every point traced to a record</span></li>
+      <li><span class="dot cyan"></span><span><strong>AI on record</strong> What it saw, what it said, who decided</span></li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>`
 }
 
 export const LABEL: Record<Level | 'ok', string> = { stop: 'Stop', todo: 'To do', note: 'Note', ok: 'OK' }
@@ -349,4 +401,65 @@ table{width:100%;border-collapse:collapse;font-size:.95rem}td,th{text-align:left
 .scroll{overflow-x:auto}.grid td,.grid th{text-align:right;white-space:nowrap;padding:.3rem .5rem}.grid thead th{position:sticky;top:0;background:#fff}
 .rule{max-width:980px;margin:0 auto;padding:1rem;font-size:.85rem;color:var(--muted)}
 @media (min-width:700px){.nav{width:auto}}
+.brand{color:#fff;text-decoration:none;flex-direction:row;align-items:center;gap:.6rem}.brand-text{display:flex;flex-direction:column;line-height:1.15}.brand-text span{font-size:.85rem;color:#c9d1dc}
+.mark{width:34px;height:34px;flex:none;fill:none;stroke:var(--brand);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.top{background:linear-gradient(100deg,#0b1220 0%,#141a22 55%,#1b2433 100%)}
+.ai-mark{display:inline-block;font:800 .72rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;padding:.28rem .42rem;border-radius:6px;color:#04131a;background:linear-gradient(135deg,#5ee7ff,#8b7bff);vertical-align:.15em;margin-right:.15rem}
+h1 .ai-mark{font-size:.8rem}
+.ai-who{background:#0f1724;color:#d6e2f0;border-radius:12px;padding:.8rem 1rem;font-size:.95rem;border:1px solid #233149}.ai-who strong{color:#5ee7ff}
+.ai-card{border:1px solid #9fdcf0;background:linear-gradient(180deg,#f3fbff,#fff);border-radius:12px;padding:1rem;margin:1rem 0;box-shadow:0 0 0 3px rgba(94,231,255,.12)}
+.ai-card h3{font-size:1.05rem;margin:0 0 .5rem}
+.ai-grid{display:grid;gap:0 1rem;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.suggestion .kind{margin:0;font:700 .75rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#3b6c8a}
+.explained{padding-left:1.2rem}.explained li{margin:.6rem 0}.explained p{margin:.2rem 0}.explained .key{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
+.decide{display:grid;gap:.5rem;margin-top:.75rem;border-top:1px dashed var(--line);padding-top:.75rem}
+.decided{margin:.75rem 0 0;border-top:1px dashed var(--line);padding-top:.6rem}
+.question{font-size:1.1rem;font-weight:700;margin:0}.answer{font-size:1.05rem}
+pre.json{white-space:pre-wrap;word-break:break-word;background:#0f1724;color:#cfe3f7;border-radius:10px;padding:.8rem;font-size:.8rem;max-height:420px;overflow:auto}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;word-break:break-all}
+img.shown{display:block;max-width:100%;max-height:460px;width:auto;height:auto;border-radius:10px;border:1px solid var(--line)}
+.risks{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));margin:.6rem 0}
+.risk{border:1px solid var(--line);border-left:6px solid var(--ok);border-radius:10px;padding:.6rem .8rem;background:#fff}
+.risk.todo{border-left-color:#d08a00}.risk.stop{border-left-color:var(--stop)}
+.risk header{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem}.risk h3{font-size:1.05rem}.risk h3 a{color:inherit}
+.score{font:800 1.5rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.risk.stop .score{color:var(--stop)}.risk.todo .score{color:var(--todo)}.risk.ok .score{color:var(--ok)}
+.band{margin:.3rem 0;font-size:.85rem;font-weight:700;color:var(--muted)}
+.meter{height:8px;border-radius:99px;background:#e8ecf1;overflow:hidden;margin-top:.4rem}.meter span{display:block;height:100%;border-radius:99px;background:var(--ok)}
+.risk.todo .meter span{background:linear-gradient(90deg,#f2b705,#d08a00)}.risk.stop .meter span{background:linear-gradient(90deg,#e5533d,#b3261e)}
+.risk-items td{padding:.35rem .3rem}.pts{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:800;white-space:nowrap;width:1%}
+.formula td:nth-child(2){text-align:right}
+.w0{width:0%}.w5{width:5%}.w10{width:10%}.w15{width:15%}.w20{width:20%}.w25{width:25%}.w30{width:30%}.w35{width:35%}.w40{width:40%}.w45{width:45%}.w50{width:50%}.w55{width:55%}.w60{width:60%}.w65{width:65%}.w70{width:70%}.w75{width:75%}.w80{width:80%}.w85{width:85%}.w90{width:90%}.w95{width:95%}.w100{width:100%}
+body.login{min-height:100vh;color:#e6eef8;background:#060a12;background-image:radial-gradient(1200px 600px at 15% -10%,rgba(94,231,255,.16),transparent 60%),radial-gradient(900px 600px at 110% 110%,rgba(242,183,5,.12),transparent 60%),linear-gradient(rgba(120,160,210,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(120,160,210,.06) 1px,transparent 1px);background-size:auto,auto,32px 32px,32px 32px}
+.login-main{max-width:1180px;margin:0 auto;padding:2rem 1.25rem;display:grid;gap:2rem;align-items:center;min-height:100vh;grid-template-columns:1fr}
+.login-main>*{min-width:0}.login-hero{align-self:end}.login-visual{align-self:start}
+@media (min-width:920px){.login-main{grid-template-columns:1.15fr .85fr;grid-template-rows:auto auto;gap:1rem 3rem}.login-hero{grid-column:1;grid-row:1}.login-visual{grid-column:1;grid-row:2}.login-panel{grid-column:2;grid-row:1/3;align-self:center}}
+.login-brand{display:flex;align-items:center;gap:.6rem;font:800 .85rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.18em;text-transform:uppercase;color:#9fb3c8;margin:0 0 1.2rem}
+.login-brand .mark{width:40px;height:40px;filter:drop-shadow(0 0 8px rgba(242,183,5,.45))}
+.login-hero h1{font-size:clamp(2rem,4.4vw,3.3rem);line-height:1.05;letter-spacing:-.02em;margin:0 0 1rem;color:#fff}
+.login-hero h1 em{font-style:normal;background:linear-gradient(90deg,#5ee7ff,#8b7bff 60%,#f2b705);-webkit-background-clip:text;background-clip:text;color:transparent}
+.login-lede{max-width:36rem;color:#a9b8c9;font-size:1.05rem;margin:0 0 1.2rem}
+.crane-art{width:100%;max-width:440px;height:auto;display:block;margin:.5rem 0 1rem}
+.crane-art .grid-lines path{stroke:rgba(120,160,210,.10);stroke-width:1;fill:none}
+.crane-art .steel path{stroke:#f2b705;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(242,183,5,.35))}
+.crane-art .hook path{stroke:#c9d6e5;stroke-width:2;fill:none;stroke-linecap:round}
+.crane-art .load path{stroke:#5ee7ff;stroke-width:2;fill:rgba(94,231,255,.08)}
+.crane-art .scan path,.crane-art .scan circle{stroke:#5ee7ff;stroke-width:1.2;fill:none;stroke-dasharray:4 5;opacity:.8}
+.crane-art .readout text{fill:#5ee7ff;font:700 10px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em}
+.login-readouts{list-style:none;padding:0;margin:0;display:grid;gap:.55rem;max-width:34rem}
+.login-readouts li{display:flex;gap:.75rem;align-items:center;padding:.6rem .8rem;border:1px solid rgba(120,160,210,.18);border-radius:10px;background:rgba(10,18,30,.6);font-size:.92rem;color:#a9b8c9}
+.login-readouts strong{display:block;color:#e6eef8;font-size:.95rem}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}.dot.ok{background:#3ddc84;box-shadow:0 0 10px #3ddc84}.dot.amber{background:#f2b705;box-shadow:0 0 10px #f2b705}.dot.cyan{background:#5ee7ff;box-shadow:0 0 10px #5ee7ff}
+.login-card{position:relative;border-radius:18px;padding:2rem 1.6rem;background:linear-gradient(180deg,rgba(18,28,44,.92),rgba(10,16,27,.94));border:1px solid rgba(94,231,255,.28);box-shadow:0 0 0 1px rgba(255,255,255,.03) inset,0 30px 80px rgba(0,0,0,.55),0 0 40px rgba(94,231,255,.10)}
+.login-card::before{content:"";position:absolute;left:1.6rem;right:1.6rem;top:0;height:2px;background:linear-gradient(90deg,transparent,#5ee7ff,#f2b705,transparent)}
+.login-kicker{margin:0;font:700 .75rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:#5ee7ff}
+.login-card h2{font-size:1.7rem;color:#fff;margin:.5rem 0 1.2rem}
+.login-card label{color:#9fb3c8;font:700 .75rem/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;text-transform:uppercase}
+.login-card input{background:#070d17;border:1.5px solid #2a3a52;color:#f2f7fc;font:500 1.05rem/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:normal;text-transform:none;margin-top:.45rem}
+.login-card input:focus{outline:none;border-color:#5ee7ff;box-shadow:0 0 0 3px rgba(94,231,255,.22)}
+.login-card button.primary{margin-top:.4rem;background:linear-gradient(90deg,#f2b705,#ffcf3f);border:0;color:#111;letter-spacing:.06em;text-transform:uppercase;box-shadow:0 10px 30px rgba(242,183,5,.25)}
+.login-card button.primary:focus-visible{outline:3px solid #5ee7ff;outline-offset:2px}
+.login-card .alert.stop{background:rgba(179,38,30,.18);color:#ffb4ab;border-left-color:#ff6b5b}
+.login-fine{color:#7f91a6;font-size:.82rem;margin:1.1rem 0 0}
+.login-motto{display:flex;justify-content:center;flex-wrap:wrap;gap:.5rem;margin:1.1rem 0 0;font:700 .72rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.16em;text-transform:uppercase;color:#7f91a6}
+.login-motto span{border:1px solid rgba(120,160,210,.22);border-radius:99px;padding:.45rem .7rem}
 `

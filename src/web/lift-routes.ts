@@ -1,3 +1,5 @@
+import { loadAi } from '../db/ai.ts'
+import type { ChartReading } from '../ai/tasks.ts'
 import { loadEquipmentFiles } from '../db/equipment.ts'
 import { loadDesignations } from '../db/held.ts'
 import { LiftRefused, approveLiftPlan, checkLoadChart, enterLoadChart, loadLiftRecords, planLift, previewLift } from '../db/lifts.ts'
@@ -82,8 +84,16 @@ export async function liftRoute(c: FieldContext): Promise<boolean> {
   if (path === '/charts/new') {
     mustBeStaff('Entering a load chart')
     const cranes = (await loadEquipmentFiles(db, p.tenant.tenant_id)).map((e) => e.equipment.number).sort()
+    // Rows the AI read from a photo, for the person to check and enter. Only an answer that was shown is used.
+    const aiId = method === 'POST' ? f.ai : url.searchParams.get('ai')
+    const reading = aiId && /^[0-9a-f-]{36}$/i.test(aiId) ? (await loadAi<ChartReading>(db, p, { id: aiId }))[0] : undefined
+    const read = reading && reading.task === 'chart_reading' && reading.outcome === 'shown' && reading.output ? { ...reading, output: reading.output } : undefined
+    if (aiId && !read) throw new HttpError(404, 'There is no such chart reading.')
+    const fromAi: Record<string, string> = read
+      ? { ai: read.id, equipment_number: (read.input.facts as { crane?: string }).crane ?? '', title: read.output.configuration, rows: read.output.rows.map((r) => `${r.boom_ft} ${r.radius_ft} ${r.capacity_lb}`).join('\n') }
+      : {}
     const view = (status: number, o: { error?: string; values?: Record<string, string> } = {}) =>
-      send(res, status, chartNewPage(c.frame('Enter a load chart', 'lifts'), { cranes, values: { equipment_number: url.searchParams.get('crane') ?? '' }, ...o }))
+      send(res, status, chartNewPage(c.frame('Enter a load chart', 'lifts'), { cranes, values: { equipment_number: url.searchParams.get('crane') ?? '', ...fromAi }, read: read ? { id: read.id, unreadable: read.output.unreadable, notes: read.output.notes, row_problems: read.output.row_problems ?? [] } : undefined, ...o }))
     if (method === 'GET') return view(200), true
     if (method === 'POST') {
       let id: string
@@ -91,7 +101,7 @@ export async function liftRoute(c: FieldContext): Promise<boolean> {
         if (f.attest !== 'yes') throw new Error('Confirm the statement at the end of the form. Nothing was recorded.')
         const parsed = parseChartRows(f.rows ?? '')
         if (parsed.problems.length) throw new Error(`${parsed.problems.map((x, i) => (i === 0 ? x.charAt(0).toUpperCase() + x.slice(1) : x)).join('; ')}. Nothing was recorded.`)
-        id = await enterLoadChart(db, p, { equipment_number: f.equipment_number ?? '', title: f.title ?? '', source: f.source ?? '', entered_how: 'by_hand', rows: parsed.rows, entered_by: me, recorded_by: me, now: c.now() })
+        id = await enterLoadChart(db, p, { equipment_number: f.equipment_number ?? '', title: f.title ?? '', source: f.source ?? '', entered_how: read ? 'read_by_ai' : 'by_hand', rows: parsed.rows, entered_by: me, recorded_by: me, now: c.now() })
       } catch (e) {
         return view(422, { error: (e as Error).message, values: f }), true
       }

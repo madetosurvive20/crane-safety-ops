@@ -8,7 +8,8 @@
   "enabled_features": [
     "osha_recordkeeping_export",
     "operator_certification_card",
-    "crane_equipment_records"
+    "crane_equipment_records",
+    "ai_advisor"
   ],
   "establishments": [
     {

@@ -2,6 +2,8 @@ import type { ServerResponse } from 'node:http'
 import { programStandings } from '../certification/standing.ts'
 import { inForce } from '../compliance/records.ts'
 import { loadBoard } from '../db/assignments.ts'
+import type { Advisor } from '../ai/advisor.ts'
+import type { Outside } from './server.ts'
 import type { Db } from '../db/client.ts'
 import { loadEquipmentFiles, recordInspection, registerEquipment } from '../db/equipment.ts'
 import { clearTag, loadFieldRecords, loadPhoto, logWind, photosOf, setWindLimit, tagOut } from '../db/field.ts'
@@ -40,6 +42,9 @@ export interface FieldContext {
   path: string
   body: Posted
   res: ServerResponse
+  /** Runs a wait that does not touch the database (the AI's answer) with the database let go. */
+  outside: Outside
+  advisor: Advisor
 }
 
 const DONE: Record<string, string> = {
