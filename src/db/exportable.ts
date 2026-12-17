@@ -27,6 +27,11 @@
  *
  * `restricted_rows` is for a table some of whose rows are under that rule.
  * For any other account those rows are left out, and the file says so.
+ *
+ * `file` is for a table that keeps a file in each row (a photo, a paper
+ * behind a designation). The file is not written into the CSV: it is exported
+ * as a file of its own, the CSV row names it, and the manifest carries its
+ * hash, checked against the hash recorded when the file was kept.
  */
 export interface ExportableTable {
   /** The FROM clause. The exported table is always aliased t. */
@@ -38,8 +43,12 @@ export interface ExportableTable {
   restricted_rows?: { rule: 'medical_records'; open: string; left_out: string }
   /** Rows are also exported when a row of this table, dated in the period, refers to them through `key`. */
   named_by?: { table: string; key: string; date: { column: string; type: 'date' | 'instant' } }
+  /** The column holding a file, the column holding its media type, and the column holding the hash recorded when it was kept. */
+  file?: { column: string; media_type: string; sha256: string }
   order: string
 }
+
+const FILE = { column: 'content', media_type: 'content_type', sha256: 'sha256' } as const
 
 const child = (table: string, parent: string, key: string, date: string, type: 'date' | 'instant', order: string): ExportableTable => ({
   from: `${table} t join ${parent} r on r.id = t.${key}`,
@@ -97,6 +106,36 @@ export const EXPORTABLE_TABLES: Readonly<Record<string, ExportableTable>> = {
   equipment: { from: 'equipment t', tenant: 't.tenant_id', order: 't.equipment_number, t.id' },
   equipment_inspection: { from: 'equipment_inspection t', tenant: 't.tenant_id', date: { column: 't.inspected_on', type: 'date' }, order: 't.inspected_on, t.recorded_at, t.id' },
   equipment_assembly: { from: 'equipment_assembly t', tenant: 't.tenant_id', date: { column: 't.started_on', type: 'date' }, order: 't.started_on, t.recorded_at, t.id' },
+  // The papers behind a designation go with the designations, whole, each as a file of its own.
+  designation_evidence: { from: 'designation_evidence t', tenant: 't.tenant_id', order: 't.designation_id, t.position', file: FILE },
+  crane_assignment: { from: 'crane_assignment t', tenant: 't.tenant_id', date: { column: 't.work_date', type: 'date' }, order: 't.work_date, t.recorded_at, t.id' },
+  crane_assignment_cancellation: child('crane_assignment_cancellation', 'crane_assignment', 'assignment_id', 'work_date', 'date', 't.recorded_at, t.id'),
+  crane_tag: { from: 'crane_tag t', tenant: 't.tenant_id', date: { column: 't.tagged_at', type: 'instant' }, order: 't.tagged_at, t.id' },
+  crane_tag_clearance: child('crane_tag_clearance', 'crane_tag', 'tag_id', 'tagged_at', 'instant', 't.cleared_at, t.id'),
+  // A wind limit stands until another is set: exported whole, like the equipment it is set for.
+  crane_wind_limit: { from: 'crane_wind_limit t', tenant: 't.tenant_id', order: 't.recorded_at, t.id' },
+  wind_reading: { from: 'wind_reading t', tenant: 't.tenant_id', date: { column: 't.read_at', type: 'instant' }, order: 't.read_at, t.id' },
+  record_photo: { from: 'record_photo t', tenant: 't.tenant_id', date: { column: 't.recorded_at', type: 'instant' }, order: 't.recorded_at, t.position, t.id', file: FILE },
+  crane_setup: { from: 'crane_setup t', tenant: 't.tenant_id', date: { column: 't.set_up_at', type: 'instant' }, order: 't.set_up_at, t.id' },
+  crane_setup_end: child('crane_setup_end', 'crane_setup', 'setup_id', 'set_up_at', 'instant', 't.ended_at, t.id'),
+  device_fault: { from: 'device_fault t', tenant: 't.tenant_id', date: { column: 't.found_at', type: 'instant' }, order: 't.found_at, t.id' },
+  device_fault_update: child('device_fault_update', 'device_fault', 'fault_id', 'found_at', 'instant', 't.happened_on, t.recorded_at, t.id'),
+  // A survey stands until the next: every survey is exported, whole, so the one in force on any day can be read.
+  device_fitment: { from: 'device_fitment t', tenant: 't.tenant_id', order: 't.surveyed_on, t.recorded_at, t.id' },
+  // A load chart is what a lift plan is read against: the charts, their rows and their checks are exported whole.
+  load_chart: { from: 'load_chart t', tenant: 't.tenant_id', order: 't.entered_at, t.id' },
+  load_chart_row: { from: 'load_chart_row t', tenant: 't.tenant_id', order: 't.chart_id, t.boom_ft, t.radius_ft' },
+  load_chart_check: { from: 'load_chart_check t', tenant: 't.tenant_id', order: 't.checked_at, t.id' },
+  lift_plan: { from: 'lift_plan t', tenant: 't.tenant_id', date: { column: 't.lift_date', type: 'date' }, order: 't.lift_date, t.planned_at, t.id' },
+  lift_plan_approval: child('lift_plan_approval', 'lift_plan', 'plan_id', 'lift_date', 'date', 't.approved_at, t.id'),
+  lift_briefing: { from: 'lift_briefing t', tenant: 't.tenant_id', date: { column: 't.briefing_date', type: 'date' }, order: 't.briefing_date, t.held_at, t.id' },
+  lift_briefing_sign_in: child('lift_briefing_sign_in', 'lift_briefing', 'briefing_id', 'briefing_date', 'date', 't.signed_at, t.id'),
+  lift_briefing_refusal: child('lift_briefing_refusal', 'lift_briefing', 'briefing_id', 'briefing_date', 'date', 't.refused_at, t.id'),
+  action_item: { from: 'action_item t', tenant: 't.tenant_id', date: { column: 't.raised_at', type: 'instant' }, order: 't.raised_at, t.id' },
+  action_update: child('action_update', 'action_item', 'action_id', 'raised_at', 'instant', 't.recorded_at, t.id'),
+  ai_output: { from: 'ai_output t', tenant: 't.tenant_id', date: { column: 't.requested_at', type: 'instant' }, order: 't.requested_at, t.id' },
+  ai_image: { ...child('ai_image', 'ai_output', 'ai_output_id', 'requested_at', 'instant', 't.position'), file: FILE },
+  ai_decision: child('ai_decision', 'ai_output', 'ai_output_id', 'requested_at', 'instant', 't.decided_at, t.id'),
   // The whole chain, since a link can only be checked against the one before it.
   record_seal: { from: 'record_seal t', tenant: 't.tenant_id', order: 't.seq' },
 }

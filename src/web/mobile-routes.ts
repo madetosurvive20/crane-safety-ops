@@ -2,20 +2,21 @@ import { loadAssignments } from '../db/assignments.ts'
 import { loadEquipmentFiles } from '../db/equipment.ts'
 import { inForce } from '../compliance/records.ts'
 import { loadDesignations } from '../db/held.ts'
-import { endSetup, faultStep, loadMobileRecords, recordSetup, reportFault } from '../db/mobile.ts'
-import { devicesFor, mayRecordRepairs, setUpAtSites, setupChecksFor, setupOn } from '../equipment/mobile.ts'
+import { endSetup, faultStep, loadMobileRecords, recordFitment, recordSetup, reportFault } from '../db/mobile.ts'
+import { devicesFor, fitmentOn, mayRecordRepairs, questionsFor, setUpAtSites, setupChecksFor, setupOn } from '../equipment/mobile.ts'
 import { typeOf } from '../equipment/records.ts'
 import { atClock } from '../export/dates.ts'
 import type { FieldContext } from './field-routes.ts'
 import { HttpError, redirect, send } from './http.ts'
-import { type MobileSections, faultPage, mobileSections, setupPage } from './mobile-pages.ts'
+import { type MobileSections, faultPage, fitmentPage, mobileSections, setupPage } from './mobile-pages.ts'
 
 /**
  * The routes of the mobile crane screens. Each acts for the signed-in
  * account's company. Who may do what:
  *
  *   anyone signed in   record a set-up and its end, record a device not working
- *   manager, inspector record parts ordered and received; a repair, where the
+ *   manager, inspector record parts ordered and received; a repair, and a
+ *                      survey of which devices a crane has, where the
  *                      account's person is designated to record repairs that
  *                      day (the rules check it again)
  */
@@ -118,8 +119,9 @@ export async function mobileRoute(c: FieldContext): Promise<boolean> {
   const fault = /^\/cranes\/([^/]+)\/fault$/.exec(path)
   if (fault && cfg.devices) {
     const info = await crane(c, segment(fault[1]!))
+    const fitment = fitmentOn(await loadMobileRecords(db, p, { equipment_numbers: [info.number] }), info.number, c.today)
     const view = (status: number, o: { error?: string; values?: Record<string, string> } = {}) =>
-      send(res, status, faultPage(c.frame(`Device not working: ${info.number}`, 'cranes'), { crane: info, cfg, ...o }))
+      send(res, status, faultPage(c.frame(`Device not working: ${info.number}`, 'cranes'), { crane: info, cfg, fitment, ...o }))
     if (method === 'GET') return view(200, { values: { device: c.url.searchParams.get('device') ?? '' } }), true
     if (method === 'POST') {
       try {
@@ -130,6 +132,39 @@ export async function mobileRoute(c: FieldContext): Promise<boolean> {
       redirect(res, `${craneHref(info.number)}?done=fault#devices`)
       return true
     }
+  }
+
+  // ── which devices a crane has ───────────────────────────────────────────────
+  const survey = /^\/cranes\/([^/]+)\/devices$/.exec(path)
+  if (survey && cfg.devices && (method === 'GET' || method === 'POST')) {
+    if (!c.staff) throw new HttpError(403, 'Surveying the devices on a crane is for managers and inspectors.')
+    const info = await crane(c, segment(survey[1]!))
+    if (!devicesFor(cfg, info.type).length) throw new HttpError(404, `No devices are kept for a ${info.type_title.toLowerCase()}.`)
+    const designations = await loadDesignations(db, p.tenant.tenant_id)
+    const view = async (status: number, o: { error?: string; values?: Record<string, string> } = {}) => {
+      const current = fitmentOn(await loadMobileRecords(db, p, { equipment_numbers: [info.number] }), info.number, c.today)
+      send(res, status, fitmentPage(c.frame(`Devices on ${info.number}`, 'cranes'), { crane: info, cfg, today: c.today, current, canSurvey: mayRecordRepairs(cfg, me, c.today, designations), ...o }))
+    }
+    if (method === 'GET') return (await view(200)), true
+    try {
+      const yesNo = (x: string | undefined) => (x === 'yes' ? true : x === 'no' ? false : null)
+      await recordFitment(db, p, {
+        equipment_number: info.number,
+        surveyed_on: c.today,
+        surveyed_by: me,
+        made: f.made?.trim() || null,
+        answers: questionsFor(cfg, info.type).map((q) => ({ id: q.id, yes: yesNo(f[`q_${q.id}`]) })),
+        devices: devicesFor(cfg, info.type).map((d) => ({ id: d.id, fitted: f[`d_${d.id}`] === 'fitted' ? true : f[`d_${d.id}`] === 'not_fitted' ? false : null })),
+        note: f.note,
+        attested: f.attest === 'yes',
+        today: c.today,
+        recorded_by: me,
+      })
+    } catch (e) {
+      return (await view(422, { error: (e as Error).message, values: f })), true
+    }
+    redirect(res, `${craneHref(info.number)}?done=surveyed#devices`)
+    return true
   }
 
   const step = /^\/faults\/([0-9a-f-]{36})\/step$/.exec(path)

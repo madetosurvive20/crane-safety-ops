@@ -2301,6 +2301,7 @@
         "certification_attachment",
         "designation",
         "designation_end",
+        "designation_evidence",
         "record_seal"
       ],
       "authority": "29 CFR 1910.178(l)(6) applied by 1926.602(d); 1926.1427; 1926.1428; 1926.1404; 1926.1401; 1926.503(b)",
@@ -2310,10 +2311,13 @@
     },
     {
       "family": "toolbox_talks",
-      "title": "Toolbox talks and their sign-in sheets",
+      "title": "Toolbox talks, lift briefings and their sign-in sheets",
       "tables": [
         "briefing",
-        "briefing_attendance"
+        "briefing_attendance",
+        "lift_briefing",
+        "lift_briefing_sign_in",
+        "lift_briefing_refusal"
       ],
       "authority": "Company procedure; 29 CFR 1926.21(b)(2)",
       "minimum": "No federal minimum. The sign-in sheet is the employer’s evidence that the instruction was given.",
@@ -2331,17 +2335,49 @@
     },
     {
       "family": "crane_equipment",
-      "title": "Crane inspections, and assembly, erecting, climbing and dismantling",
+      "title": "Cranes: inspections; assembly, erecting, climbing and dismantling; daily assignments; tags; wind; set-ups; safety devices and operational aids; load charts and lift plans; corrective actions",
       "tables": [
         "equipment",
         "equipment_inspection",
         "equipment_assembly",
+        "crane_assignment",
+        "crane_assignment_cancellation",
+        "crane_tag",
+        "crane_tag_clearance",
+        "crane_wind_limit",
+        "wind_reading",
+        "record_photo",
+        "crane_setup",
+        "crane_setup_end",
+        "device_fitment",
+        "device_fault",
+        "device_fault_update",
+        "load_chart",
+        "load_chart_row",
+        "load_chart_check",
+        "lift_plan",
+        "lift_plan_approval",
+        "action_item",
+        "action_update",
         "record_seal"
       ],
       "authority": "29 CFR 1926.1412(e)(3) and (f)(7); 1926.1435(f)(2)(iii)",
       "minimum": "A monthly inspection record is kept at least three months (1926.1412(e)(3)); an annual/comprehensive inspection record at least 12 months (1926.1412(f)(7)). A tower crane component found to need watching before erection is documented and available to each monthly inspector (1926.1435(f)(2)(iii)). No period is set for the other records.",
       "not_held": "The manufacturer's procedures and load charts, and the engineers' designs and verifications, are named in the records and kept where the employer keeps them.",
       "note": "Set how long the employer keeps these in the tenant's retention overrides. Verify the standards against the current edition."
+    },
+    {
+      "family": "ai_advice",
+      "title": "What the AI advised, the images it was given, and what a person decided on it",
+      "tables": [
+        "ai_output",
+        "ai_image",
+        "ai_decision",
+        "record_seal"
+      ],
+      "authority": "Company procedure",
+      "minimum": "No federal minimum. Kept so that what the AI advised, what it was shown, and what a person decided on it can be read later beside the records it advised on.",
+      "note": "Set how long the employer keeps these in the tenant's retention overrides; keeping them as long as the crane records they advised on is the cautious choice."
     }
   ],
   "equipment_records": {
@@ -3339,6 +3375,149 @@
       ],
       "parts_order_days": 7,
       "overdue": "stop",
+      "questions": [
+        {
+          "id": "foot_pedal_brakes",
+          "text": "Does it have foot pedal brakes?",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "hydraulic_jacks",
+          "text": "Does it have hydraulic outrigger or stabilizer jacks?",
+          "applies_to": [
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "outriggers",
+          "text": "Does it have outriggers or stabilizers?",
+          "applies_to": [
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "jib",
+          "text": "Can a jib be attached to it?",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
+          "id": "luffing_jib",
+          "text": "Does it have a luffing jib?",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
+          "id": "drum_hidden",
+          "text": "Is a hoist drum out of sight from the operator's station?",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "over_6000",
+          "text": "Is its rated capacity over 6,000 pounds?",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab"
+          ]
+        },
+        {
+          "id": "excepted_work",
+          "text": "Is it used only for dragline, clamshell (grapple), magnet, drop ball, container handling, concrete bucket or pile driving work, or marine work that does not hoist people?",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
+          "id": "capacity_by_length",
+          "text": "Is its rated capacity independent of the boom length?",
+          "applies_to": [
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "load_hoist",
+          "text": "Is it equipped with a load hoist?",
+          "applies_to": [
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "luffing_boom",
+          "text": "Is it a luffing boom tower crane?",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_jib",
+          "text": "Is it a luffing boom tower crane equipped with a jib attachment?",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "trolley",
+          "text": "Does it have a trolley?",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "rail_mounted",
+          "text": "Does it travel on rails?",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "hydraulic_system",
+          "text": "Does it have a hydraulic system?",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "hydraulic_cylinders",
+          "text": "Does it have load-supporting hydraulic cylinders?",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        }
+      ],
+      "fitment_missing": "todo",
       "list": [
         {
           "id": "level_indicator",
@@ -3371,7 +3550,8 @@
           "applies_to": [
             "lattice_boom_crawler",
             "lattice_boom_truck"
-          ]
+          ],
+          "only_if": "jib"
         },
         {
           "id": "pedal_brake_locks",
@@ -3384,7 +3564,8 @@
             "telescopic_swing_cab",
             "telescopic_fixed_cab",
             "articulating_boom"
-          ]
+          ],
+          "only_if": "foot_pedal_brakes"
         },
         {
           "id": "outrigger_check_valves",
@@ -3396,7 +3577,8 @@
             "telescopic_swing_cab",
             "telescopic_fixed_cab",
             "articulating_boom"
-          ]
+          ],
+          "only_if": "hydraulic_jacks"
         },
         {
           "id": "horn",
@@ -3420,7 +3602,13 @@
           "applies_to": [
             "lattice_boom_crawler",
             "lattice_boom_truck"
-          ]
+          ],
+          "required": [
+            {
+              "made_after": "1969-12-16"
+            }
+          ],
+          "not_required_note": "Not required on equipment made on or before December 16, 1969; without it, at least one of the measures in 1926.1416(d)(1)(i)(A) through (C) is used (1926.1416(d)(1)(ii))."
         },
         {
           "id": "luffing_jib_limit",
@@ -3431,7 +3619,8 @@
           "applies_to": [
             "lattice_boom_crawler",
             "lattice_boom_truck"
-          ]
+          ],
+          "only_if": "luffing_jib"
         },
         {
           "id": "anti_two_block",
@@ -3445,7 +3634,32 @@
             "telescopic_swing_cab",
             "telescopic_fixed_cab",
             "articulating_boom"
-          ]
+          ],
+          "required": [
+            {
+              "applies_to": [
+                "telescopic_swing_cab",
+                "telescopic_fixed_cab"
+              ],
+              "made_after": "1992-02-28"
+            },
+            {
+              "applies_to": [
+                "lattice_boom_crawler",
+                "lattice_boom_truck"
+              ],
+              "made_after": "1992-02-28",
+              "unless": "excepted_work"
+            },
+            {
+              "applies_to": [
+                "articulating_boom"
+              ],
+              "made_after": "1999-12-31",
+              "if": "load_hoist"
+            }
+          ],
+          "not_required_note": "The rule does not require one on this crane, by its type, when it was made, or its work (1926.1416(d)(3))."
         },
         {
           "id": "boom_angle",
@@ -3470,7 +3684,8 @@
           "applies_to": [
             "lattice_boom_crawler",
             "lattice_boom_truck"
-          ]
+          ],
+          "only_if": "luffing_jib"
         },
         {
           "id": "boom_length",
@@ -3482,7 +3697,13 @@
             "telescopic_swing_cab",
             "telescopic_fixed_cab",
             "articulating_boom"
-          ]
+          ],
+          "required": [
+            {
+              "unless": "capacity_by_length"
+            }
+          ],
+          "not_required_note": "Not required where the rated capacity is independent of the boom length (1926.1416(e)(3))."
         },
         {
           "id": "load_indicator",
@@ -3496,7 +3717,26 @@
             "telescopic_swing_cab",
             "telescopic_fixed_cab",
             "articulating_boom"
-          ]
+          ],
+          "required": [
+            {
+              "applies_to": [
+                "lattice_boom_crawler",
+                "lattice_boom_truck",
+                "telescopic_swing_cab",
+                "telescopic_fixed_cab"
+              ],
+              "made_after": "2003-03-29",
+              "if": "over_6000"
+            },
+            {
+              "applies_to": [
+                "articulating_boom"
+              ],
+              "made_after": "2011-11-08"
+            }
+          ],
+          "not_required_note": "Required only on equipment made after March 29, 2003 with a rated capacity over 6,000 pounds, and on articulating cranes made after November 8, 2011 (1926.1416(e)(4))."
         },
         {
           "id": "outrigger_position",
@@ -3509,7 +3749,14 @@
             "telescopic_swing_cab",
             "telescopic_fixed_cab",
             "articulating_boom"
-          ]
+          ],
+          "only_if": "outriggers",
+          "required": [
+            {
+              "made_after": "2011-11-08"
+            }
+          ],
+          "not_required_note": "Required only on equipment made after November 8, 2011 (1926.1416(e)(5))."
         },
         {
           "id": "drum_rotation",
@@ -3523,7 +3770,14 @@
             "telescopic_swing_cab",
             "telescopic_fixed_cab",
             "articulating_boom"
-          ]
+          ],
+          "only_if": "drum_hidden",
+          "required": [
+            {
+              "made_after": "2011-11-08"
+            }
+          ],
+          "not_required_note": "Required only on equipment made after November 8, 2011 (1926.1416(e)(5))."
         },
         {
           "id": "tc_boom_stops",
@@ -3533,7 +3787,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "luffing_boom"
         },
         {
           "id": "tc_jib_stops",
@@ -3543,7 +3798,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "tc_jib"
         },
         {
           "id": "tc_rail_end_stops",
@@ -3553,7 +3809,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "rail_mounted"
         },
         {
           "id": "tc_rail_clamps",
@@ -3563,7 +3820,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "rail_mounted"
         },
         {
           "id": "tc_cylinder_check_valves",
@@ -3573,7 +3831,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "hydraulic_cylinders"
         },
         {
           "id": "tc_pressure_limit",
@@ -3583,7 +3842,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "hydraulic_system"
         },
         {
           "id": "tc_hoist_brake",
@@ -3613,7 +3873,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "trolley"
         },
         {
           "id": "tc_rail_travel_brake",
@@ -3623,7 +3884,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "rail_mounted"
         },
         {
           "id": "tc_deadman",
@@ -3653,7 +3915,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "trolley"
         },
         {
           "id": "tc_trolley_travel_limit",
@@ -3664,7 +3927,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "trolley"
         },
         {
           "id": "tc_boom_hoist_limit",
@@ -3675,7 +3939,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "luffing_boom"
         },
         {
           "id": "tc_anti_two_block",
@@ -3697,7 +3962,13 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "required": [
+            {
+              "made_after": "2011-11-08"
+            }
+          ],
+          "not_required_note": "Required only on tower cranes made after November 8, 2011 (1926.1435(e)(5)(iv))."
         },
         {
           "id": "tc_load_moment_limit",
@@ -3730,7 +4001,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "rail_mounted"
         },
         {
           "id": "tc_boom_drum_lock",
@@ -3741,7 +4013,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "luffing_boom"
         },
         {
           "id": "tc_angle_radius",
@@ -3752,7 +4025,17 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "required": [
+            {
+              "if": "luffing_boom"
+            },
+            {
+              "unless": "luffing_boom",
+              "made_after": "2011-11-08"
+            }
+          ],
+          "not_required_note": "A hammerhead tower crane needs a hook radius indicator only if made after November 8, 2011 (1926.1435(e)(6)(i)(B))."
         },
         {
           "id": "tc_trolley_decel",
@@ -3763,7 +4046,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "trolley"
         },
         {
           "id": "tc_boom_hoist_decel",
@@ -3774,7 +4058,8 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "only_if": "luffing_boom"
         },
         {
           "id": "tc_load_hoist_decel",
@@ -3807,7 +4092,13 @@
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
-          ]
+          ],
+          "required": [
+            {
+              "made_after": "2011-11-08"
+            }
+          ],
+          "not_required_note": "Required only on cranes made after November 8, 2011 (1926.1435(e)(6)(vi))."
         }
       ]
     }

@@ -3,8 +3,8 @@ import type { Db } from '../db/client.ts'
 import { assignCrane, cancelAssignment } from '../db/assignments.ts'
 import { recordAssembly, recordInspection, registerEquipment } from '../db/equipment.ts'
 import { raiseAction, updateAction } from '../db/actions.ts'
-import { endSetup, faultStep, recordSetup, reportFault } from '../db/mobile.ts'
-import { setupChecksFor } from '../equipment/mobile.ts'
+import { endSetup, faultStep, recordFitment, recordSetup, reportFault } from '../db/mobile.ts'
+import { devicesOnCrane, questionsFor, setupChecksFor } from '../equipment/mobile.ts'
 import { SignInRefused, holdBriefing, signIn } from '../db/briefings.ts'
 import { clearTag, logWind, setWindLimit, tagOut } from '../db/field.ts'
 import * as held from '../db/held.ts'
@@ -451,6 +451,17 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
     })
   }
   if (cfg.devices) {
+    // Each crane surveyed a month ago: when it was made, how it is built, and each device on it fitted.
+    const survey = async (number: string, type: string, made: string, yes: string[]) => {
+      const answers = questionsFor(cfg, type).map((q) => ({ id: q.id, yes: yes.includes(q.id) }))
+      const surveyed = { id: '', equipment_number: number, surveyed_on: d(-30), surveyed_by: '', made, answers, devices: [], note: null, recorded_at: '', recorded_by: '' }
+      const devices = devicesOnCrane(cfg, type, surveyed).filter((x) => x.on_crane).map((x) => ({ id: x.device.id, fitted: true }))
+      await recordFitment(db, p, { equipment_number: number, surveyed_on: d(-30), surveyed_by: 'Pat Inspector', made, answers, devices, note: 'Surveyed against the manufacturer\'s manual (made up) and the crane itself.', attested: true, today: d(-30), recorded_by: 'Pat Inspector' })
+    }
+    await survey('LC-150', 'lattice_boom_crawler', '2008', ['foot_pedal_brakes', 'jib', 'over_6000'])
+    await survey('MC-204', 'telescopic_swing_cab', '2016-04', ['hydraulic_jacks', 'outriggers', 'drum_hidden', 'over_6000'])
+    await survey('MC-310', 'telescopic_swing_cab', '2019-09', ['hydraulic_jacks', 'outriggers', 'over_6000'])
+    for (const number of ['TC-1', 'TC-2']) await survey(number, 'tower_crane', number === 'TC-1' ? '2018' : '2014', ['trolley', 'hydraulic_system', 'hydraulic_cylinders'])
     const drum = await reportFault(db, p, {
       equipment_number: 'MC-204',
       device: 'drum_rotation',

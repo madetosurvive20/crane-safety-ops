@@ -193,7 +193,7 @@ export function morningBoard(
       else if (b.kind === 'after_work') add('todo', number, null, `${number}: ${b.text}`)
       // A crane that is down and not assigned is in the yard: nothing to do about it today.
     }
-    for (const n of standing.notices) add(n.kind === 'watched' ? 'note' : 'todo', number, null, `${number}: ${n.text}`)
+    for (const n of standing.notices) add(n.kind === 'watched' || n.kind === 'device_note' ? 'note' : 'todo', number, null, `${number}: ${n.text}`)
 
     // A mobile crane assigned today, set up at its site before it is used there.
     if (setup?.level === 'todo' && standing.usable) add('todo', number, null, `${number}: ${setup.text}`)

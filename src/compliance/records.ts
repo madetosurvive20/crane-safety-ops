@@ -209,6 +209,8 @@ export const RecordSet = z.strictObject({
   left_out: z.string().min(1).optional(),
   /** Why the table could not be read. When set there are no rows. */
   error: z.string().min(1).optional(),
+  /** The files the rows keep, read out of them: each with the row it belongs to, its media type, the hash recorded when it was kept, and its bytes. */
+  files: z.array(z.strictObject({ record_id: id, media_type: z.string().min(1), recorded_sha256: z.string().regex(/^[0-9a-f]{64}$/), base64: z.string() })).optional(),
 })
 export type RecordSet = z.infer<typeof RecordSet>
 
@@ -314,6 +316,21 @@ export const EquipmentFile = z.strictObject({
         measures: words,
         reported_by: id,
         updates: z.array(z.strictObject({ id, kind: z.enum(['parts_ordered', 'parts_received', 'repaired']), happened_on: day, note: id, by_name: id, by_title: words, ...recorded })),
+        ...recorded,
+      }),
+    )
+    .optional(),
+  /** Surveys of which safety devices and operational aids the crane has, and when it was made. */
+  device_fitments: z
+    .array(
+      z.strictObject({
+        id,
+        surveyed_on: day,
+        surveyed_by: id,
+        made: z.string().regex(/^\d{4}(-\d{2}(-\d{2})?)?$/).nullable(),
+        answers: z.array(z.strictObject({ id, yes: z.boolean() })),
+        devices: z.array(z.strictObject({ id, fitted: z.boolean() })),
+        note: words,
         ...recorded,
       }),
     )

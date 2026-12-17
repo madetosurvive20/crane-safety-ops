@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { EquipmentRecords } from '../../config/schema.ts'
-import { FAULT_STEP_TITLES, devicesFor, faultState, mobileOfFile, setUpAtSites, setupChecksFor, withMobileRecords } from '../../equipment/mobile.ts'
+import { FAULT_STEP_TITLES, devicesFor, devicesOnCrane, faultState, fitmentOn, mobileOfFile, setUpAtSites, setupChecksFor, withMobileRecords } from '../../equipment/mobile.ts'
 import { DISPOSITION, type Deficiency, equipmentStanding, itemLabel, kindOf, typeOf, workOf } from '../../equipment/records.ts'
 import { dateIn, printDay as day, printTime } from '../../export/dates.ts'
 import { Sheet } from '../../export/sheet.ts'
@@ -62,6 +62,10 @@ function placeProblems(cfg: EquipmentRecords, file: EquipmentFile): string[] {
     for (const c of s.checks) if (!cfg.setups?.checks.some((x) => x.id === c.id)) problems.push(`${who}: the set-up at ${s.site} answers a check not kept, "${c.id}"`)
   }
   for (const f of file.device_faults ?? []) if (!cfg.devices?.list.some((d) => d.id === f.device)) problems.push(`${who}: a fault names a device not kept, "${f.device}"`)
+  for (const x of file.device_fitments ?? []) {
+    for (const d of x.devices) if (!cfg.devices?.list.some((y) => y.id === d.id)) problems.push(`${who}: the survey of ${x.surveyed_on} names a device not kept, "${d.id}"`)
+    for (const a of x.answers) if (!cfg.devices?.questions.some((q) => q.id === a.id)) problems.push(`${who}: the survey of ${x.surveyed_on} answers a question not kept, "${a.id}"`)
+  }
   return problems
 }
 
@@ -167,6 +171,18 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
 
   if (cfg.devices && devicesFor(cfg, e.type).length) {
     s.section('Safety devices and operational aids', `Newest first. A safety device is repaired before the crane is used; an operational aid within its repair window, with temporary alternative measures meanwhile (${cfg.devices.authority}).`)
+    const survey = fitmentOn(mobile, e.number, p.today)
+    if (!survey) s.para('Which devices it has, and when it was made, are not on record.', { size: 9, gap: 6 })
+    else {
+      const read = devicesOnCrane(cfg, e.type, survey).filter((x) => x.on_crane)
+      const missing = read.filter((x) => x.fitted === false)
+      s.entry(`Surveyed ${day(survey.surveyed_on)} by ${survey.surveyed_by} · made ${survey.made ?? '(not on record)'}`, [
+        `On the crane: ${read.map((x) => x.device.title).join('; ')}.`,
+        missing.length ? `Not fitted: ${missing.map((x) => `${x.device.title} (${x.required ? 'required' : 'not required on this crane'})`).join('; ')}.` : 'Each fitted.',
+        survey.note ? sentence(survey.note) : '',
+        (file.device_fitments?.length ?? 0) > 1 ? `${file.device_fitments!.length - 1} earlier survey${file.device_fitments!.length === 2 ? '' : 's'} on record.` : '',
+      ], entered(survey))
+    }
     if (!file.device_faults?.length) s.para('None found not working on record.', { size: 9, gap: 6 })
     for (const f of [...mobile.faults].reverse()) {
       const st = faultState(cfg, mobile, f, p.today)

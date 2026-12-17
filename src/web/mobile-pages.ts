@@ -1,5 +1,6 @@
 import type { EquipmentRecords } from '../config/schema.ts'
-import { type CraneSetup, type FaultState, FAULT_STEP_TITLES, type MobileRecords, devicesFor, faultState, setupChecksFor } from '../equipment/mobile.ts'
+import { type CraneSetup, type DeviceFitment, type FaultState, FAULT_STEP_TITLES, type MobileRecords, devicesFor, devicesOnCrane, faultState, fitmentOn, fitmentStanding, questionsFor, setupChecksFor } from '../equipment/mobile.ts'
+import { FITMENT_ATTEST } from '../db/mobile.ts'
 import { printTime } from '../export/dates.ts'
 import { type Frame, day, esc, layout } from './pages.ts'
 
@@ -82,17 +83,23 @@ ${
 export interface FaultFormView extends Notice {
   crane: { number: string; type: string; type_title: string }
   cfg: EquipmentRecords
+  /** The survey of the crane's devices in force, if any: it puts the devices the crane has first. */
+  fitment: DeviceFitment | null
 }
 
 export function faultPage(f: Frame, o: FaultFormView): string {
   const set = o.cfg.devices!
-  const devices = devicesFor(o.cfg, o.crane.type)
+  const read = devicesOnCrane(o.cfg, o.crane.type, o.fitment)
+  const has = (id: string) => !o.fitment || read.some((d) => d.device.id === id && d.on_crane && d.fitted !== false)
+  const option = (d: (typeof read)[number]['device']) => `<option value="${esc(d.id)}"${selected(o, 'device', d.id)}>${esc(d.title)}${d.repair_within_days ? ` (repair within ${d.repair_within_days} days)` : ''}</option>`
   const group = (kind: 'safety_device' | 'operational_aid', title: string) => {
-    const list = devices.filter((d) => d.kind === kind)
-    return list.length
-      ? `<optgroup label="${esc(title)}">${list.map((d) => `<option value="${esc(d.id)}"${selected(o, 'device', d.id)}>${esc(d.title)}${d.repair_within_days ? ` (repair within ${d.repair_within_days} days)` : ''}</option>`).join('')}</optgroup>`
-      : ''
+    const list = read.map((d) => d.device).filter((d) => d.kind === kind && has(d.id))
+    return list.length ? `<optgroup label="${esc(title)}">${list.map(option).join('')}</optgroup>` : ''
   }
+  const others = read.map((d) => d.device).filter((d) => !has(d.id))
+  const otherGroup = others.length
+    ? `<optgroup label="${esc(`Not on this crane, by its survey of ${day(o.fitment!.surveyed_on)}: choose one only if the survey is wrong`)}">${others.map(option).join('')}</optgroup>`
+    : ''
   const n = o.crane.number
   return layout(
     f,
@@ -102,7 +109,8 @@ export function faultPage(f: Frame, o: FaultFormView): string {
 ${alerts(o)}
 <form method="post" action="${craneHref(n)}/fault" class="stack">
   ${csrf(f)}
-  <label>Device<select name="device" required><option value="">Choose the device</option>${group('safety_device', 'Safety devices: the crane is not used until repaired')}${group('operational_aid', 'Operational aids: temporary measures, then repair in time')}</select></label>
+  <label>Device<select name="device" required><option value="">Choose the device</option>${group('safety_device', 'Safety devices: the crane is not used until repaired')}${group('operational_aid', 'Operational aids: temporary measures, then repair in time')}${otherGroup}</select></label>
+  ${o.fitment ? `<p class="muted">The list is this crane's own, from its survey of ${esc(day(o.fitment.surveyed_on))} by ${esc(o.fitment.surveyed_by)}.</p>` : `<p class="alert warn">Which devices ${esc(n)} has is not on record, so every device of its type is listed. Choose the one that is not working.</p>`}
   <label>What is wrong with it<textarea name="what" required>${v(o, 'what')}</textarea></label>
   <label>Temporary alternative measures <span class="muted">(an operational aid only)</span><textarea name="measures">${v(o, 'measures')}</textarea></label>
   <label>Found by<input name="reported_by" required value="${v(o, 'reported_by') || esc(f.account?.display_name ?? '')}"></label>
@@ -110,6 +118,71 @@ ${alerts(o)}
   <p class="muted">It is recorded as found now. Nothing is saved until it is accepted.</p>
 </form>`,
   )
+}
+
+
+export interface FitmentFormView extends Notice {
+  crane: { number: string; type: string; type_title: string }
+  cfg: EquipmentRecords
+  today: string
+  /** The survey in force, if any: its answers fill the form. */
+  current: DeviceFitment | null
+  /** Whether the account's person is designated, today, to make the survey. */
+  canSurvey: boolean
+}
+
+export function fitmentPage(f: Frame, o: FitmentFormView): string {
+  const dev = o.cfg.devices!
+  const n = o.crane.number
+  const questions = questionsFor(o.cfg, o.crane.type)
+  const prior = (k: string) => (o.values ? (o.values[k] ?? '') : o.current ? undefined : '')
+  const answer = (id: string) => prior(`q_${id}`) ?? (o.current?.answers.find((a) => a.id === id)?.yes === true ? 'yes' : o.current?.answers.find((a) => a.id === id)?.yes === false ? 'no' : '')
+  const fitted = (id: string) => prior(`d_${id}`) ?? (o.current?.devices.find((d) => d.id === id)?.fitted === true ? 'fitted' : o.current?.devices.find((d) => d.id === id)?.fitted === false ? 'not_fitted' : '')
+  const radio = (name: string, value: string, now: string, label: string) => `<label><input type="radio" name="${esc(name)}" value="${value}"${now === value ? ' checked' : ''}> ${label}</label>`
+  const asked = new Map(questions.map((q) => [q.id, q.text]))
+  const deviceRow = (d: ReturnType<typeof devicesFor>[number]) => {
+    const when = [d.only_if ? `on the crane only where the answer to "${asked.get(d.only_if) ?? d.only_if}" is yes` : '', d.required?.some((r) => r.made_after) ? 'required by when it was made' : ''].filter(Boolean).join('; ')
+    return `<div class="item"><strong>${esc(d.title)}</strong> <span class="muted">(${d.kind === 'safety_device' ? 'safety device' : 'operational aid'}; ${esc(d.authority ?? dev.authority)})</span>${when ? `<br><span class="muted">${esc(when.charAt(0).toUpperCase() + when.slice(1))}.</span>` : ''}
+  <div class="choices" role="radiogroup" aria-label="${esc(d.title)}">${radio(`d_${d.id}`, 'fitted', fitted(d.id), 'Fitted')}${radio(`d_${d.id}`, 'not_fitted', fitted(d.id), 'Not fitted')}</div></div>`
+  }
+  const devices = devicesFor(o.cfg, o.crane.type)
+  return layout(
+    f,
+    `<h1>Devices on ${esc(n)}</h1>
+<p class="muted">${esc(o.crane.type_title)} · ${esc(dev.authority)}</p>
+<p>Record when the crane was made, how it is built, and whether each device is fitted. The rules then say which devices this crane must have: one it must have and does not stops the crane until it is fitted. Survey it again when it is modified or a device is added or taken off; the earlier survey stays on record.</p>
+${alerts(o)}
+${o.canSurvey ? '' : `<p class="alert stop">A survey is made by a person designated, on the day, as one of: ${esc(dev.repaired_by.map((k) => k.replaceAll('_', ' ')).join(' or '))}. ${esc(f.account?.display_name ?? 'This account')} is not designated so today, and the survey will be refused.</p>`}
+<form method="post" action="${craneHref(n)}/devices" class="stack">
+  ${csrf(f)}
+  <label>When it was made <span class="muted">(a year, 2014; a month, 2014-06; or a day, 2014-06-30. Leave empty if it is not known: the crane is then held to the rules for the newest cranes.)</span><input name="made" value="${esc(prior('made') ?? o.current?.made ?? '')}"></label>
+  ${questions.length ? `<fieldset><legend>How it is built: answer every one</legend>${questions.map((q) => `<div class="item"><strong>${esc(q.text)}</strong><div class="choices" role="radiogroup" aria-label="${esc(q.text)}">${radio(`q_${q.id}`, 'yes', answer(q.id), 'Yes')}${radio(`q_${q.id}`, 'no', answer(q.id), 'No')}</div></div>`).join('')}</fieldset>` : ''}
+  <fieldset><legend>Each device: fitted or not fitted</legend>
+  <p class="muted">Answer every device the crane is built with. A device that is on the crane only where a question above is answered yes is left unanswered where the answer is no.</p>
+  ${devices.map(deviceRow).join('')}</fieldset>
+  <label>Note <span class="muted">(what the survey was checked against: the manual, the plate, the crane)</span><textarea name="note">${v(o, 'note')}</textarea></label>
+  <label class="check"><input type="checkbox" name="attest" value="yes" required> <span>${esc(FITMENT_ATTEST)}</span></label>
+  <button class="primary">Record the survey as made today by ${esc(f.account?.display_name ?? '')}</button>
+  <p class="muted">Refused if a question or a device on the crane is left unanswered. Nothing is saved until it is accepted.</p>
+</form>`,
+  )
+}
+
+/** The survey part of a crane's device section. */
+function fitmentBlock(f: Frame, o: MobileSections): string {
+  const n = o.crane.number
+  const fitment = fitmentOn(o.mobile, n, o.today)
+  const standing = fitmentStanding(o.cfg, o.mobile, n, o.crane.type, o.today)
+  const link = o.canStep ? ` <a class="link-button" href="/cranes/${encodeURIComponent(n)}/devices">${fitment ? 'Survey again' : 'Survey its devices'}</a>` : ''
+  const lines = standing.lines.map((l) => `<p class="${l.level === 'stop' ? 'alert stop' : l.level === 'todo' ? 'alert warn' : 'muted'}">${esc(l.text)}</p>`).join('')
+  if (!fitment) return `<div id="fitment">${lines}${link}</div>`
+  const read = devicesOnCrane(o.cfg, o.crane.type, fitment)
+  const row = (d: (typeof read)[number]) =>
+    `<tr><td>${d.fitted ? '<span class="ok-text">✓ Fitted</span>' : d.required ? '<span class="bad-text">✕ Not fitted, required</span>' : '<span class="muted">Not fitted, not required</span>'}</td><td>${esc(d.device.title)}</td></tr>`
+  const onCrane = read.filter((d) => d.on_crane)
+  return `<div id="fitment"><p>Surveyed ${esc(day(fitment.surveyed_on))} by ${esc(fitment.surveyed_by)} · made ${esc(fitment.made ?? 'when, not on record')} · ${onCrane.length} devices on the crane${link}</p>
+${lines}
+<details><summary>Each device on the crane</summary><table class="checks"><tbody>${onCrane.map(row).join('')}</tbody></table>${fitment.note ? `<p class="muted">${esc(fitment.note)}</p>` : ''}</details></div>`
 }
 
 export interface MobileSections {
@@ -194,6 +267,7 @@ ${setups.length ? `<ul class="list">${setups.slice(0, 6).map(setupItem).join('')
 </li>`
   return `${setupCard}
 <section class="card" id="devices"><div class="title-row"><h2>Safety devices and operational aids</h2><a class="link-button" href="/cranes/${encodeURIComponent(n)}/fault">A device is not working</a></div>
+${fitmentBlock(f, o)}
 ${open.length ? `<ul class="list">${open.map(faultItem).join('')}</ul>` : '<p class="ok-text">Every device on record as working.</p>'}
 ${fixed.length ? `<h3>Repaired</h3><ul class="list">${fixed.slice(0, 6).map(faultItem).join('')}</ul>` : ''}
 <p class="muted">${esc(o.cfg.devices.authority)}</p></section>`

@@ -258,7 +258,7 @@ describe('the safety training records, for construction', () => {
 describe('the retention schedule behind the construction records export', () => {
   it('exports the toolbox talk family with its authority, and says what is held where no rule sets a period', () => {
     const period = { from: '2026-12-01', to: '2026-12-31' }
-    const sets = ['briefing', 'briefing_attendance'].map((table) => ({ ...own, table, ...period, time_zone: 'America/Denver', rows: [] }))
+    const sets = ['briefing', 'briefing_attendance', 'lift_briefing', 'lift_briefing_sign_in', 'lift_briefing_refusal'].map((table) => ({ ...own, table, ...period, time_zone: 'America/Denver', rows: [] }))
     const result = exportAt(builder([]), { formatId: 'records_export', recordSets: sets, options: { family: 'toolbox_talks', ...period, exported_by: 'Sam Supervisor' } })
     const manifest = JSON.parse(fileNamed(result, 'records-toolbox_talks-2026-12-01_2026-12-31-manifest.json').content as string)
     expect(manifest).toMatchObject({ authority: 'Company procedure; 29 CFR 1926.21(b)(2)', minimum: 'No federal minimum. The sign-in sheet is the employer’s evidence that the instruction was given.' })
@@ -270,6 +270,6 @@ describe('the retention schedule behind the construction records export', () => 
     expect(schedule.find((f) => f.family === 'injury_illness')).toMatchObject({ authority: '29 CFR 1904.33; 1904.29, 1904.32', keep_for: '5 years after the end of the calendar year' })
     expect(schedule.find((f) => f.family === 'exposure_medical')).toMatchObject({ tables: [], keep_for: '30 years' })
     // Where only the employer's own procedure sets the period, the schedule does not invent one.
-    expect(schedule.filter((f) => !f.keep_for).map((f) => f.family)).toEqual(['training', 'operator_certification', 'toolbox_talks', 'crane_equipment'])
+    expect(schedule.filter((f) => !f.keep_for).map((f) => f.family)).toEqual(['training', 'operator_certification', 'toolbox_talks', 'crane_equipment', 'ai_advice'])
   })
 })

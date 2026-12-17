@@ -751,12 +751,21 @@ const EquipmentRecords = z.strictObject({
       authority: text,
       /** The kinds of designation, one of which the person recording a repair holds that day. */
       repaired_by: z.array(id).min(1),
-      /** Parts ordered within this many days of the fault move the repair window to start when they arrive. */
+      /** Parts ordered within this many days of the fault bring in the parts exception (`after_parts_days`). */
       parts_order_days: z.number().int().min(0).max(60).default(7),
       /** Parts ordered in time that arrive too late for the window: the repair is made within this many days of their arrival. */
       after_parts_days: z.number().int().min(1).max(60).default(7),
       /** What the board shows once an operational aid's repair window has passed. */
       overdue: z.enum(['stop', 'todo']).default('stop'),
+      /**
+       * Which devices a crane has, and when it was made, are recorded once for
+       * each crane (and again when it changes). These questions about how the
+       * crane is built decide which devices it has (`only_if`) and which the
+       * rules require (`required`).
+       */
+      questions: z.array(z.strictObject({ id, text, applies_to: z.array(id).optional() })).default([]),
+      /** What the board shows for a crane whose devices are not on record. */
+      fitment_missing: z.enum(['stop', 'todo', 'note']).default('todo'),
       list: z
         .array(
           z.strictObject({
@@ -767,6 +776,21 @@ const EquipmentRecords = z.strictObject({
             repair_within_days: z.number().int().min(1).max(365).optional(),
             authority: text.optional(),
             applies_to: z.array(id).optional(),
+            /** The device is on a crane only where this question is answered yes. */
+            only_if: id.optional(),
+            /**
+             * Where the device is on a crane, the rule requires it fitted when one
+             * of these matches: the crane's type is listed (or none is), it was
+             * made after `made_after` (or none is given), and the questions named
+             * in `if` and `unless` are answered yes and no. Left out: required on
+             * every crane it is on.
+             */
+            required: z
+              .array(z.strictObject({ applies_to: z.array(id).optional(), made_after: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be a date, YYYY-MM-DD').optional(), if: id.optional(), unless: id.optional() }))
+              .min(1)
+              .optional(),
+            /** What the rule says of a crane that does not have the device and is not required to. */
+            not_required_note: text.optional(),
           }),
         )
         .min(1),
@@ -1034,7 +1058,19 @@ export const VerticalConfig = z
           knownTypes(['equipment_records', 'devices', 'list', i, 'applies_to'], d.applies_to)
           if (d.kind === 'operational_aid' && !d.repair_within_days) issue(['equipment_records', 'devices', 'list', i, 'repair_within_days'], 'an operational aid says within how many days it is repaired')
           if (d.kind === 'safety_device' && d.repair_within_days) issue(['equipment_records', 'devices', 'list', i, 'repair_within_days'], 'a safety device is repaired before the crane is used, so it has no repair window')
+          const asked = (q: string | undefined, path: (string | number)[]) => {
+            if (q !== undefined && !eq.devices!.questions.some((x) => x.id === q)) issue(['equipment_records', 'devices', 'list', i, ...path], `"${q}" is not one of devices.questions`)
+          }
+          asked(d.only_if, ['only_if'])
+          d.required?.forEach((r, j) => {
+            knownTypes(['equipment_records', 'devices', 'list', i, 'required', j, 'applies_to'], r.applies_to)
+            asked(r.if, ['required', j, 'if'])
+            asked(r.unless, ['required', j, 'unless'])
+          })
+          if (d.not_required_note && !d.required?.length) issue(['equipment_records', 'devices', 'list', i, 'not_required_note'], 'a device required on every crane it is on has no note for when it is not required')
         })
+        for (const d of duplicates(eq.devices.questions.map((q) => q.id))) issue(['equipment_records', 'devices', 'questions'], `"${d}" is listed twice`)
+        eq.devices.questions.forEach((q, i) => knownTypes(['equipment_records', 'devices', 'questions', i, 'applies_to'], q.applies_to))
       }
       if (eq.lift_briefing) {
         const lb = eq.lift_briefing

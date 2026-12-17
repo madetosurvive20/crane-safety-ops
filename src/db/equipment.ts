@@ -1,6 +1,7 @@
 import type { EquipmentFile } from '../compliance/records.ts'
 import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
 import { type PhotoDraft, photoProblems } from '../equipment/field.ts'
+import type { DeviceFitment } from '../equipment/mobile.ts'
 import { type AssemblyDraft, type InspectionDraft, assemblyProblems, inspectionProblems } from '../equipment/records.ts'
 import type { Db } from './client.ts'
 import { asTenant, insert, loadCertificationFiles, loadDesignations, reading, workerId } from './held.ts'
@@ -45,6 +46,22 @@ export async function registerEquipment(
 }
 
 /** Everything on record about each piece of equipment, or about those numbered. */
+export const fitmentRow = (x: Record<string, unknown>, equipment_number: string): DeviceFitment => ({
+  id: x.id as string,
+  equipment_number,
+  surveyed_on: x.surveyed_on as string,
+  surveyed_by: x.surveyed_by as string,
+  made: (x.made as string | null) ?? null,
+  answers: x.answers as { id: string; yes: boolean }[],
+  devices: x.devices as { id: string; fitted: boolean }[],
+  note: (x.note as string | null) ?? null,
+  recorded_at: x.recorded_at as string,
+  recorded_by: x.recorded_by as string,
+})
+
+/** The columns of a survey, as the rules read them. */
+export const FITMENT_COLUMNS = `f.id::text as id, f.surveyed_on::text as surveyed_on, f.surveyed_by, f.made, f.answers, f.devices, f.note, ${at('f.recorded_at')}, f.recorded_by`
+
 export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equipment_numbers?: string[] } = {}): Promise<EquipmentFile[]> {
   return reading(db, { tenant_id: tenantId }, async () => {
     const equipment = await db.query<Record<string, unknown> & { id: string }>(
@@ -75,6 +92,11 @@ export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equi
     const faults = await db.query<Record<string, unknown> & { equipment_id: string }>(
       `select id::text as id, equipment_id::text as equipment_id, device, ${at('found_at')}, what, measures, reported_by, recorded_by, ${at('recorded_at')}
        from device_fault where tenant_id = $1 and equipment_id = any($2::uuid[]) order by found_at, recorded_at, id`,
+      [tenantId, ids],
+    )
+    const fitments = await db.query<Record<string, unknown> & { equipment_id: string }>(
+      `select ${FITMENT_COLUMNS}, f.equipment_id::text as equipment_id from device_fitment f
+       where f.tenant_id = $1 and f.equipment_id = any($2::uuid[]) order by f.surveyed_on, f.recorded_at, f.id`,
       [tenantId, ids],
     )
     const steps = faults.length
@@ -139,6 +161,12 @@ export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equi
           recorded_at: f.recorded_at as string,
           recorded_by: f.recorded_by as string,
         })),
+      device_fitments: fitments
+        .filter((x) => x.equipment_id === e.id)
+        .map((x) => {
+          const { equipment_number: _, ...rest } = fitmentRow(x, '')
+          return rest
+        }),
     }))
   })
 }

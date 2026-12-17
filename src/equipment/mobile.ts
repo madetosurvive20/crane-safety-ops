@@ -85,13 +85,33 @@ export interface DeviceFault {
   updates: FaultUpdate[]
 }
 
+/**
+ * Which devices a crane has, and when it was made, as surveyed on a day. The
+ * newest survey on or before a day is the one in force; an earlier one stays
+ * on record. `made` is a year, a month (YYYY-MM) or a day, or null when not
+ * known.
+ */
+export interface DeviceFitment {
+  id: string
+  equipment_number: string
+  surveyed_on: string
+  surveyed_by: string
+  made: string | null
+  answers: { id: string; yes: boolean }[]
+  devices: { id: string; fitted: boolean }[]
+  note: string | null
+  recorded_at: string
+  recorded_by: string
+}
+
 export interface MobileRecords {
   setups: CraneSetup[]
   faults: DeviceFault[]
+  fitments?: DeviceFitment[]
   time_zone: string
 }
 
-export const noMobileRecords = (time_zone = 'UTC'): MobileRecords => ({ setups: [], faults: [], time_zone })
+export const noMobileRecords = (time_zone = 'UTC'): MobileRecords => ({ setups: [], faults: [], fitments: [], time_zone })
 
 /** The set-ups and device faults in one crane's file, as the rules here read them. */
 export function mobileOfFile(file: EquipmentFile, time_zone: string): MobileRecords {
@@ -106,6 +126,7 @@ export function mobileOfFile(file: EquipmentFile, time_zone: string): MobileReco
       recorded_by: f.recorded_by ?? '',
       updates: f.updates.map((u) => ({ ...u, recorded_at: u.recorded_at ?? '', recorded_by: u.recorded_by ?? '' })),
     })),
+    fitments: (file.device_fitments ?? []).map((x) => ({ ...x, equipment_number: number, recorded_at: x.recorded_at ?? '', recorded_by: x.recorded_by ?? '' })),
   }
 }
 
@@ -119,6 +140,167 @@ export const setupChecksFor = (cfg: EquipmentRecords, type: string) => (cfg.setu
 
 /** The devices on a crane of this type. */
 export const devicesFor = (cfg: EquipmentRecords, type: string) => (cfg.devices?.list ?? []).filter((d) => !d.applies_to || d.applies_to.includes(type))
+
+/** The questions about how a crane of this type is built. */
+export const questionsFor = (cfg: EquipmentRecords, type: string) => (cfg.devices?.questions ?? []).filter((q) => !q.applies_to || q.applies_to.includes(type))
+
+/** The survey of the crane's devices in force at the end of `day`: the newest made that day or before. */
+export function fitmentOn(mobile: MobileRecords, equipmentNumber: string, day: string): DeviceFitment | null {
+  return (
+    (mobile.fitments ?? [])
+      .filter((f) => f.equipment_number === equipmentNumber && f.surveyed_on <= day)
+      .sort((a, b) => (a.surveyed_on !== b.surveyed_on ? (a.surveyed_on < b.surveyed_on ? -1 : 1) : a.recorded_at < b.recorded_at ? -1 : a.recorded_at > b.recorded_at ? 1 : 0))
+      .pop() ?? null
+  )
+}
+
+const MADE = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/
+
+/** Whether `made` is a year, a month or a day that is real and not after `today`. */
+export function madeProblem(made: string | null, today: string): string | null {
+  if (made === null) return null
+  const m = MADE.exec(made)
+  if (!m) return 'when it was made is a year (2014), a month (2014-06) or a day (2014-06-30)'
+  const month = m[2] ? Number(m[2]) : 1
+  const dayOf = m[3] ? Number(m[3]) : 1
+  const d = new Date(Date.UTC(Number(m[1]), month - 1, dayOf))
+  if (Number(m[1]) < 1900 || month < 1 || month > 12 || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== dayOf) return `${made} is not a real date`
+  if (made > today.slice(0, made.length)) return 'a crane is made before it is surveyed'
+  return null
+}
+
+/**
+ * Whether a crane made in `made` may have been made after `date`. Read
+ * cautiously: a crane made in 2011 may have been made after November 8,
+ * 2011, and one whose making is not on record may have been made after any
+ * day, so the rule for the newer cranes is applied to it.
+ */
+export function mayBeMadeAfter(made: string | null, date: string): boolean {
+  if (made === null) return true
+  const m = MADE.exec(made)
+  if (!m) return true
+  const y = Number(m[1])
+  const last = m[3] ? made : m[2] ? new Date(Date.UTC(y, Number(m[2]), 0)).toISOString().slice(0, 10) : `${y}-12-31`
+  return last > date
+}
+
+export interface DeviceOnCrane {
+  device: NonNullable<EquipmentRecords['devices']>['list'][number]
+  /** The crane is built with it: its question, if it has one, is answered yes. */
+  on_crane: boolean
+  /** The rule requires it fitted on this crane. */
+  required: boolean
+  /** Whether the survey records it fitted; null where it is not on the crane. */
+  fitted: boolean | null
+}
+
+const longDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+
+/** Each device of a crane of this type, read against a survey of the crane. */
+export function devicesOnCrane(cfg: EquipmentRecords, type: string, fitment: DeviceFitment | null): DeviceOnCrane[] {
+  const yes = (q: string) => fitment?.answers.find((a) => a.id === q)?.yes === true
+  const no = (q: string) => fitment?.answers.find((a) => a.id === q)?.yes === false
+  return devicesFor(cfg, type).map((device) => {
+    const on_crane = !device.only_if || yes(device.only_if)
+    const required =
+      on_crane &&
+      (!device.required ||
+        device.required.some(
+          (r) =>
+            (!r.applies_to || r.applies_to.includes(type)) &&
+            (!r.made_after || mayBeMadeAfter(fitment?.made ?? null, r.made_after)) &&
+            (!r.if || yes(r.if)) &&
+            (!r.unless || no(r.unless)),
+        ))
+    const listed = fitment?.devices.find((d) => d.id === device.id)
+    return { device, on_crane, required, fitted: on_crane ? (listed?.fitted ?? null) : null }
+  })
+}
+
+/** What is wrong with a survey of a crane's devices before it is recorded. */
+export function fitmentProblems(
+  cfg: EquipmentRecords,
+  type: string | null,
+  f: { surveyed_on: string; surveyed_by: string; made: string | null; answers: { id: string; yes: boolean | null }[]; devices: { id: string; fitted: boolean | null }[]; today: string },
+  designations: Designation[],
+): string[] {
+  if (!cfg.devices) return ['this line of work keeps no device records']
+  if (type === null) return ['there is no such crane']
+  if (!devicesFor(cfg, type).length) return ['no devices are kept for a crane of this type']
+  const problems: string[] = []
+  if (!f.surveyed_by?.trim()) problems.push('say who surveyed the crane')
+  if (f.surveyed_on > f.today) problems.push('a survey is recorded once it is made, not before')
+  const made = madeProblem(f.made, f.today)
+  if (made) problems.push(made)
+  const questions = questionsFor(cfg, type)
+  for (const q of questions) {
+    const a = f.answers.find((x) => x.id === q.id)
+    if (!a || a.yes === null) problems.push(`"${q.text}" is answered yes or no`)
+  }
+  for (const a of f.answers) if (!questions.some((q) => q.id === a.id)) problems.push(`"${a.id}" is not one of the questions for this crane`)
+  const answered = { id: '', equipment_number: '', surveyed_on: f.surveyed_on, surveyed_by: '', made: f.made, note: null, recorded_at: '', recorded_by: '', devices: [], answers: f.answers.filter((a): a is { id: string; yes: boolean } => a.yes !== null) }
+  for (const d of devicesOnCrane(cfg, type, answered)) {
+    const a = f.devices.find((x) => x.id === d.device.id)
+    if (d.on_crane && (!a || a.fitted === null)) problems.push(`${d.device.title} is answered fitted or not fitted`)
+  }
+  for (const a of f.devices) if (!devicesFor(cfg, type).some((d) => d.id === a.id)) problems.push(`"${a.id}" is not one of the devices of this crane's type`)
+  const by = cfg.devices.repaired_by
+  if (f.surveyed_by?.trim() && !designations.some((d) => by.includes(d.kind) && d.person_name === f.surveyed_by.trim() && inForce(d, f.surveyed_on))) {
+    problems.push(`a survey of the devices is made by a person designated, on the day, as one of: ${by.map((k) => k.replaceAll('_', ' ')).join(' or ')}, and ${f.surveyed_by.trim()} is not designated so on ${f.surveyed_on}`)
+  }
+  return problems
+}
+
+export interface FitmentStanding {
+  fitment: FitmentLine['fitment']
+  lines: FitmentLine[]
+}
+interface FitmentLine {
+  fitment: DeviceFitment | null
+  level: 'stop' | 'todo' | 'note'
+  text: string
+}
+
+/** What the survey of a crane's devices says about using it on `day`. */
+export function fitmentStanding(cfg: EquipmentRecords, mobile: MobileRecords, equipmentNumber: string, type: string, day: string): FitmentStanding {
+  const devices = cfg.devices!
+  const fitment = fitmentOn(mobile, equipmentNumber, day)
+  if (!devicesFor(cfg, type).length) return { fitment, lines: [] }
+  if (!fitment) {
+    return {
+      fitment,
+      lines: [
+        {
+          fitment,
+          level: devices.fitment_missing,
+          text: `Which safety devices and operational aids it has, and when it was made, are not on record, so the records cannot show that it has each one the rules require; a person designated to record repairs surveys it (${devices.authority}).`,
+        },
+      ],
+    }
+  }
+  const lines: FitmentLine[] = []
+  const madeWords = fitment.made ? `made ${fitment.made}` : 'when it was made not on record'
+  for (const d of devicesOnCrane(cfg, type, fitment)) {
+    if (!d.on_crane || d.fitted !== false) continue
+    const authority = d.device.authority ?? devices.authority
+    if (d.required) {
+      const dated = d.device.required?.find((r) => r.made_after && (!r.applies_to || r.applies_to.includes(type)))
+      const why = dated && fitment.made === null ? ' When it was made is not on record, so it is read as made after the date the rule names.' : ''
+      lines.push({ fitment, level: 'stop', text: `${d.device.title} is required on this crane and is recorded as not fitted (survey of ${fitment.surveyed_on} by ${fitment.surveyed_by}; ${madeWords}). It is not used until it is fitted (${authority}).${why}` })
+    } else if (d.device.not_required_note) {
+      lines.push({ fitment, level: 'note', text: `${d.device.title}: not fitted, and not required on it (${madeWords}). ${d.device.not_required_note.trim().replace(/[.\s]*$/, '.')}` })
+    }
+  }
+  return { fitment, lines }
+}
+
+/** Whether the crane's survey says it does not have this device. */
+export function notOnCrane(cfg: EquipmentRecords, mobile: MobileRecords, equipmentNumber: string, type: string, deviceId: string, day: string): DeviceFitment | null {
+  const fitment = fitmentOn(mobile, equipmentNumber, day)
+  if (!fitment) return null
+  const d = devicesOnCrane(cfg, type, fitment).find((x) => x.device.id === deviceId)
+  return d && (!d.on_crane || d.fitted === false) ? fitment : null
+}
 
 /** The crane's set-up in place at the end of `day`: the newest made that day or before and not ended by then. */
 export function setupOn(mobile: MobileRecords, equipmentNumber: string, day: string): CraneSetup | null {
@@ -316,21 +498,29 @@ export function withMobileRecords(
   type: string,
   day: string,
   assignedSite: string | null | undefined,
-): { standing: EquipmentStanding; setup: SetupStanding | null; faults: FaultState[] } {
+): { standing: EquipmentStanding; setup: SetupStanding | null; faults: FaultState[]; fitment: FitmentStanding | null } {
   const setup = cfg.setups && setUpAtSites(cfg, type) ? setupStanding(cfg, mobile, equipmentNumber, type, day, assignedSite) : null
   const faults = cfg.devices ? openFaults(cfg, mobile, equipmentNumber, day) : []
+  const fitted = cfg.devices ? fitmentStanding(cfg, mobile, equipmentNumber, type, day) : null
   const blocks = [...standing.blocks]
   const notices = [...standing.notices]
   if (setup?.level === 'stop') blocks.push({ kind: 'setup', text: setup.text! })
+  for (const l of fitted?.lines ?? []) {
+    if (l.level === 'stop') blocks.push({ kind: 'device', text: l.text })
+    else notices.push({ kind: l.level === 'note' ? 'device_note' : 'device', text: l.text })
+  }
   for (const f of faults) {
     const line = faultLine(cfg, f, mobile.time_zone)
-    if (line.level === 'stop') blocks.push({ kind: 'device', text: line.text })
-    else notices.push({ kind: 'device', text: line.text })
+    const survey = notOnCrane(cfg, mobile, equipmentNumber, type, f.fault.device, day)
+    const text = survey ? `${line.text} The survey of ${survey.surveyed_on} records the crane without this device; one of the two records is wrong, and the crane is surveyed again.` : line.text
+    if (line.level === 'stop') blocks.push({ kind: 'device', text })
+    else notices.push({ kind: 'device', text })
   }
-  if (blocks.length === standing.blocks.length && notices.length === standing.notices.length) return { standing, setup, faults }
+  if (blocks.length === standing.blocks.length && notices.length === standing.notices.length) return { standing, setup, faults, fitment: fitted }
   return {
     standing: { ...standing, usable: blocks.length === 0, blocks, notices, reasons: blocks.map((b) => b.text), notes: notices.map((n) => n.text) },
     setup,
     faults,
+    fitment: fitted,
   }
 }

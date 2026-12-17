@@ -267,12 +267,22 @@ export async function loadRecordSets(db: Db, scope: Scope, familyId: string, ran
       }
       await db.exec('savepoint one_table')
       try {
-        const found = await db.query<{ row: string }>(`select row_to_json(t)::text as row from ${spec.from} where ${where.join(' and ')} order by ${spec.order} limit ${EXPORT_ROW_CAP + 1}`, params)
+        const fileColumns = spec.file ? `(row_to_json(t)::jsonb - '${spec.file.column}')::text as row, encode(t.${spec.file.column}, 'base64') as file` : 'row_to_json(t)::text as row'
+        const found = await db.query<{ row: string; file?: string }>(`select ${fileColumns} from ${spec.from} where ${where.join(' and ')} order by ${spec.order} limit ${EXPORT_ROW_CAP + 1}`, params)
         await db.exec('release savepoint one_table')
         const rows = found.slice(0, EXPORT_ROW_CAP).map((r) => JSON.parse(r.row) as Record<string, unknown>)
+        const file = spec.file
+        const files = file
+          ? found.slice(0, EXPORT_ROW_CAP).map((r, i) => ({
+              record_id: String(rows[i]!.id),
+              media_type: String(rows[i]![file.media_type]),
+              recorded_sha256: String(rows[i]![file.sha256]),
+              base64: (r.file ?? '').replace(/\s+/g, ''),
+            }))
+          : undefined
         const dateKey = spec.date?.nullable ? spec.date.column.split('.').pop()! : undefined
         const undated = dateKey ? rows.filter((r) => r[dateKey] === null).length : 0
-        sets.push({ ...set, rows, truncated: found.length > EXPORT_ROW_CAP, ...(undated ? { undated_rows: undated } : {}), ...(leftOut ? { left_out: leftOut } : {}) })
+        sets.push({ ...set, rows, truncated: found.length > EXPORT_ROW_CAP, ...(undated ? { undated_rows: undated } : {}), ...(leftOut ? { left_out: leftOut } : {}), ...(files ? { files } : {}) })
       } catch (error) {
         await db.exec('rollback to savepoint one_table')
         sets.push({ ...set, rows: [], truncated: false, error: (error as Error).message })

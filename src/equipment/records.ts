@@ -110,7 +110,7 @@ export interface EquipmentStanding {
   /** What is coming due. */
   notes: string[]
   /** The same notes, each with what kind of note it is. */
-  notices: { kind: 'due_soon' | 'watched' | 'wind' | 'device'; text: string }[]
+  notices: { kind: 'due_soon' | 'watched' | 'wind' | 'device' | 'device_note'; text: string }[]
   open: Deficiency[]
   periodic: Periodic[]
 }

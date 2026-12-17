@@ -60,6 +60,7 @@ const DONE: Record<string, string> = {
   returned: 'Returned to service.',
   setup: 'Set-up recorded.',
   setup_ended: 'Set-up ended. It stays on record.',
+  surveyed: 'Survey of the devices recorded. The one before it stays on record.',
   fault: 'Recorded. The board shows it until the repair is on record.',
   step: 'Step recorded.',
   repaired: 'Repair recorded. It stays on record.',

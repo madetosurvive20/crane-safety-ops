@@ -1,8 +1,8 @@
 import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
 import { dateIn } from '../export/dates.ts'
-import { type CraneSetup, type DeviceFault, type FaultStep, type MobileRecords, faultProblems, faultStepProblems, setupChecksFor, setupOn, setupProblems } from '../equipment/mobile.ts'
+import { type CraneSetup, type DeviceFault, type FaultStep, type MobileRecords, devicesOnCrane, faultProblems, faultStepProblems, fitmentProblems, questionsFor, setupChecksFor, setupOn, setupProblems } from '../equipment/mobile.ts'
 import type { Db } from './client.ts'
-import { loadEquipmentFiles } from './equipment.ts'
+import { FITMENT_COLUMNS, fitmentRow, loadEquipmentFiles } from './equipment.ts'
 import { asTenant, insert, loadDesignations, reading } from './held.ts'
 
 /**
@@ -159,6 +159,54 @@ export async function faultStep(
   )
 }
 
+/** The statement the person surveying a crane's devices makes. */
+export const FITMENT_ATTEST = 'I surveyed this crane, and the questions answered and the devices recorded here are what I found.'
+
+export interface FitmentDraft {
+  equipment_number: string
+  surveyed_on: string
+  surveyed_by: string
+  made: string | null
+  answers: { id: string; yes: boolean | null }[]
+  devices: { id: string; fitted: boolean | null }[]
+  note?: string
+  attested: boolean
+  today: string
+  recorded_by: string
+}
+
+/** Record a survey of which devices a crane has, and when it was made. */
+export async function recordFitment(db: Db, scope: Scope, f: FitmentDraft): Promise<string> {
+  const cfg = records(scope)
+  const file = await craneFile(db, scope, f.equipment_number)
+  const made = f.made?.trim() || null
+  const problems = fitmentProblems(cfg, file ? file.equipment.type : null, { ...f, made }, await loadDesignations(db, scope.tenant.tenant_id))
+  if (!f.attested) problems.push(`a survey is recorded with the statement ticked: "${FITMENT_ATTEST}"`)
+  if (problems.length) refuse(problems)
+  const type = file!.equipment.type
+  // Kept in the order of the configuration, and only what this crane is asked and built with.
+  const answers = questionsFor(cfg, type).map((q) => ({ id: q.id, yes: f.answers.find((a) => a.id === q.id)!.yes as boolean }))
+  const surveyed = { id: '', equipment_number: '', surveyed_on: f.surveyed_on, surveyed_by: '', made, answers, devices: [], note: null, recorded_at: '', recorded_by: '' }
+  const devices = devicesOnCrane(cfg, type, surveyed)
+    .filter((d) => d.on_crane)
+    .map((d) => ({ id: d.device.id, fitted: f.devices.find((x) => x.id === d.device.id)!.fitted as boolean }))
+  return asTenant(db, { tenant_id: scope.tenant.tenant_id }, () =>
+    insert(db, 'device_fitment', {
+      ...owner(scope),
+      equipment_id: file!.id,
+      surveyed_on: f.surveyed_on,
+      surveyed_by: f.surveyed_by.trim(),
+      made: made ?? undefined,
+      answers: JSON.stringify(answers),
+      devices: JSON.stringify(devices),
+      note: f.note?.trim() || undefined,
+      attestation: FITMENT_ATTEST,
+      recorded_by: f.recorded_by,
+    }),
+  )
+}
+
+
 /** Every set-up and device fault on record (or only those of some cranes, or one set-up or fault). */
 export async function loadMobileRecords(db: Db, scope: Scope, o: { equipment_numbers?: string[]; setup_id?: string; fault_id?: string } = {}): Promise<MobileRecords> {
   const tenantId = scope.tenant.tenant_id
@@ -184,6 +232,16 @@ export async function loadMobileRecords(db: Db, scope: Scope, o: { equipment_num
            order by f.found_at, f.recorded_at, f.id`,
           [tenantId, numbers, o.fault_id ?? null],
         )
+    const fitments =
+      o.setup_id || o.fault_id
+        ? []
+        : await db.query<Record<string, unknown>>(
+            `select ${FITMENT_COLUMNS}, e.equipment_number
+             from device_fitment f join equipment e on e.tenant_id = f.tenant_id and e.id = f.equipment_id
+             where f.tenant_id = $1 and ($2::text[] is null or e.equipment_number = any($2::text[]))
+             order by f.surveyed_on, f.recorded_at, f.id`,
+            [tenantId, numbers],
+          )
     const updates = faults.length
       ? await db.query<Record<string, unknown>>(
           `select u.id::text as id, u.fault_id::text as fault_id, u.kind, u.happened_on::text as happened_on, u.note, u.by_name, u.by_title, ${at('u.recorded_at')}, u.recorded_by
@@ -193,6 +251,7 @@ export async function loadMobileRecords(db: Db, scope: Scope, o: { equipment_num
       : []
     return {
       time_zone: zoneOf(scope),
+      fitments: fitments.map((x) => fitmentRow(x, x.equipment_number as string)),
       setups: setups.map(
         (s): CraneSetup => ({
           id: s.id as string,

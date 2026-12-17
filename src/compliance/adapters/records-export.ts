@@ -24,7 +24,12 @@ import { retentionFamily } from '../retention.ts'
  *   - pass a cut table off as complete. A table over the row limit is marked
  *     truncated in the manifest and in the export's own record;
  *   - state a period the rows were not read for. Each set of rows says what
- *     period it was read for, and a set read for any other period is refused.
+ *     period it was read for, and a set read for any other period is refused;
+ *   - write a kept file (a photo, a paper behind a designation) into a CSV
+ *     cell. Each is a file of its own, named in its row, hashed in the
+ *     manifest, and checked against the hash recorded when it was kept: a
+ *     file that does not match is exported as it is and marked, never
+ *     dropped and never passed off as matching.
  */
 
 const Options = z.strictObject({
@@ -46,7 +51,11 @@ interface ManifestFile {
   undated_rows?: number
   left_out?: string
   error?: string
+  /** The files the rows keep, each exported as a file of its own. */
+  files?: { record_id: string; filename: string; media_type: string; bytes: number; sha256: string; matches_recorded_hash: boolean }[]
 }
+
+const EXTENSIONS: Readonly<Record<string, string>> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic' }
 
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex')
 
@@ -82,6 +91,8 @@ function build(input: AdapterInput): AdapterOutput {
     else sets.set(set.table, set)
     if (set.from !== from || set.to !== to) problems.push(`the rows of "${set.table}" were read for ${set.from} to ${set.to}, not for ${from} to ${to}`)
     if (set.error && set.rows.length) problems.push(`"${set.table}" is marked as unreadable and yet has rows`)
+    if (set.files && set.files.length !== set.rows.length) problems.push(`"${set.table}" keeps a file in each row, and ${set.files.length} files came with ${set.rows.length} rows`)
+    for (const f of set.files ?? []) if (!set.rows.some((r) => String(r.id) === f.record_id)) problems.push(`a file of "${set.table}" belongs to a row that was not handed over, "${f.record_id}"`)
   }
   for (const table of family.tables) if (!sets.has(table)) problems.push(`no rows were handed over for "${table}"; an empty table is handed over as an empty set, never left out`)
   const zones = [...new Set(input.record_sets.map((s) => s.time_zone))]
@@ -103,10 +114,28 @@ function build(input: AdapterInput): AdapterOutput {
       continue
     }
     const cut = set.rows.length > EXPORT_ROW_CAP
-    const rows = cut ? set.rows.slice(0, EXPORT_ROW_CAP) : set.rows
+    const kept = cut ? set.rows.slice(0, EXPORT_ROW_CAP) : set.rows
     const truncated = cut || set.truncated
+    // Each kept file out of its row, into a file of its own, named in the row.
+    const attached: NonNullable<ManifestFile['files']> = []
+    const rows = set.files
+      ? kept.map((row) => {
+          const f = set.files!.find((x) => x.record_id === String(row.id))
+          if (!f) return { ...row, file: null }
+          const bytes = Buffer.from(f.base64, 'base64')
+          const name = `${base}-${table}-${f.record_id}.${EXTENSIONS[f.media_type] ?? 'bin'}`
+          const hash = createHash('sha256').update(bytes).digest('hex')
+          attached.push({ record_id: f.record_id, filename: name, media_type: f.media_type, bytes: bytes.length, sha256: hash, matches_recorded_hash: hash === f.recorded_sha256 })
+          const mismatch = hash === f.recorded_sha256 ? [] : [`Its SHA-256 (${hash}) does not match the hash recorded when it was kept (${f.recorded_sha256}). It is exported as the platform holds it.`]
+          files.push({ name, media_type: f.media_type, content: new Uint8Array(bytes), ...(mismatch.length ? { notes: mismatch } : {}) })
+          return { ...row, file: name }
+        })
+      : kept
     const csv = rowsToCsv(rows)
     const notes: string[] = []
+    if (attached.length) notes.push(`Each row's file is a file of its own in this export, named in the column "file" and hashed in the manifest.`)
+    const mismatched = attached.filter((a) => !a.matches_recorded_hash).length
+    if (mismatched) notes.push(`${mismatched} of the files do${mismatched === 1 ? 'es' : ''} not match the hash recorded when ${mismatched === 1 ? 'it was' : 'they were'} kept; the manifest marks which.`)
     if (truncated) notes.push(`Cut at ${EXPORT_ROW_CAP.toLocaleString('en-US')} rows: there are more rows for this period than one export carries. Export a shorter period to get every row.`)
     if (set.whole_table) notes.push('This table has no date of its own. It was exported whole, not for the period.')
     if (set.also_named_by) notes.push(`Holds the rows dated in the period, and also every row that a ${set.also_named_by} row of the period refers to, whenever it was added.`)
@@ -124,6 +153,7 @@ function build(input: AdapterInput): AdapterOutput {
       ...(set.also_named_by ? { also_named_by: set.also_named_by } : {}),
       ...(set.undated_rows ? { undated_rows: set.undated_rows } : {}),
       ...(set.left_out ? { left_out: set.left_out } : {}),
+      ...(set.files ? { files: attached } : {}),
     })
     rows.forEach((row, i) => included.push(typeof row.id === 'string' || typeof row.id === 'number' ? `${table}:${row.id}` : `${table}#${i + 1}`))
   }
@@ -141,7 +171,7 @@ function build(input: AdapterInput): AdapterOutput {
     exported_by,
     files: entries,
     how_to_verify:
-      'sha256sum <file>.csv and compare with the sha256 listed here. The SHA-256 of this manifest itself is in the result the platform returned for this export, and in its export log where the export was logged.',
+      'sha256sum <file> and compare with the sha256 listed here, for each CSV and for each file attached to a row. The SHA-256 of this manifest itself is in the result the platform returned for this export, and in its export log where the export was logged.',
   }
   files.push({
     name: `${base}-manifest.json`,

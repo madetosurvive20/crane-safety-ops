@@ -292,6 +292,60 @@ Set-ups, their ends, faults and their steps are write-once and sealed (migration
 `0014_setups_and_devices`). The rules are in `src/equipment/mobile.ts` (no database), and
 storage is in `src/db/mobile.ts`.
 
+### Which devices each crane has, and what the rules require of it
+
+The rules do not ask the same devices of every crane. They depend on how the crane is built
+and when it was made. A **survey of the devices** records both. It is made from the crane's
+page (**Survey its devices**) by a person designated, on that day, to record repairs:
+
+- **when it was made:** a year (`2008`), a month (`2016-04`) or a day;
+- a **yes or no** to each question about how it is built, asked only of its type: foot
+  pedal brakes, hydraulic outrigger jacks, outriggers, a jib, a luffing jib, a hoist drum the
+  operator cannot see, rated capacity over 6,000 lb, capacity independent of boom length, a
+  load hoist (articulating cranes), work only of the kinds excepted for lattice cranes
+  (dragline, clamshell, magnet, drop ball, container handling, concrete bucket, pile
+  driving, or marine work that hoists no people); for tower cranes a luffing boom, a jib on
+  it, a trolley, rails, a hydraulic system and load-supporting cylinders;
+- **fitted or not fitted** for each device that is on a crane of that build, and a ticked
+  statement that this is what the surveyor found.
+
+From those answers the configuration says which devices the rules require:
+
+| Device | Required on | Cited |
+|---|---|---|
+| Boom hoist limiting device | equipment made after December 16, 1969 | 1926.1416(d)(1) |
+| Anti two-block device | telescopic cranes made after February 28, 1992; lattice cranes made after that date, unless used only for the excepted work; articulating cranes made after December 31, 1999 with a load hoist | 1926.1416(d)(3) |
+| Boom length indicator | unless rated capacity is independent of boom length | 1926.1416(e)(3) |
+| Load weighing or rated capacity indicator | made after March 29, 2003 with rated capacity over 6,000 lb; articulating cranes made after November 8, 2011 | 1926.1416(e)(4) |
+| Outrigger position sensor, drum rotation indicator | made after November 8, 2011 (and with outriggers, or a drum out of sight) | 1926.1416(e)(5) |
+| Luffing jib limiting device, jib angle indicator | a luffing jib | 1926.1416(d)(2), (e)(2) |
+| Tower crane hoist drum lower limit, load indicating device | made after November 8, 2011 | 1926.1435(e)(5)(iv), (e)(6)(vi) |
+| Tower crane boom angle or hook radius indicator | a luffing boom; a hammerhead made after November 8, 2011 | 1926.1435(e)(6)(i) |
+
+What the board does with it:
+
+- **Required, recorded as not fitted:** the crane **stops** until a survey records it fitted.
+  The alternative measures in 1926.1416 are for an aid that is *not working properly*, not for
+  one that was never there, and 1926.1415(b) and the tower crane rule allow none for safety
+  devices.
+- **Not required, not fitted:** a note, with what the rule says instead (for a boom hoist
+  limiting device on a crane made before 1970, the measures 1926.1416(d)(1) names).
+- **Unknown age read cautiously.** A crane surveyed without a date is held to the newest
+  rule, and the line says so. A year is read as December 31 of that year and a month as its
+  last day, so a crane "made in 2011" is read as possibly made after November 8, 2011.
+- **No survey:** a to-do (`devices.fitment_missing`; `"stop"` and `"note"` are the other
+  settings). The records cannot show that the crane has what the rules require.
+- **A fault on a device the survey says the crane does not have:** the fault line says one
+  of the two records is wrong, and the crane is surveyed again.
+
+The fault form offers only the devices on that crane, by its latest survey, and keeps the
+rest in a separate group, *Not on this crane*, to be chosen only if the survey is wrong. A
+new survey never replaces the old one; both stay on record and on the crane's printed file.
+Surveys are write-once and sealed (migration `0017_device_fitment`).
+
+The questions are the surveyor's answers. The platform cannot see the crane, so a wrong
+answer (a crane said to do only excepted work, a wrong year) gives a wrong requirement.
+
 ### Designations: who may do what only a named person may do
 
 Every rule above that asks for "a person designated that day" reads one list: the
@@ -417,6 +471,27 @@ the advisor off everywhere.
 The tasks and their rules are in `src/ai/tasks.ts` and `src/ai/guard.ts` (no database). The
 Claude client is in `src/ai/anthropic.ts`, and storage is in `src/db/ai.ts`.
 
+### The records export
+
+The records export hands over one family of the retention schedule, for a period, as one CSV
+per table and a manifest with each file's SHA-256. Every table of the family is listed, an
+empty one as empty; a table that could not be read is named, with why.
+
+**Papers travel with their rows.** A designation's certificate, a photo taken during an
+inspection or when a crane was tagged out, and an image given to the AI advisor are each a file of their own
+in the export, named in the row's `file` column. The manifest gives each file's size and
+SHA-256 and whether it matches the hash recorded when it was kept. One that does not is
+still exported as the platform holds it, and both the file and its table say so.
+
+The schedule covers every record the app keeps: assignments and their cancellations, tags
+and clearances, wind limits and readings, photos, set-ups and their ends, device surveys,
+faults and their steps, load charts and their checks, lift plans and approvals, briefings with
+their sign-ins and refusals, corrective actions and their updates, and a new family,
+**AI advice** (each request to the advisor, its images and the decision a person made on it,
+kept as company procedure, not a federal rule). Before this change, the tables added after
+the first equipment records were not in the schedule, so an export left them out without
+saying so.
+
 ### The app
 
 The app is a small web server with pages built on the server. It works on a phone with no
@@ -489,8 +564,8 @@ Still without screens:
 - A/D (assembly and disassembly) work records.
 
 Until then, enter these through the record functions in `src/db/` (see `src/demo/seed.ts`).
-The equipment file export does not yet include tags, wind, photos, load charts, lift plans,
-briefings or corrective actions. Corrective actions can't yet carry photos.
+The printed equipment file does not yet include tags, wind, photos, load charts, lift plans,
+briefings or corrective actions; the records export does. Corrective actions can't yet carry photos.
 
 The database needs PostgreSQL 15 or later (migration 0010 uses `unique nulls not distinct`).
 
@@ -520,7 +595,9 @@ The configuration and the board cite 29 CFR 1926 Subpart CC:
 - 1926.1404(q): outriggers and stabilizers
 - 1926.1415: safety devices
 - 1926.1416: operational aids, their repair windows (Category I 7 days, Category II 30 days)
-  and the parts-ordered rule
+  and the parts-ordered rule; (d) and (e) also say which cranes, by build and date made, must
+  have each aid
+- 1926.1415(b): no alternative measures for safety devices
 - 1926.1424(a)(2): barricading the swing radius
 - 1926.1408 and its Table A: power line clearance
 - 1926.1431: hoisting people (no more than 50% of rated capacity), and the meeting held before
@@ -563,8 +640,5 @@ Not built yet, in the order I would suggest:
 
 1. **Set-up from a lift plan.** A lift plan does not yet check the support and counterweight
    it was planned on against the set-up recorded at the site.
-2. **Which devices a crane is fitted with.** A tower crane's list includes items for luffing
-   booms and rail-mounted cranes. The person recording a fault chooses the device; the crane
-   record does not yet say which of them it has.
-3. **Papers in the records export.** The papers behind a designation are kept and sealed, but
-   the records export lists designations without them.
+2. **Photos on corrective actions.**
+3. **Screens for certification evidence and A/D work records.**
