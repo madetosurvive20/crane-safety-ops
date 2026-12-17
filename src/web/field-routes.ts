@@ -308,10 +308,15 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
         .filter((e) => e.kind === 'service_stopped' || e.kind === 'service_returned')
         .sort((a, b) => (a.event_date < b.event_date ? 1 : -1))
         .map((e) => ({ kind: e.kind, on: e.event_date, program: e.program ?? null, summary: e.summary, by: e.recorded_by ?? '—' }))
+      const by = p.vertical.certification_file?.returned_to_service_by
+      const designations = await loadDesignations(db, tenantId)
+      const canReturn = !by || designations.some((d) => by.includes(d.kind) && d.person_name === me && inForce(d, c.today))
       send(
         res,
         status,
         personPage(c.frame(file.worker.name, 'people'), {
+          returnedBy: by ? by.map((k) => k.replaceAll('_', ' ')).join(' or ') : null,
+          canReturn,
           file,
           standings: standingsOf(p, file, c.today),
           programs: p.vertical.certification_programs.map((x) => ({ id: x.id, title: x.title })),

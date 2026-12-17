@@ -464,6 +464,11 @@ const CertificationFileWording = z.strictObject({
   medical_examinations: z.boolean(),
   /** Every kind of designation the customer makes for these records. */
   designation_kinds: z.array(id).min(1),
+  /**
+   * The kinds of designation, one of which the person returning someone to service holds on the
+   * day of the return. Left out, anyone who may write the records may return a person to service.
+   */
+  returned_to_service_by: z.array(id).min(1).optional(),
   /** The list of certified persons. Without it the list is not printed. */
   list: z
     .strictObject({
@@ -781,6 +786,7 @@ export const VerticalConfig = z
         if (!designations.has(d.kind)) issue(['certification_file', 'list', 'designations', j, 'kind'], `"${d.kind}" is not one of certification_file.designation_kinds`)
         if (d.feature_flag && !cfg.compliance_export_formats.some((f) => f.feature_flag === d.feature_flag)) issue(['certification_file', 'list', 'designations', j, 'feature_flag'], `"${d.feature_flag}" is not a feature flag of any export format`)
       })
+      for (const k of wording.returned_to_service_by ?? []) if (!designations.has(k)) issue(['certification_file', 'returned_to_service_by'], `"${k}" is not one of certification_file.designation_kinds`)
       if (wording.medical_examinations && !designations.has('medical_custodian')) issue(['certification_file', 'designation_kinds'], 'the program relies on medical examinations, so someone is designated medical_custodian to keep them')
     }
 

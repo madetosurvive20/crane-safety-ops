@@ -1929,6 +1929,9 @@
       "competent_crane_inspector",
       "qualified_crane_inspector"
     ],
+    "returned_to_service_by": [
+      "certificate_signer"
+    ],
     "list": {
       "title": "CERTIFIED AND QUALIFIED PERSONS",
       "designations": [

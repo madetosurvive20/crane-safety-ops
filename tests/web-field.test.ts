@@ -216,6 +216,11 @@ describe('the roster', () => {
     const person = text((await page('/people/E-206', pat)).html)
     expect(person).toContain('Crane operator, Telescopic boom crane, swing cab stopped since 2026-12-17')
     expect(person).toContain('Stopped Dec 17, 2026 · Crane operator Pending a drug test. (Pat Inspector)')
+    // The inspector may stop a person, and is not offered the return, nor allowed it.
+    expect(person).toContain('A person is returned to service only by a person designated as certificate signer.')
+    const notYours = await post('/people/E-206/return', { csrf: list.csrf, program: 'crane_operator', on: DAY, reason: 'Negative.', attest: 'yes' }, pat)
+    expect(text(await notYours.text())).toContain('A person is returned to service only by a person designated, on the day, as one of: certificate signer, and Pat Inspector is not designated so on 2026-12-17. Nothing was recorded.')
+    expect((await page('/people/E-206', sam)).html).toContain('action="/people/E-206/return"')
     // The board sees it: Morgan Operator is assigned to MC-204 today.
     expect(text((await page('/board', sam)).html)).toContain('Morgan Operator (E-206) is assigned as operator on MC-204 and cannot work as one today: stopped from Crane operator service since 2026-12-17.')
   })

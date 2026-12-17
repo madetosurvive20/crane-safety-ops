@@ -312,7 +312,7 @@ export function peoplePage(f: Frame, o: Notice & { people: { file: Certification
 
 export function personPage(
   f: Frame,
-  o: Notice & { file: CertificationFile; standings: PersonStanding[]; programs: { id: string; title: string }[]; history: { kind: string; on: string; program: string | null; summary: string; by: string }[] },
+  o: Notice & { file: CertificationFile; standings: PersonStanding[]; programs: { id: string; title: string }[]; history: { kind: string; on: string; program: string | null; summary: string; by: string }[]; returnedBy: string | null; canReturn: boolean },
 ): string {
   const n = encodeURIComponent(o.file.worker.number)
   const programSelect = `<label>Under<select name="program"><option value="">Every program</option>${o.programs.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select></label>`
@@ -338,6 +338,6 @@ ${alerts(o)}
     }
 <p class="muted">While stopped, a person is refused for assignments, and no certificate is issued or card printed for them, until a return to service is on record.</p></section>
 <section class="card">${form('stop', 'Stop from service', 'Stop from service')}</section>
-<section class="card">${form('return', 'Return to service', 'Return to service')}</section>`,
+<section class="card">${o.canReturn ? form('return', 'Return to service', 'Return to service') : `<h2>Return to service</h2><p class="muted">A person is returned to service only by a person designated as ${esc(o.returnedBy ?? 'one who may')}.</p>`}</section>`,
   )
 }

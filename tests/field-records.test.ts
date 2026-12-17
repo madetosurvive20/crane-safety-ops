@@ -201,6 +201,11 @@ describe('the roster', () => {
     expect(await refused(assign())).toBe(
       'Riley Operator (E-207) cannot be assigned as operator on MC-204: stopped from Crane operator service since 2026-12-17. Nothing was recorded.',
     )
+    // Only a person designated to return people to service may do so: here, the person who signs certifications.
+    expect(await refused(returnToService(db, p, { worker_number: 'E-207', program: 'crane_operator', on: '2026-12-18', reason: 'Test result negative.', attestation: signed.attestation, recorded_by: 'Pat Inspector' }))).toBe(
+      'A person is returned to service only by a person designated, on the day, as one of: certificate signer, and Pat Inspector is not designated so on 2026-12-18. Nothing was recorded.',
+    )
+    expect(await refused(assign())).toMatch(/stopped from Crane operator service since 2026-12-17/)
     await returnToService(db, p, { worker_number: 'E-207', program: 'crane_operator', on: '2026-12-18', reason: 'Test result negative.', attestation: signed.attestation, recorded_by: 'Sam Supervisor' })
     expect(await assign()).toMatch(/^[0-9a-f-]{36}$/)
   })

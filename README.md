@@ -85,8 +85,10 @@ Built to be used on a phone, with gloves, outside.
   accounts of its own company.
 - **Registering a crane** (managers), with its wind limit.
 - **The roster** (managers and inspectors). It shows each person's certification standing.
-  Managers add people. Managers and inspectors stop a person from service, or return them,
-  with a reason and a signed statement.
+  Managers add people. Managers and inspectors can stop a person from service, with a reason
+  and a signed statement. Only a person designated that day as one of the kinds in
+  `certification_file.returned_to_service_by` can return them; for construction, that is the
+  person who signs certifications. Anyone may stop; only a designated person may let back.
 
 **Stopped means stopped everywhere.** While a person is stopped from service:
 - assignments for them are refused;

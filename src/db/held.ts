@@ -1,4 +1,5 @@
 import type { BriefingAttendance, BriefingRecord, CertificationFile, Designation } from '../compliance/records.ts'
+import { inForce } from '../compliance/records.ts'
 import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
 import { checkRequirements, detailProblems, missingWords, retrainingIndicated } from '../certification/requirements.ts'
 import { classStanding } from '../certification/standing.ts'
@@ -204,11 +205,27 @@ export function recordEvidence(
   if (problems.length) return Promise.reject(new Error(`${capitalize(problems.join('; '))}. Nothing was recorded.`))
   const { worker_number, valid_until, details, ...row } = e
   const detailed = valid_until !== undefined || (details !== undefined && Object.keys(details).length > 0)
-  return asTenant(db, { tenant_id: scope.tenant.tenant_id }, async () => {
+  return returnAllowed(db, scope, e).then(() => asTenant(db, { tenant_id: scope.tenant.tenant_id }, async () => {
     const id = await insert(db, 'certification_evidence', { ...owner(scope), worker_id: await workerId(db, scope.tenant.tenant_id, worker_number), ...row })
     if (detailed) await insert(db, 'certification_evidence_detail', { id, ...owner(scope), valid_until, details: JSON.stringify(details ?? {}) })
     return id
-  })
+  }))
+}
+
+/**
+ * A return to service is recorded only by a person holding, on the day of the
+ * return, a designation the vertical names for it (`returned_to_service_by`).
+ * Stopping a person from service needs no designation: anyone who may write
+ * the records may stop a person, and only a designated person may let them
+ * back.
+ */
+async function returnAllowed(db: Db, scope: Scope, e: { kind: string; event_date: string; recorded_by: string }): Promise<void> {
+  const by = scope.vertical.certification_file?.returned_to_service_by
+  if (e.kind !== 'service_returned' || !by) return
+  const designations = await loadDesignations(db, scope.tenant.tenant_id)
+  if (!designations.some((d) => by.includes(d.kind) && d.person_name === e.recorded_by && inForce(d, e.event_date))) {
+    throw new Error(`A person is returned to service only by a person designated, on the day, as one of: ${by.map((k) => k.replaceAll('_', ' ')).join(' or ')}, and ${e.recorded_by} is not designated so on ${e.event_date}. Nothing was recorded.`)
+  }
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
