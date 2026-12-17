@@ -8,6 +8,8 @@ it, AI included, clears a crane, certifies a person, approves a lift or sets asi
 
 - Safety numbers come from fixed rules, and each result shows the record and the rule it came
   from. No guesses and no hidden scores.
+- Mobile cranes are set up and checked at each site, and safety devices and operational aids
+  that stop working are tracked to repair within the federal windows.
 - AI explains the risk ranking with links to the records, suggests better routes, crews and
   booking dates, reads load charts from photos, answers questions from the records, and
   drafts. It never makes a safety decision, and everything it says is kept on record.
@@ -201,6 +203,74 @@ Briefings, sign-ins, refusals, actions and their updates are write-once and seal
 `src/equipment/actions.ts` (no database), and storage is in `src/db/briefings.ts` and
 `src/db/actions.ts`.
 
+### Mobile cranes: set-up at the site, and devices that stop working
+
+A mobile crane moves from site to site. Two records follow it.
+
+**Set-up at each site.** Before a mobile crane is used at the site it is assigned to, someone
+records how it was set up: where, when, by whom, what it stands on (outriggers fully or partly
+extended, on rubber, on crawlers), the mats or cribbing, and each check answered *met* or
+*not met*:
+
+| Check | Cited |
+|---|---|
+| Hazards beneath the set-up area (voids, tanks, utilities) identified by the controlling entity | 1926.1402(e) |
+| Ground firm, drained and graded enough to carry the crane and its blocking | 1926.1402(b) |
+| Mats, blocking or cribbing of the size and condition the manufacturer asks | 1926.1402(b); the manufacturer |
+| Outriggers or stabilizers set as the load chart says, pins in, floats down (cranes with outriggers) | 1926.1404(q) |
+| Level within the manufacturer's tolerance | 1926.1415(a)(1); the manufacturer |
+| Counterweight as the load chart for this configuration says | the manufacturer; 1926.1417(a) |
+| Power lines within the work zone identified, and the clearance planned | 1926.1408 |
+| Swing radius of the counterweight barricaded or marked | 1926.1424(a)(2) |
+
+What the board does with it:
+
+- **Assigned, no set-up at that site:** a to-do on the board, the same as a missing shift
+  inspection. It also counts on the risk score.
+- **Set up at a different site from today's assignment:** a to-do.
+- **A check not met:** the crane **stops**. It is not used on that set-up, whatever else is
+  in order, until it is set up again with the check met. A check not met is *recorded*, not
+  refused: that is what the record is for, and it needs a note saying what was seen.
+- **Moving the crane:** the set-up in place is ended (rigged down or moved) before a new one is
+  recorded. Two set-ups in place at once are refused.
+
+**Safety devices and operational aids.** Anyone signed in can record that a device on a crane
+does not work. The list of devices is configured for each type of crane:
+
+- **Safety devices (1926.1415):** level indicator, boom stops and jib stops (lattice booms),
+  foot-pedal brake locks, check valves on hydraulic outrigger jacks, and the horn. One that
+  does not work **stops the crane** until the repair is recorded.
+- **Operational aids (1926.1416):**
+  - *Category I* (anti two-block device, boom hoist limiting device, luffing jib limiting
+    device): repaired within **7 days**.
+  - *Category II* (boom angle or radius indicator, boom length indicator, load
+    weighing/rated capacity indicator, outrigger position sensor, drum rotation indicator):
+    repaired within **30 days**.
+  - Recording an aid that does not work requires the **temporary alternative measures** in
+    use. Within its window it is a to-do on the board, with the days left.
+  - Where parts were ordered within 7 days of the fault, the window starts when they arrive.
+  - Past the window, the board shows the configured level. This company has it set to
+    **stop**.
+- **The repair** is recorded only by a person designated, on that day, as a qualified or
+  competent crane inspector. Managers and inspectors record parts ordered and received. Every
+  step stays on the fault's history.
+
+Both feed the morning board, the risk score (five new factors: no set-up, a check not met, a
+safety device out, an aid out, an aid past its window), the AI advisor's records, and the
+crane's printed file. The file has two new sections, each set-up with every check and each
+fault with every step, and *Where it stands* takes them into account.
+
+Choices that are the made-up company's own, not the federal rule:
+
+- stopping a crane once an aid's window has passed (`devices.overdue: "stop"`; `"todo"` is the
+  other setting);
+- who may record a repair;
+- the list of set-up checks.
+
+Set-ups, their ends, faults and their steps are write-once and sealed (migration
+`0014_setups_and_devices`). The rules are in `src/equipment/mobile.ts` (no database), and
+storage is in `src/db/mobile.ts`.
+
 ### The AI advisor
 
 For managers and inspectors, and only in a company that has switched on the `ai_advisor`
@@ -256,8 +326,8 @@ JavaScript.
 | Role | Can |
 |---|---|
 | manager | Everything an inspector can do, plus register cranes and add people to the roster |
-| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work), and the AI advisor where the company has it on |
-| crew | *My day* (their assignments, whether they may work them, their certifications, today's briefing), the cranes, tagging a crane out, the wind log, reading lift plans and load charts, signing in to a lift briefing, leading one at a crane they are assigned to and cleared for, reporting something that needs putting right, and recording progress on an action they own |
+| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), recording parts and device repairs (repairs where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work), and the AI advisor where the company has it on |
+| crew | *My day* (their assignments, whether they may work them, their certifications, today's briefing), the cranes, tagging a crane out, recording a mobile crane's set-up and its end, recording a device that does not work, the wind log, reading lift plans and load charts, signing in to a lift briefing, leading one at a crane they are assigned to and cleared for, reporting something that needs putting right, and recording progress on an action they own |
 
 Security:
 
@@ -344,7 +414,12 @@ The configuration and the board cite 29 CFR 1926 Subpart CC:
 - 1926.1435: tower cranes
 - 1926.1417(f) and (n): tagging out, and wind
 - 1926.1417(o): staying within rated capacity (the load chart)
-- 1926.1402: ground conditions
+- 1926.1402: ground conditions, and (e) hazards beneath the set-up area
+- 1926.1404(q): outriggers and stabilizers
+- 1926.1415: safety devices
+- 1926.1416: operational aids, their repair windows (Category I 7 days, Category II 30 days)
+  and the parts-ordered rule
+- 1926.1424(a)(2): barricading the swing radius
 - 1926.1408 and its Table A: power line clearance
 - 1926.1431: hoisting people (no more than 50% of rated capacity), and the meeting held before
   people are hoisted
@@ -366,6 +441,13 @@ eCFR text. Have them checked before you rely on them.
 
 ## Roadmap
 
-These are the approved build steps that remain:
+Not built yet, in the order I would suggest:
 
-1. **More for mobile cranes.**
+1. **Designations on screen.** A designation (inspector, approver, who may take tags off or
+   record repairs) can only be recorded in code, through `designate` in `src/db/held.ts`, which
+   the demo seed uses. There is no screen or command for it yet, so a real company needs one
+   before going live.
+2. **Tower crane devices.** The device list covers mobile cranes only. Tower cranes carry
+   their own operational aids (1926.1435(e)), which are not listed yet.
+3. **Set-up from a lift plan.** A lift plan does not yet check the support and counterweight
+   it was planned on against the set-up recorded at the site.

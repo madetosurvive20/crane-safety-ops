@@ -16,6 +16,7 @@ import type { Platform } from '../startup.ts'
 import type { Session } from './accounts.ts'
 import { ATTEST, type PersonStanding, craneNewPage, cranePage, cranesPage, inspectPage, peoplePage, personPage, tagPage, windPage } from './field-pages.ts'
 import { HttpError, type Posted, redirect, send } from './http.ts'
+import { mobileSectionsFor } from './mobile-routes.ts'
 import { type Frame, craneStatus } from './pages.ts'
 
 /**
@@ -57,6 +58,11 @@ const DONE: Record<string, string> = {
   added: 'Added to the roster.',
   stopped: 'Stopped from service.',
   returned: 'Returned to service.',
+  setup: 'Set-up recorded.',
+  setup_ended: 'Set-up ended. It stays on record.',
+  fault: 'Recorded. The board shows it until the repair is on record.',
+  step: 'Step recorded.',
+  repaired: 'Repair recorded. It stays on record.',
 }
 const done = (url: URL) => DONE[url.searchParams.get('done') ?? '']
 const segment = (raw: string) => {
@@ -157,7 +163,8 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
   const crane = /^\/cranes\/([^/]+)$/.exec(path)
   if (method === 'GET' && crane) {
     const note = url.searchParams.get('limit')
-    await craneView(c, segment(crane[1]!), 200, { done: done(url), error: note ? `The crane was registered, and the wind limit was not: ${note}` : undefined })
+    const problem = url.searchParams.get('problem')
+    await craneView(c, segment(crane[1]!), problem ? 422 : 200, { done: done(url), error: note ? `The crane was registered, and the wind limit was not: ${note}` : (problem ?? undefined) })
     return true
   }
 
@@ -384,6 +391,7 @@ async function craneView(c: FieldContext, n: string, status: number, o: { error?
       kinds: c.staff ? cfg.inspections.filter((k) => appliesTo(k.applies_to, file.equipment.type)).map((k) => ({ id: k.id, title: k.title })) : [],
       canClear: c.staff && mayClearTags(cfg, s.account.display_name, c.today, designations),
       canSetLimit: c.staff,
+      extra: await mobileSectionsFor(c, n, file.equipment.type),
       ...o,
     }),
   )

@@ -15,6 +15,7 @@ import { dateIn } from '../export/dates.ts'
 import { initPlatform, type Platform } from '../startup.ts'
 import { type Session, createAccount, sameSecret, sessionFor, signIn, signOut } from './accounts.ts'
 import { fieldRoute } from './field-routes.ts'
+import { mobileRoute } from './mobile-routes.ts'
 import { actionRoute } from './action-routes.ts'
 import { aiOn, aiRoute } from './ai-routes.ts'
 import { briefingRoute } from './briefing-routes.ts'
@@ -214,6 +215,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
 
     const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res, outside, advisor }
     if (await fieldRoute(context)) return
+    if (await mobileRoute(context)) return
     if (await liftRoute(context)) return
     if (await briefingRoute(context)) return
     if (await actionRoute(context)) return

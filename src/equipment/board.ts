@@ -5,6 +5,7 @@ import { type FieldRecords, type Tag, type WindStanding, noFieldRecords, withFie
 import { type ActionItem, actionLine } from './actions.ts'
 import { type BriefingRecords, type LiftBriefing, briefingsOn, noBriefingRecords } from './briefings.ts'
 import { type LiftPlan, type LiftRecords, liftLine, liftsOn, noLiftRecords } from './lifts.ts'
+import { type FaultState, type MobileRecords, type SetupStanding, noMobileRecords, withMobileRecords } from './mobile.ts'
 import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from './records.ts'
 
 /**
@@ -26,6 +27,9 @@ import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from 
  *         lift briefing at a crane assigned today, and each person assigned
  *         to it who has not signed in; a corrective action with no owner, or
  *         past its due date;
+ *   (a mobile crane: a set-up check not met, or a safety device not working,
+ *   is a stop; a crane assigned with no set-up at its site, or an operational
+ *   aid not working, is a to-do)
  *   note  worth knowing: a deficiency being watched; a person refused at a
  *         lift briefing; a corrective action coming due.
  *
@@ -85,6 +89,10 @@ export interface CraneRow {
   /** The lift briefings held at it that day; null where the company keeps none. */
   briefings: LiftBriefing[] | null
   assigned: AssignedPerson[]
+  /** Its set-up at a site, for a crane set up at each site; null for any other. */
+  setup: SetupStanding | null
+  /** Its safety devices and operational aids not working at the end of the day. */
+  faults: FaultState[]
   /** Whether today's shift inspection is on record; null where none is asked (not assigned today, or not to be used). */
   shift_inspected: boolean | null
   level: Level | 'ok'
@@ -148,7 +156,7 @@ export const inForceOn = (assignments: Assignment[], day: string) => assignments
 export function morningBoard(
   vertical: VerticalConfig,
   day: string,
-  files: { equipment: EquipmentFile[]; people: CertificationFile[]; assignments: Assignment[]; field?: FieldRecords; lifts?: LiftRecords; briefings?: BriefingRecords; actions?: ActionItem[] },
+  files: { equipment: EquipmentFile[]; people: CertificationFile[]; assignments: Assignment[]; field?: FieldRecords; lifts?: LiftRecords; briefings?: BriefingRecords; actions?: ActionItem[]; mobile?: MobileRecords },
 ): Board {
   const cfg = vertical.equipment_records
   if (!cfg) throw new Error(`${vertical.identity.industry_name} keeps no equipment records.`)
@@ -160,15 +168,20 @@ export function morningBoard(
   const lifts = files.lifts ?? noLiftRecords()
   const briefingRecords = files.briefings ?? noBriefingRecords()
   const actions = cfg.corrective_actions ? (files.actions ?? []) : []
+  const mobile = files.mobile ?? noMobileRecords(field.time_zone)
   const items: BoardItem[] = []
   const add = (level: Level, equipment_number: string | null, worker_number: string | null, text: string) => items.push({ level, equipment_number, worker_number, text })
 
   const cranes: CraneRow[] = files.equipment.map((file) => {
     const number = file.equipment.number
-    const { standing, tags, wind } = withFieldRecords(cfg, equipmentStanding(cfg, file, day), field, number, day)
     const assigned: AssignedPerson[] = today
       .filter((a) => a.equipment_number === number)
       .map((a) => ({ assignment: a, role_title: asg.roles.find((r) => r.id === a.role)?.title ?? a.role, check: checkRole(vertical, a.role, file.equipment.type, people.get(a.worker_number), day) }))
+    // The site it is assigned to today: undefined when it is not assigned, '' when the assignment names none.
+    const site = assigned.length ? (assigned.map((p) => p.assignment.site).find((x) => x && x.trim()) ?? '') : undefined
+    const fielded = withFieldRecords(cfg, equipmentStanding(cfg, file, day), field, number, day)
+    const { tags, wind } = fielded
+    const { standing, setup, faults } = withMobileRecords(cfg, fielded.standing, mobile, number, file.equipment.type, day, site)
     const first = items.length
     const isAssigned = assigned.length > 0
     const who = assigned.map((p) => `${p.role_title.toLowerCase()} ${p.assignment.worker_name}`).join(', ')
@@ -176,11 +189,14 @@ export function morningBoard(
     // The crane's own record.
     for (const b of standing.blocks) {
       if (isAssigned) add('stop', number, null, `${number} is assigned today (${who}) and is not to be used. ${b.text}`)
-      else if (b.kind === 'hazard' || b.kind === 'overdue' || b.kind === 'no_record' || b.kind === 'tagged' || b.kind === 'wind') add('stop', number, null, `${number}: ${b.text}`)
+      else if (b.kind === 'hazard' || b.kind === 'overdue' || b.kind === 'no_record' || b.kind === 'tagged' || b.kind === 'wind' || b.kind === 'setup' || b.kind === 'device') add('stop', number, null, `${number}: ${b.text}`)
       else if (b.kind === 'after_work') add('todo', number, null, `${number}: ${b.text}`)
       // A crane that is down and not assigned is in the yard: nothing to do about it today.
     }
     for (const n of standing.notices) add(n.kind === 'watched' ? 'note' : 'todo', number, null, `${number}: ${n.text}`)
+
+    // A mobile crane assigned today, set up at its site before it is used there.
+    if (setup?.level === 'todo' && standing.usable) add('todo', number, null, `${number}: ${setup.text}`)
 
     // The lifts planned on it today.
     const planned = cfg.lift_planning ? liftsOn(lifts, number, day) : []
@@ -240,6 +256,8 @@ export function morningBoard(
       wind,
       lifts: planned,
       briefings: cfg.lift_briefing ? held : null,
+      setup,
+      faults,
       assigned,
       shift_inspected,
       level,

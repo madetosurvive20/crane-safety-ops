@@ -103,3 +103,25 @@ export function isTimeZone(value: string): boolean {
 
 /** What a configuration file is told when it names a time zone that is not taken. */
 export const TIME_ZONE_RULE = 'must be "UTC" or a time zone name such as "America/Chicago"; an abbreviation such as "CST" or an offset such as "-06:00" is not taken'
+
+/**
+ * The instant a wall clock in a time zone shows `hhmm` (HH:MM) on a calendar
+ * day, or null where the text is not a time. On a day the clocks change, a
+ * time they skip is read as the instant after the skip.
+ */
+export function atClock(timeZone: string, ymd: string, hhmm: string): Date | null {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(hhmm.trim())
+  if (!m) return null
+  const want = Number(m[1]) * 60 + Number(m[2])
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const shown = (t: number) => {
+    const [h, mi] = clock.format(new Date(t)).split(':').map(Number) as [number, number]
+    return h * 60 + mi
+  }
+  const start = startOfDay(timeZone, ymd).getTime()
+  let t = start + want * 60_000
+  // Once for a day the clocks moved before this time: the wall clock is then an hour (or so) off from the minutes counted.
+  const off = shown(t) - want
+  if (off !== 0) t -= off * 60_000
+  return dateIn(timeZone, t > start ? new Date(t) : new Date(start)) === ymd ? new Date(t) : null
+}

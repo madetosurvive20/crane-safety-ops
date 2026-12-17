@@ -614,6 +614,11 @@ export const RISK_FACTOR_IDS = [
   'inspection_due_soon',
   'deficiency_watched',
   'certification_expiring',
+  'setup_missing',
+  'setup_not_met',
+  'safety_device_out',
+  'aid_out',
+  'aid_overdue',
 ] as const
 
 const EquipmentRecords = z.strictObject({
@@ -708,6 +713,54 @@ const EquipmentRecords = z.strictObject({
       verified_by: z.array(id).min(1),
       /** An action due within this many days is shown as coming due. */
       due_soon_days: z.number().int().min(0).max(60).default(3),
+    })
+    .optional(),
+  /**
+   * Setting up a mobile crane at a site: where, on what support, and each
+   * check answered met or not met. A crane of a type named here that is
+   * assigned for the day is set up, at the site of its assignment, before it
+   * is used; a set-up with a check not met keeps it from being used there.
+   */
+  setups: z
+    .strictObject({
+      authority: text,
+      /** The types of equipment set up at each site. */
+      applies_to: z.array(id).min(1),
+      /** What the crane may stand on, e.g. outriggers fully extended. */
+      supports: z.array(z.strictObject({ id, title: text })).min(1),
+      /** The checks made at each set-up, each answered met or not met. */
+      checks: z.array(z.strictObject({ id, label: text, authority: text.optional(), applies_to: z.array(id).optional() })).min(1),
+    })
+    .optional(),
+  /**
+   * Safety devices and operational aids found not working. A safety device
+   * that does not work keeps the crane from being used until it is repaired;
+   * an operational aid allows temporary alternative measures, and is repaired
+   * within its number of days (counted from the day parts arrive, where they
+   * were ordered within `parts_order_days` of the fault).
+   */
+  devices: z
+    .strictObject({
+      authority: text,
+      /** The kinds of designation, one of which the person recording a repair holds that day. */
+      repaired_by: z.array(id).min(1),
+      /** Parts ordered within this many days of the fault move the repair window to start when they arrive. */
+      parts_order_days: z.number().int().min(0).max(60).default(7),
+      /** What the board shows once an operational aid's repair window has passed. */
+      overdue: z.enum(['stop', 'todo']).default('stop'),
+      list: z
+        .array(
+          z.strictObject({
+            id,
+            title: text,
+            kind: z.enum(['safety_device', 'operational_aid']),
+            /** For an operational aid: the days within which it is repaired. */
+            repair_within_days: z.number().int().min(1).max(365).optional(),
+            authority: text.optional(),
+            applies_to: z.array(id).optional(),
+          }),
+        )
+        .min(1),
     })
     .optional(),
   /**
@@ -955,6 +1008,21 @@ export const VerticalConfig = z
       for (const k of eq.lift_planning?.critical.approved_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'lift_planning', 'critical', 'approved_by'], `"${k}" is not one of certification_file.designation_kinds`)
       for (const k of eq.lift_briefing?.led_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'lift_briefing', 'led_by'], `"${k}" is not one of certification_file.designation_kinds`)
       for (const k of eq.corrective_actions?.verified_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'corrective_actions', 'verified_by'], `"${k}" is not one of certification_file.designation_kinds`)
+      if (eq.setups) {
+        knownTypes(['equipment_records', 'setups', 'applies_to'], eq.setups.applies_to)
+        eq.setups.checks.forEach((c, i) => knownTypes(['equipment_records', 'setups', 'checks', i, 'applies_to'], c.applies_to))
+        for (const d of duplicates(eq.setups.checks.map((c) => c.id))) issue(['equipment_records', 'setups', 'checks'], `"${d}" is listed twice`)
+        for (const d of duplicates(eq.setups.supports.map((c) => c.id))) issue(['equipment_records', 'setups', 'supports'], `"${d}" is listed twice`)
+      }
+      if (eq.devices) {
+        for (const k of eq.devices.repaired_by) if (!designationKinds.has(k)) issue(['equipment_records', 'devices', 'repaired_by'], `"${k}" is not one of certification_file.designation_kinds`)
+        for (const d of duplicates(eq.devices.list.map((c) => c.id))) issue(['equipment_records', 'devices', 'list'], `"${d}" is listed twice`)
+        eq.devices.list.forEach((d, i) => {
+          knownTypes(['equipment_records', 'devices', 'list', i, 'applies_to'], d.applies_to)
+          if (d.kind === 'operational_aid' && !d.repair_within_days) issue(['equipment_records', 'devices', 'list', i, 'repair_within_days'], 'an operational aid says within how many days it is repaired')
+          if (d.kind === 'safety_device' && d.repair_within_days) issue(['equipment_records', 'devices', 'list', i, 'repair_within_days'], 'a safety device is repaired before the crane is used, so it has no repair window')
+        })
+      }
       if (eq.lift_briefing) {
         const lb = eq.lift_briefing
         if (!eq.assignments) issue(['equipment_records', 'lift_briefing'], 'a lift briefing checks people against the day\'s assignments, and there is no equipment_records.assignments')

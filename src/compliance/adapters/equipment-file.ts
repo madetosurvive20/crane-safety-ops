@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { EquipmentRecords } from '../../config/schema.ts'
+import { FAULT_STEP_TITLES, devicesFor, faultState, mobileOfFile, setUpAtSites, setupChecksFor, withMobileRecords } from '../../equipment/mobile.ts'
 import { DISPOSITION, type Deficiency, equipmentStanding, itemLabel, kindOf, typeOf, workOf } from '../../equipment/records.ts'
 import { dateIn, printDay as day, printTime } from '../../export/dates.ts'
 import { Sheet } from '../../export/sheet.ts'
@@ -10,7 +11,9 @@ import type { EquipmentFile } from '../records.ts'
  * The file on one piece of equipment, for any line of work whose vertical file
  * has `equipment_records`: where it stands on the day of printing (whether it
  * may be used and, if not, why), the deficiencies open on it, the assembly work
- * done on it with who directed it and who was on the crew, and every
+ * done on it with who directed it and who was on the crew, for a mobile crane
+ * each set-up at a site with each check answered, the safety devices and
+ * operational aids found not working with each step to their repair, and every
  * inspection with each item and its result.
  *
  * Where it stands is worked out by equipment/records.ts from the records, with
@@ -54,6 +57,11 @@ function placeProblems(cfg: EquipmentRecords, file: EquipmentFile): string[] {
     if (!workOf(cfg, a.work)) problems.push(`${who}: the work of ${a.started_on} is of a kind not kept, "${a.work}"`)
     for (const c of a.checks) if (!cfg.assembly?.checks.some((x) => x.id === c.check)) problems.push(`${who}: the work of ${a.started_on} answers a check not kept, "${c.check}"`)
   }
+  for (const s of file.setups ?? []) {
+    if (!cfg.setups?.supports.some((x) => x.id === s.support)) problems.push(`${who}: the set-up at ${s.site} stands on a support not kept, "${s.support}"`)
+    for (const c of s.checks) if (!cfg.setups?.checks.some((x) => x.id === c.id)) problems.push(`${who}: the set-up at ${s.site} answers a check not kept, "${c.id}"`)
+  }
+  for (const f of file.device_faults ?? []) if (!cfg.devices?.list.some((d) => d.id === f.device)) problems.push(`${who}: a fault names a device not kept, "${f.device}"`)
   return problems
 }
 
@@ -94,7 +102,9 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
   ])
   if (e.description) s.para(e.description, { size: 9 })
 
-  const standing = equipmentStanding(cfg, file, p.today)
+  const mobile = mobileOfFile(file, p.zone)
+  // Whether it is assigned, and where, is not in the file: a set-up is read here for its checks, not for its site.
+  const standing = withMobileRecords(cfg, equipmentStanding(cfg, file, p.today), mobile, e.number, e.type, p.today, undefined).standing
   s.section('Where it stands')
   s.para(standing.usable ? `In service as of ${day(p.today)}.` : `Not to be used as of ${day(p.today)}:`, { size: 10.5, font: 'bold' })
   // The reasons carry dates as the records hold them; the print writes them out like every other date on it.
@@ -136,6 +146,43 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
         }),
         job.summary ? sentence(job.summary) : '',
       ], entered(job))
+    }
+  }
+
+  if (cfg.setups && setUpAtSites(cfg, e.type)) {
+    const set = cfg.setups
+    s.section('Set-ups at sites', `Newest first. Set up, with each check answered, at each site before it is used there (${set.authority}).`)
+    if (!file.setups?.length) s.para('None on record.', { size: 9, gap: 6 })
+    const labels = new Map(setupChecksFor(cfg, e.type).map((c) => [c.id, c.label]))
+    for (const x of [...(file.setups ?? [])].reverse()) {
+      const missed = x.checks.filter((c) => !c.met).length
+      s.entry(`${printTime(x.set_up_at, p.zone)} · ${x.site}${missed ? ` · ${missed} check${missed === 1 ? '' : 's'} not met` : ''}`, [
+        `Set up by ${x.set_up_by}, ${(set.supports.find((y) => y.id === x.support)?.title ?? x.support).toLowerCase()}${x.mats ? `; ${sentence(x.mats).replace(/^./, (ch) => ch.toLowerCase())}` : '.'}`,
+        ...x.checks.map((c) => `${labels.get(c.id) ?? set.checks.find((y) => y.id === c.id)?.label ?? c.id}: ${c.met ? 'Met' : 'Not met'}${c.note ? `. ${sentence(c.note)}` : '.'}`),
+        x.note ? sentence(x.note) : '',
+        x.ended ? `Ended ${printTime(x.ended.ended_at, p.zone)} by ${x.ended.ended_by}${x.ended.note ? `: ${sentence(x.ended.note)}` : '.'} Entered by ${x.ended.recorded_by}.` : 'In place when printed.',
+      ], entered(x))
+    }
+  }
+
+  if (cfg.devices && devicesFor(cfg, e.type).length) {
+    s.section('Safety devices and operational aids', `Newest first. A safety device is repaired before the crane is used; an operational aid within its repair window, with temporary alternative measures meanwhile (${cfg.devices.authority}).`)
+    if (!file.device_faults?.length) s.para('None found not working on record.', { size: 9, gap: 6 })
+    for (const f of [...mobile.faults].reverse()) {
+      const st = faultState(cfg, mobile, f, p.today)
+      const state = !st.open
+        ? 'Repaired.'
+        : st.kind === 'safety_device'
+          ? 'Not working when printed: the crane is not used until it is repaired.'
+          : st.waiting_on_parts
+            ? 'Not working when printed; waiting on parts ordered in time.'
+            : `Not working when printed; repair due by ${day(st.repair_by)}${st.days_left! < 0 ? `, ${-st.days_left!} day${st.days_left === -1 ? '' : 's'} ago` : ''}.`
+      s.entry(`Found ${printTime(f.found_at, p.zone)} · ${st.device_title}`, [
+        `${st.kind === 'safety_device' ? 'Safety device' : 'Operational aid'}. Found by ${f.reported_by}: ${sentence(f.what)}`,
+        f.measures ? `Temporary alternative measures: ${sentence(f.measures)}` : '',
+        ...f.updates.map((u) => `${FAULT_STEP_TITLES[u.kind]} ${day(u.happened_on)} by ${u.by_name}${u.by_title ? `, ${u.by_title}` : ''}: ${sentence(u.note)}`),
+        state,
+      ], entered(f))
     }
   }
 

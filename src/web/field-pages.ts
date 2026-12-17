@@ -89,6 +89,8 @@ export interface CraneView extends Notice {
   kinds: { id: string; title: string }[]
   canClear: boolean
   canSetLimit: boolean
+  /** The set-up and device sections, for a crane that has them. */
+  extra?: string
 }
 
 export function cranePage(f: Frame, o: CraneView): string {
@@ -124,6 +126,7 @@ ${alerts(o)}
 <div class="cranes">${craneCard(o.row, tz, false)}</div>
 <section class="card"><h2>Tags</h2>${o.tags.length ? `<ul class="list">${[...open, ...o.tags.filter((t) => t.cleared).reverse()].map(tagItem).join('')}</ul>` : '<p class="muted">No tags on record.</p>'}
 ${open.length && !o.canClear ? '<p class="muted">A tag is taken off by a person designated to take tags off.</p>' : ''}</section>
+${o.extra ?? ''}
 <section class="card"><h2>Wind</h2>
   <p>${limit ? `Limit <strong>${esc(limit.max_mph)} mph</strong> · ${esc(limit.source)} <span class="muted">(entered by ${esc(limit.recorded_by)})</span>` : '<span class="bad-text">No wind limit on record.</span>'}</p>
   ${readings.length ? `<ul class="list">${readings.map((r) => `<li>${time(r.read_at)}: ${esc(r.speed_mph)} mph${r.gust_mph !== null ? `, gusts ${esc(r.gust_mph)}` : ''} · ${esc(WIND_SOURCE_TITLES[r.source])} · ${esc(r.recorded_by)}${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No readings today.</p>'}

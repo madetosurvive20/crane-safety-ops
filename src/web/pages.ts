@@ -382,6 +382,12 @@ input[type=file]{padding:.5rem;background:#fff}
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
 .actions a{display:inline-block;padding:.6rem .9rem;border-radius:8px;border:1.5px solid #9aa4b1;background:#fff;font-weight:700;color:var(--ink);text-decoration:none;min-height:44px}
 .actions a.primary{background:var(--brand);border-color:#c99700}
+.link-button{display:inline-block;padding:.5rem .8rem;border-radius:8px;border:1.5px solid #9aa4b1;background:#fff;font-weight:700;color:var(--ink);text-decoration:none;min-height:40px}
+.row2{display:grid;gap:.6rem}@media(min-width:640px){.row2{grid-template-columns:1fr 1fr}}
+table.checks{margin:.4rem 0;font-size:.92rem}table.checks td:first-child{white-space:nowrap;width:1%;font-weight:700}
+details{margin:.35rem 0}summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:32px;padding:.2rem 0}
+ul.steps{margin:.3rem 0;padding-left:1.1rem;font-size:.92rem}
+.card h3{font-size:1rem;margin:.8rem 0 .3rem}
 button.danger{background:var(--stop);border-color:var(--stop);color:#fff}
 .people{list-style:none;padding:0;margin:.5rem 0 0;border-top:1px solid var(--line)}
 .people li{display:flex;gap:.6rem;padding:.5rem 0;border-bottom:1px solid var(--line);font-size:.95rem}

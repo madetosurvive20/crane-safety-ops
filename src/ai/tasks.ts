@@ -54,6 +54,11 @@ const NEXT_STEP: Record<string, string> = {
   inspection_due_soon: 'Book the inspection before its due date.',
   deficiency_watched: 'Check it again at the next inspection.',
   certification_expiring: 'Book the renewal before it expires.',
+  setup_missing: 'Set the crane up at its site and record each check before it is used there.',
+  setup_not_met: 'Put right what was not met and set the crane up again; it is not used on this set-up.',
+  safety_device_out: 'Have the device repaired, and the repair recorded by a designated person, before the crane is used.',
+  aid_out: 'Keep the temporary alternative measures in place, and book the repair inside its window.',
+  aid_overdue: 'Get the repair done and recorded; the window has passed.',
 }
 
 export function riskTask(rb: RiskBoard): Task<RiskExplanation> & { top: RiskItem[] } {
@@ -368,6 +373,17 @@ export function recordLines(board: Board, rb: RiskBoard, actions: ActionItem[], 
     })
     for (const l of c.lifts) lines.push({ key: `lift/${l.id}`, text: `Lift on ${c.number}, ${l.lift_date}: ${l.description}, ${l.level}, ${l.share}% of the chart, ${l.approval ? `approved by ${l.approval.approved_by}` : 'not approved'}.`, href: `/lifts/${l.id}` })
     for (const b of c.briefings ?? []) lines.push({ key: `briefing/${b.id}`, text: `Lift briefing at ${c.number} led by ${b.led_by}: ${b.sign_ins.length} signed in (${b.sign_ins.map((s) => s.person_name).join(', ')}); ${b.refusals.length} refused.`, href: `/briefings/${b.id}` })
+    const set = c.setup?.setup
+    if (set) {
+      const missed = set.checks.filter((x) => !x.met)
+      lines.push({ key: `setup/${set.id}`, text: `Set-up of ${c.number} at ${set.site}, set up ${set.set_up_at} by ${set.set_up_by}: ${missed.length ? `${missed.length} check(s) not met (${missed.map((x) => `${x.id}: ${x.note ?? ''}`).join('; ')})` : 'every check met'}.`, href: `/cranes/${n}#setup` })
+    }
+    for (const f of c.faults ?? [])
+      lines.push({
+        key: `fault/${f.fault.id}`,
+        text: `${f.kind === 'safety_device' ? 'Safety device' : 'Operational aid'} not working on ${c.number}: ${f.device_title}, found ${f.fault.found_at} by ${f.fault.reported_by}: "${f.fault.what}". ${f.waiting_on_parts ? 'Waiting on parts ordered in time.' : f.repair_by ? `Repair due by ${f.repair_by}.` : 'Repaired before the crane is used.'}`,
+        href: `/faults/${f.fault.id}`,
+      })
   }
   for (const a of actions) {
     const s = actionState(a, board.day, timeZone)

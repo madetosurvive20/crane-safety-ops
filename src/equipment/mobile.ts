@@ -1,0 +1,331 @@
+import type { Designation, EquipmentFile } from '../compliance/records.ts'
+import { inForce } from '../compliance/records.ts'
+import type { EquipmentRecords } from '../config/schema.ts'
+import { addDays, dateIn, printTime } from '../export/dates.ts'
+import type { EquipmentStanding } from './records.ts'
+
+/**
+ * Mobile cranes move from site to site, and are set up at each one; and every
+ * crane carries safety devices and operational aids that can stop working.
+ * What is recorded, and what the records say:
+ *
+ *   - a set-up: a crane of a type that is set up at each site
+ *     (`equipment_records.setups.applies_to`) is set up, at the site it is
+ *     assigned to, before it is used there. The set-up says where, when, by
+ *     whom, on what support (outriggers fully or partly extended, on rubber,
+ *     on crawlers), on what mats, and answers each check met or not met. A
+ *     check not met keeps the crane from being used on that set-up until it
+ *     is set up again. A set-up ends when the crane is rigged down or moved;
+ *   - a device fault: a safety device that does not work keeps the crane from
+ *     being used until a person designated to record repairs records the
+ *     repair. An operational aid that does not work is recorded with the
+ *     temporary alternative measures taken, and is repaired within its number
+ *     of days; where parts were ordered within the configured days of the
+ *     fault, the window starts when they arrive. Past the window, the board
+ *     shows what the company chose (`devices.overdue`).
+ *
+ * Nothing here decides that a crane may work; the records and the rules do,
+ * and each line says which.
+ */
+
+export interface SetupCheck {
+  id: string
+  met: boolean
+  note: string | null
+}
+
+export interface SetupEnd {
+  id: string
+  ended_at: string
+  ended_by: string
+  note: string | null
+  recorded_by: string
+}
+
+export interface CraneSetup {
+  id: string
+  equipment_number: string
+  site: string
+  set_up_at: string
+  set_up_by: string
+  support: string
+  mats: string | null
+  checks: SetupCheck[]
+  note: string | null
+  recorded_at: string
+  recorded_by: string
+  ended: SetupEnd | null
+}
+
+export const FAULT_STEPS = ['parts_ordered', 'parts_received', 'repaired'] as const
+export type FaultStep = (typeof FAULT_STEPS)[number]
+export const FAULT_STEP_TITLES: Readonly<Record<FaultStep, string>> = { parts_ordered: 'Parts ordered', parts_received: 'Parts received', repaired: 'Repaired' }
+
+export interface FaultUpdate {
+  id: string
+  kind: FaultStep
+  happened_on: string
+  note: string
+  by_name: string
+  by_title: string | null
+  recorded_at: string
+  recorded_by: string
+}
+
+export interface DeviceFault {
+  id: string
+  equipment_number: string
+  device: string
+  found_at: string
+  what: string
+  measures: string | null
+  reported_by: string
+  recorded_at: string
+  recorded_by: string
+  updates: FaultUpdate[]
+}
+
+export interface MobileRecords {
+  setups: CraneSetup[]
+  faults: DeviceFault[]
+  time_zone: string
+}
+
+export const noMobileRecords = (time_zone = 'UTC'): MobileRecords => ({ setups: [], faults: [], time_zone })
+
+/** The set-ups and device faults in one crane's file, as the rules here read them. */
+export function mobileOfFile(file: EquipmentFile, time_zone: string): MobileRecords {
+  const number = file.equipment.number
+  return {
+    time_zone,
+    setups: (file.setups ?? []).map((s) => ({ ...s, equipment_number: number, recorded_at: s.recorded_at ?? '', recorded_by: s.recorded_by ?? '' })),
+    faults: (file.device_faults ?? []).map((f) => ({
+      ...f,
+      equipment_number: number,
+      recorded_at: f.recorded_at ?? '',
+      recorded_by: f.recorded_by ?? '',
+      updates: f.updates.map((u) => ({ ...u, recorded_at: u.recorded_at ?? '', recorded_by: u.recorded_by ?? '' })),
+    })),
+  }
+}
+
+const byTime = <T>(key: (x: T) => string) => (a: T, b: T) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0)
+
+/** Whether a crane of this type is set up at each site. */
+export const setUpAtSites = (cfg: EquipmentRecords, type: string) => Boolean(cfg.setups?.applies_to.includes(type))
+
+/** The checks a set-up of a crane of this type answers. */
+export const setupChecksFor = (cfg: EquipmentRecords, type: string) => (cfg.setups?.checks ?? []).filter((c) => !c.applies_to || c.applies_to.includes(type))
+
+/** The devices on a crane of this type. */
+export const devicesFor = (cfg: EquipmentRecords, type: string) => (cfg.devices?.list ?? []).filter((d) => !d.applies_to || d.applies_to.includes(type))
+
+/** The crane's set-up in place at the end of `day`: the newest made that day or before and not ended by then. */
+export function setupOn(mobile: MobileRecords, equipmentNumber: string, day: string): CraneSetup | null {
+  return (
+    mobile.setups
+      .filter((s) => s.equipment_number === equipmentNumber && dateIn(mobile.time_zone, s.set_up_at) <= day)
+      .filter((s) => !s.ended || dateIn(mobile.time_zone, s.ended.ended_at) > day)
+      .sort(byTime((s) => s.set_up_at))
+      .pop() ?? null
+  )
+}
+
+/** The same site, whatever the case and spacing. */
+export const sameSite = (a: string | null | undefined, b: string | null | undefined) => (a ?? '').trim().toLowerCase().replace(/\s+/g, ' ') === (b ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+
+/** What is wrong with a set-up before it is recorded. A check not met is recorded, not refused: it is what the record is for. */
+export function setupProblems(
+  cfg: EquipmentRecords,
+  type: string | null,
+  s: { site: string; set_up_by: string; support: string; checks: { id: string; met: boolean | null; note?: string | null }[]; set_up_on: string; today: string },
+): string[] {
+  const set = cfg.setups
+  if (!set) return ['this line of work keeps no set-up records']
+  if (type === null) return ['there is no such crane']
+  if (!set.applies_to.includes(type)) return ['a crane of this type is not set up at each site']
+  const problems: string[] = []
+  if (!s.site?.trim()) problems.push('a set-up says the site')
+  if (!s.set_up_by?.trim()) problems.push('a set-up says who set the crane up')
+  if (!set.supports.some((x) => x.id === s.support)) problems.push(`a set-up says what the crane stands on: ${set.supports.map((x) => x.title.toLowerCase()).join(', ')}`)
+  if (s.set_up_on > s.today) problems.push('a set-up is recorded once it is made, not before')
+  for (const c of setupChecksFor(cfg, type)) {
+    const answer = s.checks.find((x) => x.id === c.id)
+    if (!answer || answer.met === null) problems.push(`"${c.label}" is answered met or not met`)
+    else if (!answer.met && !answer.note?.trim()) problems.push(`"${c.label}" is not met, so the set-up says why`)
+  }
+  for (const x of s.checks) if (!setupChecksFor(cfg, type).some((c) => c.id === x.id)) problems.push(`"${x.id}" is not one of the set-up checks`)
+  return problems
+}
+
+export interface SetupStanding {
+  /** The set-up in place at the end of the day, or null when none is. */
+  setup: CraneSetup | null
+  /** stop: a check not met; todo: assigned with no set-up in place, or set up at another site; null: nothing to say. */
+  level: 'stop' | 'todo' | null
+  text: string | null
+}
+
+/** Where a crane that is set up at each site stands on its set-up on `day`, for the site it is assigned to (null when it is not assigned). */
+export function setupStanding(cfg: EquipmentRecords, mobile: MobileRecords, equipmentNumber: string, type: string, day: string, assignedSite: string | null | undefined): SetupStanding {
+  const setup = setupOn(mobile, equipmentNumber, day)
+  const set = cfg.setups!
+  const authority = set.authority
+  if (setup) {
+    const missed = setup.checks.filter((c) => !c.met)
+    if (missed.length) {
+      const labels = missed.map((c) => `${setupChecksFor(cfg, type).find((x) => x.id === c.id)?.label ?? c.id}${c.note ? ` (${c.note})` : ''}`)
+      return { setup, level: 'stop', text: `Set up at ${setup.site} ${printTime(setup.set_up_at, mobile.time_zone)} by ${setup.set_up_by} with ${missed.length === 1 ? 'a check' : `${missed.length} checks`} not met: ${labels.join('; ')}. It is not to be used on this set-up; set it up again once ${missed.length === 1 ? 'it is' : 'they are'} met (${authority}).` }
+    }
+  }
+  if (assignedSite === undefined) return { setup, level: null, text: null }
+  if (!setup) return { setup, level: 'todo', text: `No set-up on record${assignedSite ? ` at ${assignedSite}` : ''}; the crane is set up, and each check recorded, before it is used there (${authority}).` }
+  if (assignedSite && !sameSite(setup.site, assignedSite)) {
+    return { setup, level: 'todo', text: `Assigned at ${assignedSite} but set up at ${setup.site}; it is set up at ${assignedSite}, and each check recorded, before it is used there (${authority}).` }
+  }
+  return { setup, level: null, text: null }
+}
+
+export interface FaultState {
+  fault: DeviceFault
+  device_title: string
+  kind: 'safety_device' | 'operational_aid'
+  /** open: not repaired by the end of the day. */
+  open: boolean
+  /** For an operational aid: the last day of the repair window, or null while it waits on parts ordered in time. */
+  repair_by: string | null
+  /** Days left in the window (negative once past it); null when there is no window. */
+  days_left: number | null
+  waiting_on_parts: boolean
+  repaired: FaultUpdate | null
+}
+
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000)
+
+/** Where a device fault stands at the end of `day`. */
+export function faultState(cfg: EquipmentRecords, mobile: MobileRecords, fault: DeviceFault, day: string): FaultState {
+  const device = cfg.devices?.list.find((d) => d.id === fault.device)
+  const kind = device?.kind ?? 'safety_device'
+  const done = (k: FaultStep) => fault.updates.find((u) => u.kind === k && u.happened_on <= day) ?? null
+  const repaired = done('repaired')
+  const base = { fault, device_title: device?.title ?? fault.device, kind, open: !repaired, repaired }
+  if (kind === 'safety_device' || !device?.repair_within_days) return { ...base, repair_by: null, days_left: null, waiting_on_parts: false }
+  const found = dateIn(mobile.time_zone, fault.found_at)
+  const ordered = done('parts_ordered')
+  const inTime = ordered && daysBetween(found, ordered.happened_on) <= (cfg.devices?.parts_order_days ?? 7)
+  const received = done('parts_received')
+  if (inTime && !received) return { ...base, repair_by: null, days_left: null, waiting_on_parts: true }
+  const from = inTime && received ? received.happened_on : found
+  const repair_by = addDays(from, device.repair_within_days)
+  return { ...base, repair_by, days_left: daysBetween(day, repair_by), waiting_on_parts: false }
+}
+
+/** The faults on a crane not repaired by the end of `day`, found that day or before. Oldest first. */
+export function openFaults(cfg: EquipmentRecords, mobile: MobileRecords, equipmentNumber: string, day: string): FaultState[] {
+  return mobile.faults
+    .filter((f) => f.equipment_number === equipmentNumber && dateIn(mobile.time_zone, f.found_at) <= day)
+    .sort(byTime((f) => f.found_at))
+    .map((f) => faultState(cfg, mobile, f, day))
+    .filter((s) => s.open)
+}
+
+/** What is wrong with a device fault before it is recorded. */
+export function faultProblems(cfg: EquipmentRecords, type: string | null, f: { device: string; what: string; measures?: string | null; reported_by: string; found_on: string; today: string }): string[] {
+  if (!cfg.devices) return ['this line of work keeps no device records']
+  if (type === null) return ['there is no such crane']
+  const device = devicesFor(cfg, type).find((d) => d.id === f.device)
+  const problems: string[] = []
+  if (!device) problems.push('choose one of the devices on this crane')
+  if (!f.what?.trim()) problems.push('say what is wrong with it')
+  if (!f.reported_by?.trim()) problems.push('say who found it')
+  if (f.found_on > f.today) problems.push('a fault is recorded once it is found, not before')
+  if (device?.kind === 'operational_aid' && !f.measures?.trim()) problems.push(`while ${device.title.toLowerCase()} does not work, temporary alternative measures are taken; say what they are (${device.authority ?? cfg.devices.authority})`)
+  return problems
+}
+
+/** What is wrong with a step on a fault before it is recorded. A repair is recorded by a person designated to, that day. */
+export function faultStepProblems(
+  cfg: EquipmentRecords,
+  mobile: MobileRecords,
+  fault: DeviceFault | undefined,
+  u: { kind: string; happened_on: string; note: string; by_name: string; today: string },
+  designations: Designation[],
+): string[] {
+  if (!fault) return ['there is no such device fault']
+  const problems: string[] = []
+  const kind = u.kind as FaultStep
+  if (!FAULT_STEPS.includes(kind)) return ['a step is parts ordered, parts received, or repaired']
+  const state = faultState(cfg, mobile, fault, u.today)
+  if (!state.open) problems.push(`it was already repaired, by ${state.repaired!.by_name}`)
+  if (fault.updates.some((x) => x.kind === kind)) problems.push(`"${FAULT_STEP_TITLES[kind].toLowerCase()}" is already on record for it`)
+  if (!u.note?.trim()) problems.push(kind === 'repaired' ? 'a repair says what was done' : 'say what was ordered or received, and from whom')
+  if (u.happened_on > u.today) problems.push('a step is recorded once it has happened, not before')
+  if (u.happened_on < dateIn(mobile.time_zone, fault.found_at)) problems.push('a step comes after the fault was found')
+  if (kind === 'parts_received' && !fault.updates.some((x) => x.kind === 'parts_ordered')) problems.push('parts are received after they are on record as ordered')
+  if (kind === 'parts_ordered' && state.kind !== 'operational_aid') problems.push('a safety device is repaired before the crane is used; ordering parts does not change that, so it is not recorded as a step')
+  if (kind === 'repaired') {
+    const by = cfg.devices?.repaired_by ?? []
+    if (!designations.some((d) => by.includes(d.kind) && d.person_name === u.by_name && inForce(d, u.happened_on))) {
+      problems.push(`a repair is recorded by a person designated, on the day, as one of: ${by.map((k) => k.replaceAll('_', ' ')).join(' or ')}, and ${u.by_name} is not designated so on ${u.happened_on}`)
+    }
+  }
+  return problems
+}
+
+/** Whether `name` may record a repair on `day`. */
+export const mayRecordRepairs = (cfg: EquipmentRecords, name: string, day: string, designations: Designation[]) =>
+  designations.some((d) => (cfg.devices?.repaired_by ?? []).includes(d.kind) && d.person_name === name && inForce(d, day))
+
+/** One line about an open fault, and how serious it is. */
+export function faultLine(cfg: EquipmentRecords, s: FaultState, timeZone: string): { level: 'stop' | 'todo'; text: string } {
+  const device = cfg.devices!.list.find((d) => d.id === s.fault.device)
+  const authority = device?.authority ?? cfg.devices!.authority
+  const bare = (t: string) => t.trim().replace(/[.\s]+$/, '')
+  const found = `${s.device_title} not working since ${printTime(s.fault.found_at, timeZone)} (found by ${s.fault.reported_by}): "${bare(s.fault.what)}"`
+  if (s.kind === 'safety_device') return { level: 'stop', text: `${found}. A safety device that does not work is repaired before the crane is used (${authority}).` }
+  const measures = s.fault.measures ? ` Temporary alternative measures: ${bare(s.fault.measures)}.` : ''
+  const ordered = s.fault.updates.find((u) => u.kind === 'parts_ordered')
+  if (s.waiting_on_parts) return { level: 'todo', text: `${found}.${measures} Parts ordered ${ordered?.happened_on ?? ''}, not yet received; it is repaired within ${device?.repair_within_days} days of their arrival (${authority}).` }
+  const left = s.days_left!
+  if (left < 0) {
+    const over = -left
+    return {
+      level: cfg.devices!.overdue,
+      text: `${found}.${measures} Its repair was due by ${s.repair_by}, ${over} day${over === 1 ? '' : 's'} ago (${authority}).${cfg.devices!.overdue === 'stop' ? ' By the company procedure, the crane is not used until it is repaired.' : ''}`,
+    }
+  }
+  return { level: 'todo', text: `${found}.${measures} To be repaired by ${s.repair_by}, ${left === 0 ? 'today' : `${left} day${left === 1 ? '' : 's'} from now`} (${authority}).` }
+}
+
+/**
+ * The crane's standing with its set-up and device faults added: a set-up
+ * check not met, a safety device not working, or an operational aid past its
+ * repair window (where the company stops the crane for it) is a reason it is
+ * not to be used; an operational aid within its window is a notice.
+ */
+export function withMobileRecords(
+  cfg: EquipmentRecords,
+  standing: EquipmentStanding,
+  mobile: MobileRecords,
+  equipmentNumber: string,
+  type: string,
+  day: string,
+  assignedSite: string | null | undefined,
+): { standing: EquipmentStanding; setup: SetupStanding | null; faults: FaultState[] } {
+  const setup = cfg.setups && setUpAtSites(cfg, type) ? setupStanding(cfg, mobile, equipmentNumber, type, day, assignedSite) : null
+  const faults = cfg.devices ? openFaults(cfg, mobile, equipmentNumber, day) : []
+  const blocks = [...standing.blocks]
+  const notices = [...standing.notices]
+  if (setup?.level === 'stop') blocks.push({ kind: 'setup', text: setup.text! })
+  for (const f of faults) {
+    const line = faultLine(cfg, f, mobile.time_zone)
+    if (line.level === 'stop') blocks.push({ kind: 'device', text: line.text })
+    else notices.push({ kind: 'device', text: line.text })
+  }
+  if (blocks.length === standing.blocks.length && notices.length === standing.notices.length) return { standing, setup, faults }
+  return {
+    standing: { ...standing, usable: blocks.length === 0, blocks, notices, reasons: blocks.map((b) => b.text), notes: notices.map((n) => n.text) },
+    setup,
+    faults,
+  }
+}

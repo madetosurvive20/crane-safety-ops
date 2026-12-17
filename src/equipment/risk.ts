@@ -34,6 +34,11 @@ export const RISK_FACTORS: Record<RiskFactor, { title: string; points: number; p
   inspection_due_soon: { title: 'Inspection coming due', points: 3, per: 'each inspection due within 7 days' },
   deficiency_watched: { title: 'Deficiency being watched', points: 2, per: 'each deficiency' },
   certification_expiring: { title: 'Assigned person whose certification expires within 30 days', points: 3, per: 'each assignment' },
+  setup_missing: { title: 'Mobile crane assigned with no set-up at its site', points: 8, per: 'each crane assigned today' },
+  setup_not_met: { title: 'Set-up with a check not met', points: 25, per: 'each set-up in place' },
+  safety_device_out: { title: 'Safety device not working', points: 25, per: 'each device' },
+  aid_out: { title: 'Operational aid not working, within its repair window', points: 6, per: 'each aid' },
+  aid_overdue: { title: 'Operational aid past its repair window', points: 20, per: 'each aid, plus 1 a day past up to 10 more' },
 }
 
 export interface RiskItem {
@@ -118,6 +123,14 @@ function craneRisk(
   for (const l of c.lifts.filter((x) => x.level === 'critical')) {
     if (l.approval) add('critical_lift_approved', `lift/${l.id}`, `${l.description}: critical, ${l.share}% of the chart, approved by ${l.approval.approved_by}`, `/lifts/${l.id}`)
     else add('critical_lift_unapproved', `lift/${l.id}`, `${l.description}: critical, ${l.share}% of the chart, not approved`, `/lifts/${l.id}`)
+  }
+  if (c.setup?.level === 'stop') add('setup_not_met', `setup/${c.setup.setup!.id}`, c.setup.text!, `/cranes/${n}#setup`)
+  else if (c.setup?.level === 'todo' && c.standing.usable) add('setup_missing', 'setup', c.setup.text!, `/cranes/${n}/setup`)
+  for (const f of c.faults) {
+    const text = `${f.device_title}: ${f.fault.what}`
+    if (f.kind === 'safety_device') add('safety_device_out', `fault/${f.fault.id}`, text, `/faults/${f.fault.id}`)
+    else if (f.days_left !== null && f.days_left < 0) add('aid_overdue', `fault/${f.fault.id}`, `${text} (repair due ${f.repair_by})`, `/faults/${f.fault.id}`, Math.min(10, -f.days_left))
+    else add('aid_out', `fault/${f.fault.id}`, text, `/faults/${f.fault.id}`)
   }
   if (assigned && c.shift_inspected === false) add('no_shift_inspection', 'shift', 'No shift inspection on record today.', `/cranes/${n}`)
   if (c.briefings !== null && assigned && c.standing.usable) {

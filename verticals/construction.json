@@ -3215,6 +3215,267 @@
         "lift_plan_approver"
       ],
       "due_soon_days": 3
+    },
+    "setups": {
+      "authority": "29 CFR 1926.1402 (ground conditions), 1926.1404(q) (outriggers and stabilizers), 1926.1408 (power lines), 1926.1417(a) (the manufacturer's procedures) and 1926.1424(a)(2) (swing radius)",
+      "applies_to": [
+        "lattice_boom_crawler",
+        "lattice_boom_truck",
+        "telescopic_swing_cab",
+        "telescopic_fixed_cab",
+        "articulating_boom"
+      ],
+      "supports": [
+        {
+          "id": "outriggers_full",
+          "title": "On outriggers, fully extended"
+        },
+        {
+          "id": "outriggers_partial",
+          "title": "On outriggers, partly extended as the load chart allows"
+        },
+        {
+          "id": "on_rubber",
+          "title": "On rubber (tires), as the load chart allows"
+        },
+        {
+          "id": "crawlers",
+          "title": "On crawlers"
+        }
+      ],
+      "checks": [
+        {
+          "id": "hazards_below",
+          "label": "Hazards beneath the set-up area (voids, tanks, utilities) identified by the controlling entity",
+          "authority": "29 CFR 1926.1402(e)"
+        },
+        {
+          "id": "ground",
+          "label": "Ground firm, drained and graded enough to carry the crane and its blocking",
+          "authority": "29 CFR 1926.1402(b)"
+        },
+        {
+          "id": "mats",
+          "label": "Mats, blocking or cribbing under each float or track, of the size and condition the manufacturer asks",
+          "authority": "29 CFR 1926.1402(b); the manufacturer's procedures"
+        },
+        {
+          "id": "outriggers",
+          "label": "Outriggers or stabilizers set as the load chart for this set-up says, pins in and floats down",
+          "authority": "29 CFR 1926.1404(q)",
+          "applies_to": [
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "level",
+          "label": "Crane level within the manufacturer's tolerance, read on the level indicator",
+          "authority": "29 CFR 1926.1415(a)(1); the manufacturer's procedures"
+        },
+        {
+          "id": "counterweight",
+          "label": "Counterweight as the load chart for this configuration says",
+          "authority": "the manufacturer's procedures; 29 CFR 1926.1417(a)"
+        },
+        {
+          "id": "power_lines",
+          "label": "Power lines within the work zone identified, and the clearance kept planned",
+          "authority": "29 CFR 1926.1408"
+        },
+        {
+          "id": "swing_radius",
+          "label": "Swing radius of the counterweight barricaded or marked",
+          "authority": "29 CFR 1926.1424(a)(2)"
+        }
+      ]
+    },
+    "devices": {
+      "authority": "29 CFR 1926.1415 (safety devices) and 1926.1416 (operational aids)",
+      "repaired_by": [
+        "qualified_crane_inspector",
+        "competent_crane_inspector"
+      ],
+      "parts_order_days": 7,
+      "overdue": "stop",
+      "list": [
+        {
+          "id": "level_indicator",
+          "title": "Crane level indicator",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1415(a)(1)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "boom_stops",
+          "title": "Boom stops",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1415(a)(2)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
+          "id": "jib_stops",
+          "title": "Jib stops (where a jib is fitted)",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1415(a)(3)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
+          "id": "pedal_brake_locks",
+          "title": "Locks on foot pedal brakes",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1415(a)(4)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "outrigger_check_valves",
+          "title": "Holding devices (check valves) on hydraulic outrigger jacks",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1415(a)(5)",
+          "applies_to": [
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "horn",
+          "title": "Horn",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1415(a)(7)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "boom_hoist_limit",
+          "title": "Boom hoist limiting device",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1416(d)(1) (Category I)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
+          "id": "luffing_jib_limit",
+          "title": "Luffing jib limiting device",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1416(d)(2) (Category I)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
+          "id": "anti_two_block",
+          "title": "Anti two-block device",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1416(d)(3) (Category I)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "boom_angle",
+          "title": "Boom angle or radius indicator",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1416(e)(1) (Category II)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "boom_length",
+          "title": "Boom length indicator (telescopic boom)",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1416(e)(3) (Category II)",
+          "applies_to": [
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "load_indicator",
+          "title": "Load weighing device / rated capacity indicator or limiter",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1416(e)(4) (Category II)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "outrigger_position",
+          "title": "Outrigger or stabilizer position sensor",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1416(e)(5) (Category II)",
+          "applies_to": [
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        },
+        {
+          "id": "drum_rotation",
+          "title": "Hoist drum rotation indicator (where the operator cannot see the drum)",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1416(e)(6) (Category II)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab",
+            "articulating_boom"
+          ]
+        }
+      ]
     }
   }
 }

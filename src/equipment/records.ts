@@ -106,11 +106,11 @@ export interface EquipmentStanding {
   /** Why it is not to be used, each with its authority. Empty when usable. */
   reasons: string[]
   /** The same reasons, each with what kind of reason it is. */
-  blocks: { kind: 'not_up' | 'hazard' | 'after_work' | 'no_record' | 'overdue' | 'tagged' | 'wind'; text: string }[]
+  blocks: { kind: 'not_up' | 'hazard' | 'after_work' | 'no_record' | 'overdue' | 'tagged' | 'wind' | 'setup' | 'device'; text: string }[]
   /** What is coming due. */
   notes: string[]
   /** The same notes, each with what kind of note it is. */
-  notices: { kind: 'due_soon' | 'watched' | 'wind'; text: string }[]
+  notices: { kind: 'due_soon' | 'watched' | 'wind' | 'device'; text: string }[]
   open: Deficiency[]
   periodic: Periodic[]
 }

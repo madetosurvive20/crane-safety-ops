@@ -65,6 +65,25 @@ export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equi
        from equipment_assembly where tenant_id = $1 and equipment_id = any($2::uuid[]) order by started_on, recorded_at, id`,
       [tenantId, ids],
     )
+    const setups = await db.query<Record<string, unknown> & { equipment_id: string }>(
+      `select s.id::text as id, s.equipment_id::text as equipment_id, s.site, ${at('s.set_up_at')}, s.set_up_by, s.support, s.mats, s.checks, s.note, s.recorded_by, ${at('s.recorded_at')},
+              x.id::text as end_id, ${at('x.ended_at')}, x.ended_by, x.note as end_note, x.recorded_by as end_by
+       from crane_setup s left join crane_setup_end x on x.tenant_id = s.tenant_id and x.setup_id = s.id
+       where s.tenant_id = $1 and s.equipment_id = any($2::uuid[]) order by s.set_up_at, s.recorded_at, s.id`,
+      [tenantId, ids],
+    )
+    const faults = await db.query<Record<string, unknown> & { equipment_id: string }>(
+      `select id::text as id, equipment_id::text as equipment_id, device, ${at('found_at')}, what, measures, reported_by, recorded_by, ${at('recorded_at')}
+       from device_fault where tenant_id = $1 and equipment_id = any($2::uuid[]) order by found_at, recorded_at, id`,
+      [tenantId, ids],
+    )
+    const steps = faults.length
+      ? await db.query<Record<string, unknown>>(
+          `select id::text as id, fault_id::text as fault_id, kind, happened_on::text as happened_on, note, by_name, by_title, recorded_by, ${at('recorded_at')}
+           from device_fault_update where tenant_id = $1 and fault_id::text = any($2::text[]) order by happened_on, recorded_at, id`,
+          [tenantId, faults.map((f) => f.id as string)],
+        )
+      : []
     return equipment.map((e) => ({
       id: e.id,
       tenant_id: e.tenant_id as string,
@@ -81,6 +100,45 @@ export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equi
       },
       inspections: inspections.filter((i) => i.equipment_id === e.id).map(({ equipment_id: _, ...i }) => i as unknown as EquipmentFile['inspections'][number]),
       assemblies: assemblies.filter((a) => a.equipment_id === e.id).map(({ equipment_id: _, ...a }) => a as unknown as EquipmentFile['assemblies'][number]),
+      setups: setups
+        .filter((x) => x.equipment_id === e.id)
+        .map((x) => ({
+          id: x.id as string,
+          site: x.site as string,
+          set_up_at: x.set_up_at as string,
+          set_up_by: x.set_up_by as string,
+          support: x.support as string,
+          mats: (x.mats as string | null) ?? null,
+          checks: (x.checks as { id: string; met: boolean; note: string | null }[]).map((c) => ({ id: c.id, met: c.met, note: c.note ?? null })),
+          note: (x.note as string | null) ?? null,
+          ended: x.end_id ? { id: x.end_id as string, ended_at: x.ended_at as string, ended_by: x.ended_by as string, note: (x.end_note as string | null) ?? null, recorded_by: x.end_by as string } : null,
+          recorded_at: x.recorded_at as string,
+          recorded_by: x.recorded_by as string,
+        })),
+      device_faults: faults
+        .filter((f) => f.equipment_id === e.id)
+        .map((f) => ({
+          id: f.id as string,
+          device: f.device as string,
+          found_at: f.found_at as string,
+          what: f.what as string,
+          measures: (f.measures as string | null) ?? null,
+          reported_by: f.reported_by as string,
+          updates: steps
+            .filter((u) => u.fault_id === f.id)
+            .map((u) => ({
+              id: u.id as string,
+              kind: u.kind as 'parts_ordered' | 'parts_received' | 'repaired',
+              happened_on: u.happened_on as string,
+              note: u.note as string,
+              by_name: u.by_name as string,
+              by_title: (u.by_title as string | null) ?? null,
+              recorded_at: u.recorded_at as string,
+              recorded_by: u.recorded_by as string,
+            })),
+          recorded_at: f.recorded_at as string,
+          recorded_by: f.recorded_by as string,
+        })),
     }))
   })
 }

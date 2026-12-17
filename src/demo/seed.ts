@@ -3,6 +3,8 @@ import type { Db } from '../db/client.ts'
 import { assignCrane, cancelAssignment } from '../db/assignments.ts'
 import { recordAssembly, recordInspection, registerEquipment } from '../db/equipment.ts'
 import { raiseAction, updateAction } from '../db/actions.ts'
+import { endSetup, faultStep, recordSetup, reportFault } from '../db/mobile.ts'
+import { setupChecksFor } from '../equipment/mobile.ts'
 import { SignInRefused, holdBriefing, signIn } from '../db/briefings.ts'
 import { clearTag, logWind, setWindLimit, tagOut } from '../db/field.ts'
 import * as held from '../db/held.ts'
@@ -401,6 +403,62 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
     finding: 'Two of the tag lines in the Riverside gang box are frayed.',
     recorded_by: 'Casey Rigger',
   })
+
+  // ── mobile crane set-ups and device faults ────────────────────────────────
+  if (cfg.setups) {
+    const met = (notes: Record<string, string> = {}) => setupChecksFor(cfg, 'telescopic_swing_cab').map((c) => ({ id: c.id, met: true, note: notes[c.id] ?? null }))
+    const garage = await recordSetup(db, p, {
+      equipment_number: 'MC-204',
+      site: 'Oak Street Garage (made up)',
+      set_up_at: clock(-6, 7),
+      set_up_by: 'Morgan Operator',
+      support: 'outriggers_full',
+      mats: 'Four 4 ft x 4 ft composite outrigger mats',
+      checks: met(),
+      recorded_by: 'Lou Competent',
+      now: clock(-6, 7.2),
+    })
+    await endSetup(db, p, { setup_id: garage, ended_at: clock(-3, 16), ended_by: 'Morgan Operator', note: 'Rigged down and moved to the yard.', recorded_by: 'Lou Competent', now: clock(-3, 16.2) })
+    await recordSetup(db, p, {
+      equipment_number: 'MC-204',
+      site: 'Riverside Rooftop Unit Lift',
+      set_up_at: clock(0, 6.6),
+      set_up_by: 'Morgan Operator',
+      support: 'outriggers_full',
+      mats: 'Four 4 ft x 4 ft composite outrigger mats on compacted gravel',
+      checks: met({
+        hazards_below: 'Site plan from the general contractor (made up): no vaults or tanks under the set-up; storm line 15 ft east, outside the outrigger footprint.',
+        power_lines: 'Service drop on the north side of the building; the boom works south of it and 20 ft is kept, flagged on the roof edge.',
+      }),
+      note: 'Set up for the rooftop unit lift.',
+      recorded_by: 'Lou Competent',
+      now: clock(0, 6.8),
+    })
+  }
+  if (cfg.devices) {
+    const drum = await reportFault(db, p, {
+      equipment_number: 'MC-204',
+      device: 'drum_rotation',
+      found_at: clock(-5, 8),
+      what: 'The drum rotation indicator in the cab does not light.',
+      measures: 'The operator watches the hoist drum in the cab mirror, and the signal person calls out drum movement on each lift.',
+      reported_by: 'Morgan Operator',
+      recorded_by: 'Lou Competent',
+      now: clock(-5, 8.5),
+    })
+    await faultStep(db, p, { fault_id: drum, kind: 'parts_ordered', happened_on: d(-4), note: 'Indicator sender ordered from the dealer (made up), order 55-1021.', by_name: 'Lou Competent', by_title: 'Lift Supervisor', today: d(-4), recorded_by: 'Lou Competent' })
+    const a2b = await reportFault(db, p, {
+      equipment_number: 'MC-310',
+      device: 'anti_two_block',
+      found_at: clock(-20, 9),
+      what: 'Anti two-block alarm does not sound when the weight is lifted by hand.',
+      measures: 'A signal person posted on every lift to watch the clearance between the block and the boom tip; no hoisting without them.',
+      reported_by: 'Riley Operator',
+      recorded_by: 'Pat Inspector',
+      now: clock(-20, 9.5),
+    })
+    await faultStep(db, p, { fault_id: a2b, kind: 'repaired', happened_on: d(-17), note: 'Replaced the anti two-block switch and its cable; tested it three times with the weight lifted by hand.', by_name: 'Pat Inspector', by_title: 'Crane Inspector', today: d(-17), recorded_by: 'Pat Inspector' })
+  }
 }
 
 /**

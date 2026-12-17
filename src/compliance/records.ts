@@ -286,6 +286,38 @@ export const EquipmentFile = z.strictObject({
       ...recorded,
     }),
   ),
+  /** For a crane set up at each site: each set-up, with each check answered, and its end. */
+  setups: z
+    .array(
+      z.strictObject({
+        id,
+        site: id,
+        set_up_at: instant,
+        set_up_by: id,
+        support: id,
+        mats: words,
+        checks: z.array(z.strictObject({ id, met: z.boolean(), note: words })).min(1),
+        note: words,
+        ended: z.strictObject({ id, ended_at: instant, ended_by: id, note: words, recorded_by: id }).nullable().default(null),
+        ...recorded,
+      }),
+    )
+    .optional(),
+  /** Safety devices and operational aids found not working, with the steps to each repair. */
+  device_faults: z
+    .array(
+      z.strictObject({
+        id,
+        device: id,
+        found_at: instant,
+        what: id,
+        measures: words,
+        reported_by: id,
+        updates: z.array(z.strictObject({ id, kind: z.enum(['parts_ordered', 'parts_received', 'repaired']), happened_on: day, note: id, by_name: id, by_title: words, ...recorded })),
+        ...recorded,
+      }),
+    )
+    .optional(),
 })
 export type EquipmentFile = z.infer<typeof EquipmentFile>
 

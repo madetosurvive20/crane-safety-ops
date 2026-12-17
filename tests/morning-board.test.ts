@@ -33,7 +33,7 @@ afterAll(() => db.close())
 describe('the morning board', () => {
   it('puts what stops work first, then what is to be done, then what is worth knowing, each with the rule it comes from', async () => {
     const board = await loadBoard(db, p, DAY)
-    expect(board.counts).toEqual({ stop: 4, todo: 7, note: 4 })
+    expect(board.counts).toEqual({ stop: 4, todo: 8, note: 4 })
     expect(board.items.map((i) => `${i.level}: ${i.text}`)).toEqual([
       'stop: LC-150: Tagged out of service Dec 16, 2026, 03:30 PM CST by Jesse Operator: "Boom hoist rope: broken wires at the drum end." (tag at Cab door and boom hoist drum). Only a person designated to take tags off may remove it (29 CFR 1926.1417(f)).',
       'stop: Casey Rigger (E-208) is assigned as rigger on MC-204 and cannot work as one today: stopped from Qualified rigger service since 2026-12-16.',
@@ -41,6 +41,7 @@ describe('the morning board', () => {
       'stop: TC-2: Monthly inspection overdue since 2026-11-12 (29 CFR 1926.1412(e), and for tower cranes also 1926.1435(f)(4)).',
       'todo: MC-204: Monthly inspection due by 2026-12-20.',
       'todo: MC-204: Wind read Dec 17, 2026, 07:06 AM CST from a handheld anemometer: 22 mph gusting 26 mph, 87% of its limit of 30 mph (Example Cranes TS-40 load chart, wind notes, page 2); the company marks 80% and over as a caution.',
+      'todo: MC-204: Hoist drum rotation indicator (where the operator cannot see the drum) not working since Dec 12, 2026, 08:00 AM CST (found by Morgan Operator): "The drum rotation indicator in the cab does not light". Temporary alternative measures: The operator watches the hoist drum in the cab mirror, and the signal person calls out drum movement on each lift. Parts ordered 2026-12-13, not yet received; it is repaired within 30 days of their arrival (29 CFR 1926.1416(e)(6) (Category II)).',
       'todo: MC-204: no shift inspection on record today; it is made before the crane is used (29 CFR 1926.1412(d)).',
       'todo: MC-204: corrective action raised 2026-12-17 by Casey Rigger has no owner yet: "Two of the tag lines in the Riverside gang box are frayed".',
       'todo: MC-310: corrective action overdue 1 day (due 2026-12-16, owner Jesse Operator): "Hydraulic hose weeping at the boom hoist cylinder fitting".',

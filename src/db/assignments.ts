@@ -4,6 +4,7 @@ import type { Db } from './client.ts'
 import { loadEquipmentFiles } from './equipment.ts'
 import { loadFieldRecords } from './field.ts'
 import { loadActions } from './actions.ts'
+import { loadMobileRecords } from './mobile.ts'
 import { loadBriefingRecords } from './briefings.ts'
 import { loadLiftRecords } from './lifts.ts'
 import { asTenant, insert, loadCertificationFiles, reading } from './held.ts'
@@ -123,5 +124,6 @@ export async function loadBoard(db: Db, scope: Scope, day: string): Promise<Boar
   const cfg = scope.vertical.equipment_records
   const briefings = cfg?.lift_briefing ? await loadBriefingRecords(db, scope, { from: day, to: day }) : undefined
   const actions = cfg?.corrective_actions ? await loadActions(db, scope) : undefined
-  return morningBoard(scope.vertical, day, { equipment, people, assignments, field, lifts, briefings, actions })
+  const mobile = cfg?.setups || cfg?.devices ? await loadMobileRecords(db, scope) : undefined
+  return morningBoard(scope.vertical, day, { equipment, people, assignments, field, lifts, briefings, actions, mobile })
 }
