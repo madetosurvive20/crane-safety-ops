@@ -38,7 +38,7 @@ beforeAll(async () => {
     ['pat', 'Pat Inspector', 'inspector', undefined],
     ['morgan', 'Morgan Operator', 'crew', 'E-206'],
   ] as const) {
-    await createAccount(db, { tenant_id: pilot.tenant.tenant_id, username, display_name, role, worker_number, password: PASSWORD, created_by: 'test' })
+    await createAccount(db, { tenant_id: pilot.tenant.tenant_id, username, display_name, role, worker_number, password: PASSWORD, created_by: 'test', same_person: true })
   }
   db.actingRole = 'crane_app'
   server = createServer(createApp([pilot], db, { now: () => NOON }))
@@ -68,7 +68,7 @@ async function page(path: string, cookie: string, status = 200): Promise<{ html:
 }
 
 describe('a mobile crane on the web', () => {
-  it("shows the crane's set-up at the site and its devices on its page; a tower crane has no set-up section", async () => {
+  it("shows the crane's set-up at the site and its devices on its page; a tower crane has its own devices and no set-up section", async () => {
     const morgan = await signIn('morgan')
     const mc204 = await page('/cranes/MC-204', morgan)
     expect(mc204.text).toContain('Set-up at the site')
@@ -79,7 +79,27 @@ describe('a mobile crane on the web', () => {
     expect(mc204.html).not.toContain('/step"')
     const tc1 = await page('/cranes/TC-1', morgan)
     expect(tc1.text).not.toContain('Set-up at the site')
-    expect(tc1.text).not.toContain('Safety devices and operational aids')
+    expect(tc1.text).toContain('Safety devices and operational aids')
+  })
+
+  it('keeps a tower crane to the tower crane list: a safety device not working stops it on the board, an operational aid gives it its repair window', async () => {
+    const morgan = await signIn('morgan')
+    const form = await page('/cranes/TC-1/fault', morgan)
+    expect(form.html).toContain('value="tc_emergency_stop"')
+    expect(form.html).toContain('value="tc_load_moment_limit"')
+    // A mobile crane's device is not on a tower crane.
+    expect(form.html).not.toContain('value="outrigger_check_valves"')
+    const wrong = await post('/cranes/TC-1/fault', { csrf: form.csrf, device: 'outrigger_check_valves', what: 'x', reported_by: 'Morgan Operator' }, morgan)
+    expect(wrong.status).toBe(422)
+    expect(text(await wrong.text())).toContain('Choose one of the devices on this crane.')
+    const aid = await post('/cranes/TC-1/fault', { csrf: form.csrf, device: 'tc_wind_speed', what: 'Anemometer reads zero.', measures: 'Hand-held anemometer read at the top of the mast every hour.', reported_by: 'Morgan Operator' }, morgan)
+    expect(aid.status).toBe(303)
+    const sam = await signIn('manager')
+    expect((await page('/board', sam)).text).toMatch(/TC-1: Wind speed indicator not working since Dec 17, 2026.* To be repaired by 2027-01-16, 30 days from now \(29 CFR 1926\.1435\(e\) \(Category II\)\)\./)
+    const stop = await post('/cranes/TC-1/fault', { csrf: form.csrf, device: 'tc_emergency_stop', what: 'Emergency stop does not cut power.', reported_by: 'Morgan Operator' }, morgan)
+    expect(stop.status).toBe(303)
+    const board = await page('/board', sam)
+    expect(board.text).toMatch(/TC-1 is assigned today .* and is not to be used\. Emergency stop switch at the operator's station not working since Dec 17, 2026, 12:00 PM CST \(found by Morgan Operator\): "Emergency stop does not cut power"\. A safety device that does not work is repaired before the crane is used \(29 CFR 1926\.1435\(d\)\(2\)\(ix\)\)\./)
   })
 
   it('takes a device not working from anyone, and keeps parts and repairs for managers and inspectors, and a repair for a designated person', async () => {

@@ -38,7 +38,7 @@ beforeAll(async () => {
     [pilot, 'casey', 'Casey Rigger', 'crew', 'E-208'],
     [other, 'manager', 'Kim Owner', 'manager', undefined],
   ] as const) {
-    await createAccount(db, { tenant_id: p.tenant.tenant_id, username, display_name, role, worker_number, password: PASSWORD, created_by: 'test' })
+    await createAccount(db, { tenant_id: p.tenant.tenant_id, username, display_name, role, worker_number, password: PASSWORD, created_by: 'test', same_person: true })
   }
   db.actingRole = 'crane_app'
   server = createServer(createApp([pilot, other], db, { now: () => NOON }))

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { blocked, designationProblems, endProblems, permits, standing, writtenLate } from '../src/certification/designations.ts'
+import { blocked, designationProblems, endProblems, evidenceProblems, evidenceType, permits, standing, writtenLate } from '../src/certification/designations.ts'
 import type { Designation } from '../src/compliance/records.ts'
 import type { Db } from '../src/db/client.ts'
-import { loadDesignationRecords, recordDesignation, recordDesignationEnd } from '../src/db/designations.ts'
+import { addDesignationEvidence, loadDesignationRecords, loadEvidence, recordDesignation, recordDesignationEnd } from '../src/db/designations.ts'
 import * as held from '../src/db/held.ts'
 import { seedDemo } from '../src/demo/seed.ts'
 import { mayRecordRepairs } from '../src/equipment/mobile.ts'
@@ -121,6 +121,26 @@ describe('the rules of a designation', () => {
   })
 })
 
+describe('the papers behind a designation', () => {
+  const bytes = (s: string) => new TextEncoder().encode(s)
+  it('are known by their first bytes, not their names: a PDF or a photo or scan, nothing else', () => {
+    expect(evidenceType(bytes('%PDF-1.7 ...'))).toBe('application/pdf')
+    expect(evidenceType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg')
+    expect(evidenceType(bytes('<html><script>'))).toBeNull()
+    expect(evidenceType(bytes('PK\x03\x04 a word file'))).toBeNull()
+  })
+  it('are refused when empty, too large, too many, or not a kind kept, naming each', () => {
+    const pdf = bytes('%PDF-1.4')
+    expect(evidenceProblems([{ bytes: pdf, name: 'card.pdf' }])).toEqual([])
+    expect(evidenceProblems([{ bytes: new Uint8Array(), name: 'a.pdf' }, { bytes: bytes('hello'), name: 'b.pdf' }, { bytes: new Uint8Array(8 * 1024 * 1024 + 1).fill(37) }])).toEqual([
+      'file 1 (a.pdf) is empty',
+      'file 2 (b.pdf) is not a PDF or a JPEG, PNG, WebP or HEIC image',
+      'file 3 is 8.0 MB, over the 8 MB a file may be',
+    ])
+    expect(evidenceProblems(Array.from({ length: 7 }, () => ({ bytes: pdf })))).toEqual(['at most 6 files are kept at a time, and 7 were sent'])
+  })
+})
+
 describe('designations in the database', () => {
   it('records a designation tied to the account of the same name, with its basis, and sealed', async () => {
     expect(mayRecordRepairs(cfg, 'Casey Rigger', DAY, await held.loadDesignations(db, p.tenant.tenant_id))).toBe(false)
@@ -157,6 +177,31 @@ describe('designations in the database', () => {
     expect(await tamper("update designation set designated_on = '2020-01-01' where person_name = 'Pat Inspector'")).toMatch(/permission denied|written once/)
     expect(await tamper("delete from designation where person_name = 'Chris Former'")).toMatch(/permission denied|written once/)
     expect(await tamper('delete from designation_end')).toMatch(/permission denied|written once/)
+    expect((await held.verifySeal(db, { tenant_id: p.tenant.tenant_id })).problems).toEqual([])
+  })
+  it('lets the only manager designate themselves, and keeps the papers with it in the order filed, sealed and unchangeable', async () => {
+    const sam = await createAccount(db, { tenant_id: p.tenant.tenant_id, username: 'sam', display_name: 'Sam Supervisor', role: 'manager', password: 'correct horse battery', created_by: 'test', same_person: true })
+    const pdf = new TextEncoder().encode('%PDF-1.4 letter (made up)')
+    const id = await recordDesignation(db, p, {
+      kind: 'records_representative',
+      user_id: sam,
+      person_name: '',
+      designated_on: DAY,
+      basis: 'Keeps the safety files (made up).',
+      recorded_by: 'Sam Supervisor',
+      recorder_id: sam,
+      evidence: [{ bytes: pdf, name: 'letter.pdf' }],
+    })
+    await addDesignationEvidence(db, p, { designation_id: id, files: [{ bytes: pdf, name: 'second.pdf' }], caption: 'Again', recorded_by: 'Sam Supervisor' })
+    const [rec] = (await loadDesignationRecords(db, p.tenant.tenant_id)).filter((x) => x.id === id)
+    expect(rec).toMatchObject({ person_name: 'Sam Supervisor', recorded_by: 'Sam Supervisor', user_id: sam })
+    expect(rec!.evidence!.map((e) => e.file_name)).toEqual(['letter.pdf', 'second.pdf'])
+    expect((await loadEvidence(db, p.tenant.tenant_id, rec!.evidence![0]!.id))!.content).toEqual(pdf)
+    expect(await loadEvidence(db, 'example_construction', rec!.evidence![0]!.id)).toBeNull()
+    expect(await refused(addDesignationEvidence(db, p, { designation_id: id, files: [], recorded_by: 'Sam Supervisor' }))).toBe('A file is chosen to keep. Nothing was recorded.')
+    const tamper = (sql: string) => refused(held.asTenant(db, { tenant_id: p.tenant.tenant_id }, () => db.query(sql)))
+    expect(await tamper("update designation_evidence set caption = 'changed'")).toMatch(/permission denied|written once/)
+    expect(await tamper('delete from designation_evidence')).toMatch(/permission denied|written once/)
     expect((await held.verifySeal(db, { tenant_id: p.tenant.tenant_id })).problems).toEqual([])
   })
   it('keeps the demo company apart: another company sees none of these', async () => {

@@ -40,6 +40,54 @@ export interface DesignationRecord extends Designation {
   recorded_at: string
   recorded_by: string | null
   end: DesignationEnd | null
+  /** The papers kept behind it: a certificate, a card, a letter (migration 0016). */
+  evidence?: EvidenceOnFile[]
+}
+
+/** A paper kept behind a designation, without its bytes. */
+export interface EvidenceOnFile {
+  id: string
+  designation_id: string
+  content_type: EvidenceType
+  byte_size: number
+  sha256: string
+  file_name: string | null
+  caption: string | null
+  recorded_at: string
+  recorded_by: string
+}
+
+export const EVIDENCE_LIMITS = { count: 6, bytes: 8 * 1024 * 1024 } as const
+export type EvidenceType = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/heic' | 'application/pdf'
+
+/** What a file is, by its first bytes rather than by its name or what the browser says: a photo or scan, or a PDF. */
+export function evidenceType(bytes: Uint8Array): EvidenceType | null {
+  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to))
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
+  if (bytes.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => bytes[i] === b)) return 'image/png'
+  if (bytes.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp'
+  if (bytes.length >= 12 && ascii(4, 8) === 'ftyp' && ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1'].includes(ascii(8, 12))) return 'image/heic'
+  if (bytes.length >= 5 && ascii(0, 5) === '%PDF-') return 'application/pdf'
+  return null
+}
+
+export interface EvidenceDraft {
+  bytes: Uint8Array
+  /** The file's name as sent. */
+  name?: string
+}
+
+/** What is wrong with the papers sent: too many, too large, empty, or not a photo, scan or PDF. */
+export function evidenceProblems(files: EvidenceDraft[]): string[] {
+  const problems: string[] = []
+  if (files.length > EVIDENCE_LIMITS.count) problems.push(`at most ${EVIDENCE_LIMITS.count} files are kept at a time, and ${files.length} were sent`)
+  files.forEach((p, i) => {
+    const which = p.name ? `file ${i + 1} (${p.name})` : `file ${i + 1}`
+    if (!p.bytes.length) problems.push(`${which} is empty`)
+    else if (p.bytes.length > EVIDENCE_LIMITS.bytes) problems.push(`${which} is ${(p.bytes.length / 1024 / 1024).toFixed(1)} MB, over the ${EVIDENCE_LIMITS.bytes / 1024 / 1024} MB a file may be`)
+    else if (!evidenceType(p.bytes)) problems.push(`${which} is not a PDF or a JPEG, PNG, WebP or HEIC image`)
+  })
+  return problems
 }
 
 export interface DesignationDraft {

@@ -1,5 +1,16 @@
+import { createHash } from 'node:crypto'
 import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
-import { type DesignationDraft, type DesignationRecord, type EndDraft, designationProblems, endProblems } from '../certification/designations.ts'
+import {
+  type DesignationDraft,
+  type DesignationRecord,
+  type EndDraft,
+  type EvidenceDraft,
+  type EvidenceOnFile,
+  designationProblems,
+  endProblems,
+  evidenceProblems,
+  evidenceType,
+} from '../certification/designations.ts'
 import { dateIn } from '../export/dates.ts'
 import type { Db } from './client.ts'
 import { DESIGNATION_FROM, asTenant, endDesignation, insert, loadDesignations, reading } from './held.ts'
@@ -30,12 +41,87 @@ export interface DesignationEntry extends DesignationDraft {
   /** The account of the person, where they have one; their name is then the account's. */
   user_id?: string | null
   recorded_by: string
+  /** The account of the manager recording it, so that a manager is not the only one to vouch for themselves. */
+  recorder_id?: string
+  /** Papers the designation rests on, kept with it in the same transaction. */
+  evidence?: EvidenceDraft[]
+  /** What the papers are, in a few words. */
+  evidence_caption?: string
 }
 
-/** Record a designation. A name typed that is an account holder's name is tied to that account. */
+/** Writes papers beside a designation, inside the transaction that writes it. Checked first by `evidenceProblems`. */
+async function insertEvidence(db: Db, scope: Scope, designationId: string, files: EvidenceDraft[], caption: string | undefined, recordedBy: string): Promise<string[]> {
+  const ids: string[] = []
+  const [{ last }] = (await db.query<{ last: number }>('select coalesce(max(position), 0)::int as last from designation_evidence where tenant_id = $1 and designation_id = $2', [
+    scope.tenant.tenant_id,
+    designationId,
+  ])) as [{ last: number }]
+  for (const [i, f] of files.entries()) {
+    ids.push(
+      await insert(db, 'designation_evidence', {
+        ...owner(scope),
+        designation_id: designationId,
+        position: last + i + 1,
+        content_type: evidenceType(f.bytes)!,
+        byte_size: f.bytes.length,
+        sha256: createHash('sha256').update(f.bytes).digest('hex'),
+        content: Buffer.from(f.bytes),
+        file_name: f.name?.trim() || undefined,
+        caption: caption?.trim() ? tidy(caption) : undefined,
+        recorded_by: recordedBy,
+      }),
+    )
+  }
+  return ids
+}
+
+/** Adds papers to a designation already on record, ended or not: what it rested on can be filed later, and says when it was. */
+export async function addDesignationEvidence(db: Db, scope: Scope, e: { designation_id: string; files: EvidenceDraft[]; caption?: string; recorded_by: string }): Promise<string[]> {
+  const found = UUID.test(e.designation_id) ? (await loadDesignations(db, scope.tenant.tenant_id)).find((d) => d.id === e.designation_id) : undefined
+  if (!found) refuse(['there is no such designation'])
+  const problems = e.files.length ? evidenceProblems(e.files) : ['a file is chosen to keep']
+  if (problems.length) refuse(problems)
+  try {
+    return await asTenant(db, scope.tenant, () => insertEvidence(db, scope, found!.id, e.files, e.caption, e.recorded_by))
+  } catch (err) {
+    // Two people filing papers for one designation at once: the second is asked to send them again.
+    if (/designation_evidence_designation_id_position_key|duplicate key/.test((err as Error).message)) refuse(['someone filed papers for this designation a moment ago; send yours again'])
+    throw err
+  }
+}
+
+/** One paper with its bytes, for showing it to managers and inspectors. */
+export async function loadEvidence(db: Db, tenantId: string, id: string): Promise<(EvidenceOnFile & { content: Uint8Array }) | null> {
+  if (!UUID.test(id)) return null
+  const [row] = await reading(db, { tenant_id: tenantId }, () =>
+    db.query<EvidenceOnFile & { content: Uint8Array }>(
+      `select id::text as id, designation_id::text as designation_id, content_type, byte_size, sha256, file_name, caption, recorded_by, ${at('recorded_at', 'recorded_at')}, content
+       from designation_evidence where tenant_id = $1 and id = $2`,
+      [tenantId, id],
+    ),
+  )
+  return row ?? null
+}
+
+/** Every account of the company, closed ones too: a closed account's name stays its own. */
+async function allAccounts(db: Db, tenantId: string) {
+  return reading(db, { tenant_id: tenantId }, () =>
+    db.query<{ id: string; display_name: string; role: string; active: boolean }>('select id::text as id, display_name, role, active from app_account where tenant_id = $1 order by display_name, id', [tenantId]),
+  )
+}
+
+/**
+ * Record a designation. A name typed that is an account holder's name is tied
+ * to that account; a closed account's name is refused, as it is someone who
+ * can no longer act. A manager does not designate themselves while the
+ * company has another manager who can: the other manager does it, so that
+ * two people stand behind it. The only manager may, and the record shows it
+ * was of themselves.
+ */
 export async function recordDesignation(db: Db, scope: Scope, d: DesignationEntry): Promise<string> {
   const tenantId = scope.tenant.tenant_id
-  const accounts = await activeAccounts(db, tenantId)
+  const everyone = await allAccounts(db, tenantId)
+  const accounts = everyone.filter((a) => a.active)
   let personName = tidy(d.person_name)
   let userId: string | null = null
   if (d.user_id) {
@@ -49,12 +135,20 @@ export async function recordDesignation(db: Db, scope: Scope, d: DesignationEntr
       personName = match[0]!.display_name
       userId = match[0]!.id
     }
+    const closed = everyone.find((a) => !a.active && a.display_name.toLowerCase() === personName.toLowerCase())
+    if (!userId && closed) refuse([`${closed.display_name} is the name of a closed account: a person whose account is closed cannot act in the app, and the name is theirs alone`])
+  }
+  if (d.recorder_id) {
+    const recorder = everyone.find((a) => a.id === d.recorder_id)
+    const self = userId ? userId === d.recorder_id : !!recorder && recorder.display_name.toLowerCase() === personName.toLowerCase()
+    const others = accounts.filter((a) => a.role === 'manager' && a.id !== d.recorder_id).map((a) => a.display_name)
+    if (self && others.length) refuse([`a manager does not designate themselves while another manager can: ask ${others.join(' or ')} to record it, so that two people stand behind it`])
   }
   const draft = { kind: d.kind, person_name: personName, title: d.title, designated_on: d.designated_on.trim(), basis: d.basis }
-  const problems = designationProblems(scope.vertical, await loadDesignations(db, tenantId), draft)
+  const problems = [...designationProblems(scope.vertical, await loadDesignations(db, tenantId), draft), ...evidenceProblems(d.evidence ?? [])]
   if (problems.length) refuse(problems)
-  return asTenant(db, scope.tenant, () =>
-    insert(db, 'designation', {
+  return asTenant(db, scope.tenant, async () => {
+    const id = await insert(db, 'designation', {
       ...owner(scope),
       kind: d.kind,
       user_id: userId ?? undefined,
@@ -63,8 +157,10 @@ export async function recordDesignation(db: Db, scope: Scope, d: DesignationEntr
       designated_on: draft.designated_on,
       note: d.basis.trim(),
       recorded_by: d.recorded_by,
-    }),
-  )
+    })
+    await insertEvidence(db, scope, id, d.evidence ?? [], d.evidence_caption, d.recorded_by)
+    return id
+  })
 }
 
 /** Record the end of a designation: from today or a later day, with the reason. */
@@ -95,8 +191,16 @@ export async function loadDesignationRecords(db: Db, tenantId: string): Promise<
       [tenantId],
     ),
   )
+  const papers = await reading(db, { tenant_id: tenantId }, () =>
+    db.query<EvidenceOnFile>(
+      `select id::text as id, designation_id::text as designation_id, content_type, byte_size, sha256, file_name, caption, recorded_by, ${at('recorded_at', 'recorded_at')}
+       from designation_evidence where tenant_id = $1 order by designation_id, position`,
+      [tenantId],
+    ),
+  )
   return rows.map(({ end_reason, end_recorded_at, end_recorded_by, ...d }) => ({
     ...d,
     end: d.ended_on ? { ended_on: d.ended_on, reason: end_reason!, recorded_at: end_recorded_at!, recorded_by: end_recorded_by! } : null,
+    evidence: papers.filter((e) => e.designation_id === d.id),
   }))
 }

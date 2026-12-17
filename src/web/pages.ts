@@ -348,6 +348,7 @@ button.primary{background:var(--brand);border-color:#c99700;color:#141a22}
 .alert{padding:.75rem 1rem;border-radius:10px;font-weight:600}
 .alert.stop{background:var(--stop-bg);color:var(--stop);border-left:6px solid var(--stop)}
 .alert.ok{background:var(--ok-bg);color:var(--ok);border-left:6px solid var(--ok)}
+.alert.warn{background:var(--todo-bg);color:var(--todo);border-left:6px solid var(--todo)}
 .summary{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
 .pill{padding:.25rem .7rem;border-radius:999px;font-weight:700;font-size:.95rem}
 .pill.stop{background:var(--stop);color:#fff}.pill.todo{background:var(--todo-bg);color:var(--todo);border:1.5px solid var(--todo)}.pill.note{background:var(--note-bg);color:var(--note)}
@@ -388,7 +389,7 @@ table.checks{margin:.4rem 0;font-size:.92rem}table.checks td:first-child{white-s
 details{margin:.35rem 0}summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:32px;padding:.2rem 0}
 ul.steps{margin:.3rem 0;padding-left:1.1rem;font-size:.92rem}
 .card h3{font-size:1rem;margin:.8rem 0 .3rem}
-table.designations{font-size:.92rem}table.designations td{vertical-align:top}table.designations td:first-child{min-width:9rem}a.pill{text-decoration:none}
+table.designations{font-size:.92rem}table.designations td{vertical-align:top}table.designations td:first-child{min-width:9rem}a.pill{text-decoration:none}ul.papers{margin:.4rem 0 0;padding-left:1.1rem;font-size:.88rem}
 button.danger{background:var(--stop);border-color:var(--stop);color:#fff}
 .people{list-style:none;padding:0;margin:.5rem 0 0;border-top:1px solid var(--line)}
 .people li{display:flex;gap:.6rem;padding:.5rem 0;border-bottom:1px solid var(--line);font-size:.95rem}

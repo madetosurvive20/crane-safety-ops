@@ -3332,7 +3332,7 @@
       ]
     },
     "devices": {
-      "authority": "29 CFR 1926.1415 (safety devices) and 1926.1416 (operational aids)",
+      "authority": "29 CFR 1926.1415 and 1926.1416 (safety devices and operational aids); for tower cranes, 1926.1435(d) and (e) in their place",
       "repaired_by": [
         "qualified_crane_inspector",
         "competent_crane_inspector"
@@ -3512,6 +3512,290 @@
             "telescopic_swing_cab",
             "telescopic_fixed_cab",
             "articulating_boom"
+          ]
+        },
+        {
+          "id": "tc_boom_stops",
+          "title": "Boom stops (luffing boom)",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(i)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_jib_stops",
+          "title": "Jib stops (luffing boom, where a jib is fitted)",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(ii)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_rail_end_stops",
+          "title": "Travel rail end stops at both ends (rail-mounted)",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(iii)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_rail_clamps",
+          "title": "Travel rail clamps on all travel bogies (rail-mounted)",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(iv)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_cylinder_check_valves",
+          "title": "Check valves on load-supporting hydraulic cylinders",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(v)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_pressure_limit",
+          "title": "Hydraulic system pressure limiting device",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(vi)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_hoist_brake",
+          "title": "Hoist brake, setting itself on loss of power or pressure",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(vii)(A)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_swing_brake",
+          "title": "Swing brake, setting itself on loss of power or pressure",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(vii)(B)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_trolley_brake",
+          "title": "Trolley brake, setting itself on loss of power or pressure",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(vii)(C)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_rail_travel_brake",
+          "title": "Rail travel brake, setting itself on loss of power or pressure (rail-mounted)",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(vii)(D)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_deadman",
+          "title": "Deadman or forced-neutral-return control levers",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(viii)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_emergency_stop",
+          "title": "Emergency stop switch at the operator's station",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(ix)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_trolley_end_stops",
+          "title": "Trolley end stops at both ends of trolley travel",
+          "kind": "safety_device",
+          "authority": "29 CFR 1926.1435(d)(2)(x)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_trolley_travel_limit",
+          "title": "Trolley travel limiting device",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_boom_hoist_limit",
+          "title": "Boom hoist limiting device (luffing boom)",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_anti_two_block",
+          "title": "Anti two-block device",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_drum_lower_limit",
+          "title": "Hoist drum lower limiting device",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_load_moment_limit",
+          "title": "Load moment limiting device",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_line_pull_limit",
+          "title": "Hoist line pull limiting device",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_rail_travel_limit",
+          "title": "Rail travel limiting device (rail-mounted)",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_boom_drum_lock",
+          "title": "Boom hoist drum positive locking device (luffing boom)",
+          "kind": "operational_aid",
+          "repair_within_days": 7,
+          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_angle_radius",
+          "title": "Boom angle or hook radius indicator",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_trolley_decel",
+          "title": "Trolley travel deceleration device",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_boom_hoist_decel",
+          "title": "Boom hoist deceleration device (luffing boom)",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_load_hoist_decel",
+          "title": "Load hoist deceleration device",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_wind_speed",
+          "title": "Wind speed indicator",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "tc_load_indicator",
+          "title": "Load indicating device",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
           ]
         }
       ]

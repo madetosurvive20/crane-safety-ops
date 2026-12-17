@@ -13,6 +13,8 @@ import { syncTenant, syncVertical } from '../db/sync.ts'
 import { SIGN_IN_STATEMENT } from '../equipment/briefings.ts'
 import type { ChartRow, LiftInputs } from '../equipment/lifts.ts'
 import { addDays, startOfDay } from '../export/dates.ts'
+import { addDesignationEvidence } from '../db/designations.ts'
+import { madeUpPdf } from './paper.ts'
 
 /**
  * A fictional crane company's records, written through the same functions and
@@ -94,7 +96,14 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
   const named = (n: number) => `${d(n)}T14:00:00Z`
   const designated = (x: Omit<Parameters<typeof held.designate>[2], 'recorded_by' | 'recorded_at'>) => held.designate(db, p, { ...x, recorded_by: SUPERVISOR, recorded_at: named(Number((Date.parse(x.designated_on) - Date.parse(day)) / 86_400_000)) })
   await designated({ kind: 'certificate_signer', person_name: SUPERVISOR, title: 'Safety Director', designated_on: d(-400), note: 'Safety Director, authorized by the owners to sign certifications for the company (made up).' })
-  await designated({ kind: 'qualified_crane_inspector', person_name: 'Pat Inspector', title: 'Crane Inspector', designated_on: d(-400), note: 'Crane inspector certification (made-up number CI-0000), 12 years inspecting mobile and tower cranes.' })
+  const patQualified = await designated({ kind: 'qualified_crane_inspector', person_name: 'Pat Inspector', title: 'Crane Inspector', designated_on: d(-400), note: 'Crane inspector certification (made-up number CI-0000), 12 years inspecting mobile and tower cranes.' })
+  // The certificate behind it, filed with it: a made-up one.
+  await addDesignationEvidence(db, p, {
+    designation_id: patQualified,
+    files: [{ bytes: madeUpPdf(['Crane Inspector Certificate', 'Holder: Pat Inspector', 'Number: CI-0000', `Valid to: ${d(900)}`, 'Mobile and tower cranes']), name: 'Pat Inspector crane inspector certificate.pdf' }],
+    caption: 'Crane inspector certificate CI-0000 (made up)',
+    recorded_by: SUPERVISOR,
+  })
   await designated({ kind: 'competent_crane_inspector', person_name: 'Lou Competent', title: 'Lift Supervisor', designated_on: d(-400), note: 'Trained in shift and monthly inspection of the cranes in use; authorized to stop a crane and have a hazard corrected.' })
   await designated({ kind: 'lift_plan_approver', person_name: SUPERVISOR, title: 'Safety Director', designated_on: d(-400), note: 'Rigging and lift planning training; 15 years directing crane work (made up).' })
   await designated({ kind: 'records_representative', person_name: 'Robin Records', title: 'Office Manager', designated_on: d(-400), note: 'Keeps the company files; authorized to certify copies of them.' })

@@ -58,9 +58,23 @@ const NOBODY = hashPassword(randomBytes(24).toString('base64'))
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 const USERNAME = /^[a-z0-9][a-z0-9._-]{1,62}$/
 
+const tidy = (s: string) => s.trim().replace(/\s+/g, ' ')
+
+/**
+ * Makes an account. The rules decide who may act by the name a person signs
+ * in under, so the name is the person's and nobody else's:
+ *
+ *   - no other account of the company, open or closed, has the name (letter
+ *     case and spacing aside); the database holds to this too (migration 0016)
+ *   - a name a designation gives someone without an account is taken only
+ *     when the one making the account says it is that same person
+ *     (`same_person`); otherwise the new account would act on a designation
+ *     that was made for someone else
+ *   - a name a designation gives another account is never taken
+ */
 export async function createAccount(
   db: Db,
-  a: { tenant_id: string; username: string; display_name: string; role: AppRole; worker_number?: string; password: string; created_by: string },
+  a: { tenant_id: string; username: string; display_name: string; role: AppRole; worker_number?: string; password: string; created_by: string; same_person?: boolean },
 ): Promise<string> {
   const problems: string[] = []
   if (!USERNAME.test(a.username)) problems.push('a user name is 2 to 63 lowercase letters, digits, dots, dashes or underscores')
@@ -68,11 +82,27 @@ export async function createAccount(
   if (a.role === 'crew' && !a.worker_number) problems.push("a crew account names the person's number on the roster")
   if (a.password.length < MIN_PASSWORD) problems.push(`a password is at least ${MIN_PASSWORD} characters`)
   if (!a.display_name.trim()) problems.push('the account has a name')
-  if (problems.length) throw new Error(`${problems.join('; ')}. No account was made.`.replace(/^./, (c) => c.toUpperCase()))
+  const refuse = (p: string[]): never => {
+    throw new Error(`${p.join('; ')}. No account was made.`.replace(/^./, (c) => c.toUpperCase()))
+  }
+  if (problems.length) refuse(problems)
+  const name = tidy(a.display_name)
   const password_hash = await hashPassword(a.password)
-  return asTenant(db, { tenant_id: a.tenant_id }, () =>
-    insert(db, 'app_account', { tenant_id: a.tenant_id, username: a.username, display_name: a.display_name, role: a.role, worker_number: a.worker_number, password_hash, created_by: a.created_by }),
-  )
+  return asTenant(db, { tenant_id: a.tenant_id }, async () => {
+    const [taken] = await db.query<{ display_name: string; username: string; active: boolean }>(
+      'select display_name, username, active from app_account where tenant_id = $1 and name_key(display_name) = name_key($2)',
+      [a.tenant_id, name],
+    )
+    if (taken) refuse([`the ${taken.active ? 'open' : 'closed'} account "${taken.username}" already has the name ${taken.display_name}; records name a person by it, so give this person a name that tells them apart, such as with a middle initial`])
+    const named = await db.query<{ kind: string; user_id: string | null }>('select kind, user_id from designation where tenant_id = $1 and name_key(person_name) = name_key($2) order by designated_on, id', [a.tenant_id, name])
+    if (named.some((d) => d.user_id)) refuse([`the name ${name} is in a designation of another account; give this person a name that tells them apart`])
+    if (named.length && !a.same_person) {
+      refuse([
+        `${name} is designated (${[...new Set(named.map((d) => d.kind))].join(', ')}) without an account. An account under that name acts on those designations, so it is made only when you confirm it is for that same person; if it is someone else, give a name that tells them apart`,
+      ])
+    }
+    return insert(db, 'app_account', { tenant_id: a.tenant_id, username: a.username, display_name: name, role: a.role, worker_number: a.worker_number, password_hash, created_by: a.created_by })
+  })
 }
 
 /** Signs in: a new session and the cookie value that carries it, or null when the company, name or password is wrong. */

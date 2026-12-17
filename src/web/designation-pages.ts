@@ -1,5 +1,5 @@
 import type { VerticalConfig } from '../config/schema.ts'
-import { type DesignationRecord, type Permit, blocked, designationKinds, guideOf, permits, standing, writtenLate } from '../certification/designations.ts'
+import { type DesignationRecord, EVIDENCE_LIMITS, type EvidenceOnFile, type Permit, blocked, designationKinds, guideOf, permits, standing, writtenLate } from '../certification/designations.ts'
 import { dateIn, printTime } from '../export/dates.ts'
 import { type Frame, day, esc, layout } from './pages.ts'
 
@@ -13,6 +13,8 @@ import { type Frame, day, esc, layout } from './pages.ts'
 
 export const DESIGNATE_ATTEST = 'I am authorized to make this designation for the company, and the basis written is true.'
 export const END_ATTEST = 'I am authorized to end this designation for the company, and the reason given is true.'
+export const EVIDENCE_ATTEST = 'This is a true copy of the document the designation rests on.'
+const FILE_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp,image/heic'
 
 type Values = Record<string, string>
 interface Notice {
@@ -36,6 +38,8 @@ export interface DesignationsView extends Notice {
   canManage: boolean
   /** The designation whose end form failed, so it opens with the error beside it. */
   ending?: string
+  /** The designation whose papers form failed. */
+  filing?: string
 }
 
 const permitList = (list: Permit[]) =>
@@ -43,10 +47,51 @@ const permitList = (list: Permit[]) =>
     ? `<ul class="steps">${list.map((p) => `<li>${esc(p.what)}${p.authority ? ` <span class="muted">(${esc(p.authority)})</span>` : ''}</li>`).join('')}</ul>`
     : '<p class="muted">No rule here asks for this kind. It is kept as the company\u2019s record of whom it named.</p>'
 
-/** The rules match a person by the name they sign in with, so "has an account" means an active account of that name. */
+/**
+ * The rules match a person by the name they sign in with. Account names are
+ * one to a person and never change (migration 0016), so a designation tied to
+ * an account is that account's alone. One made without an account is acted on
+ * by an account of that name, which is made only when its maker confirms it
+ * is the same person: the screen says which of the two each one is.
+ */
 function person(d: DesignationRecord, accounts: DesignationsView['accounts'], current = true): string {
-  const account = !current || (d.user_id ? accounts.some((a) => a.id === d.user_id) : accounts.some((a) => a.display_name === d.person_name))
-  return `<strong>${esc(d.person_name)}</strong>${d.title ? `<br><span class="muted">${esc(d.title)}</span>` : ''}${account ? '' : '<br><span class="warn-text">No account: cannot act in the app</span>'}`
+  const head = `<strong>${esc(d.person_name)}</strong>${d.title ? `<br><span class="muted">${esc(d.title)}</span>` : ''}`
+  if (!current) return head
+  if (d.user_id) return head + (accounts.some((a) => a.id === d.user_id) ? '' : '<br><span class="warn-text">Account closed: cannot act in the app</span>')
+  return (
+    head +
+    (accounts.some((a) => a.display_name.toLowerCase() === d.person_name.toLowerCase())
+      ? '<br><span class="muted">Designated without an account; acted on by the account of this name</span>'
+      : '<br><span class="warn-text">No account: cannot act in the app</span>')
+  )
+}
+
+const size = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
+
+/** The papers on file behind a designation: each opens in its own tab, with its fingerprint to match a copy against. */
+function papers(list: EvidenceOnFile[] | undefined, tz: string): string {
+  if (!list?.length) return '<br><span class="warn-text">No papers on file</span>'
+  return `<ul class="papers">${list
+    .map(
+      (e, i) =>
+        `<li><a href="/designations/evidence/${esc(e.id)}" target="_blank" rel="noopener">${esc(e.file_name ?? `Paper ${i + 1}`)}</a> <span class="muted">${e.content_type === 'application/pdf' ? 'PDF' : 'image'}, ${size(e.byte_size)}${
+          e.caption ? `: ${esc(e.caption)}` : ''
+        }<br>Filed by ${esc(e.recorded_by)}, ${esc(printTime(e.recorded_at, tz))}; SHA-256 ${esc(e.sha256.slice(0, 12))}…</span></li>`,
+    )
+    .join('')}</ul>`
+}
+
+function paperForm(f: Frame, o: DesignationsView, d: DesignationRecord): string {
+  const open = o.filing === d.id
+  return `<details${open ? ' open' : ''}><summary>Add papers</summary>
+<form method="post" action="/designations/${esc(d.id)}/evidence" enctype="multipart/form-data" class="stack">${csrf(f)}
+  ${open && o.error ? `<p class="alert stop" role="alert">${esc(o.error)}</p>` : ''}
+  <label>Certificate, card or letter (PDF or photo, up to ${EVIDENCE_LIMITS.count} files of ${EVIDENCE_LIMITS.bytes / 1024 / 1024} MB)<input type="file" name="evidence" accept="${FILE_ACCEPT}" multiple required></label>
+  <label>What it is<input name="evidence_caption" maxlength="200" value="${open ? v(o, 'evidence_caption') : ''}" placeholder="Crane Inspector certificate, both sides"></label>
+  <p class="muted">Filed today, with today’s date: a paper added later shows when it was added.</p>
+  <label class="check"><input type="checkbox" name="attest" value="yes" required> <span>${esc(EVIDENCE_ATTEST)}</span></label>
+  <button>Keep papers</button>
+</form></details>`
 }
 
 function entered(d: DesignationRecord, tz: string): string {
@@ -77,8 +122,8 @@ function kindCard(f: Frame, o: DesignationsView, kind: string): string {
     const s = standing(d, o.today)
     const when = s === 'starts' ? `<span class="warn-text">Starts ${esc(day(d.designated_on))}</span>` : `From ${esc(day(d.designated_on))}`
     const ends = d.end ? `<br><span class="warn-text">Ends ${esc(day(d.end.ended_on))}</span>: ${esc(d.end.reason)}` : ''
-    return `<tr><td>${person(d, o.accounts)}</td><td>${when}${ends}</td><td>${esc(d.note ?? 'No basis recorded.')}</td><td class="muted">${entered(d, o.timeZone)}</td></tr>${
-      o.canManage && !d.end ? `<tr><td colspan="4">${endForm(f, o, d)}</td></tr>` : ''
+    return `<tr><td>${person(d, o.accounts)}</td><td>${when}${ends}</td><td>${esc(d.note ?? 'No basis recorded.')}${papers(d.evidence, o.timeZone)}</td><td class="muted">${entered(d, o.timeZone)}</td></tr>${
+      o.canManage ? `<tr><td colspan="4">${paperForm(f, o, d)}${d.end ? '' : endForm(f, o, d)}</td></tr>` : ''
     }`
   }
   const table = (rows: string) => `<table class="designations"><thead><tr><th>Person</th><th>In force</th><th>Basis</th><th>Recorded by</th></tr></thead><tbody>${rows}</tbody></table>`
@@ -91,7 +136,7 @@ ${current.length ? table(current.map(row).join('')) : '<p class="bad-text">Nobod
 ${
   ended.length
     ? `<details><summary>Ended (${ended.length})</summary><table class="designations"><thead><tr><th>Person</th><th>Held</th><th>Why it ended</th><th>Ended by</th></tr></thead><tbody>${ended
-        .map((d) => `<tr><td>${person(d, o.accounts, false)}</td><td>${esc(day(d.designated_on))} to ${esc(day(d.end!.ended_on))}<br><span class="muted">Basis: ${esc(d.note ?? 'none recorded')}</span></td><td>${esc(d.end!.reason)}</td><td class="muted">${esc(d.end!.recorded_by)}, ${esc(printTime(d.end!.recorded_at, o.timeZone))}</td></tr>`)
+        .map((d) => `<tr><td>${person(d, o.accounts, false)}</td><td>${esc(day(d.designated_on))} to ${esc(day(d.end!.ended_on))}<br><span class="muted">Basis: ${esc(d.note ?? 'none recorded')}</span>${papers(d.evidence, o.timeZone)}</td><td>${esc(d.end!.reason)}</td><td class="muted">${esc(d.end!.recorded_by)}, ${esc(printTime(d.end!.recorded_at, o.timeZone))}</td></tr>`)
         .join('')}</tbody></table></details>`
     : ''
 }
@@ -100,10 +145,10 @@ ${
 
 function designateForm(f: Frame, o: DesignationsView): string {
   const kinds = designationKinds(o.vertical)
-  const failed = o.error && !o.ending
+  const failed = o.error && !o.ending && !o.filing
   return `<section class="card" id="designate"><h2>Designate someone</h2>
 ${failed ? `<p class="alert stop" role="alert">${esc(o.error!)}</p>` : ''}
-<form method="post" action="/designations" class="stack">${csrf(f)}
+<form method="post" action="/designations" enctype="multipart/form-data" class="stack">${csrf(f)}
   <label>Designation<select name="kind" required><option value="">Choose one</option>${kinds.map((k) => `<option value="${esc(k)}"${selected(o, 'kind', k)}>${esc(guideOf(o.vertical, k).title)}</option>`).join('')}</select></label>
   <label>Person with an account<select name="account"><option value="">Someone without an account (type the name below)</option>${o.accounts
     .map((a) => `<option value="${esc(a.id)}"${selected(o, 'account', a.id)}>${esc(a.display_name)} (${esc(a.role)})</option>`)
@@ -114,6 +159,9 @@ ${failed ? `<p class="alert stop" role="alert">${esc(o.error!)}</p>` : ''}
   <label>Takes effect<input type="date" name="designated_on" required value="${o.values?.designated_on ? v(o, 'designated_on') : esc(o.today)}"></label>
   <label>Basis<textarea name="basis" required placeholder="NCCCO Crane Inspector certification no. 12345, to 2029; 11 years inspecting mobile cranes">${v(o, 'basis')}</textarea></label>
   <p class="muted">What makes this person fit for it: training, a certificate, experience, the authority to correct hazards. For a qualified or competent person, write what shows they meet the definition above. The basis is sealed with the designation.</p>
+  <label>Papers it rests on (PDF or photo, up to ${EVIDENCE_LIMITS.count} files of ${EVIDENCE_LIMITS.bytes / 1024 / 1024} MB)<input type="file" name="evidence" accept="${FILE_ACCEPT}" multiple></label>
+  <label>What they are<input name="evidence_caption" maxlength="200" value="${v(o, 'evidence_caption')}" placeholder="Crane Inspector certificate, both sides"></label>
+  <p class="muted">A copy of the certificate or card the basis names. Each file is kept with its SHA-256 fingerprint and sealed with the designation. A manager does not designate themselves while another manager can do it.</p>
   <label class="check"><input type="checkbox" name="attest" value="yes" required> <span>${esc(DESIGNATE_ATTEST)}</span></label>
   <button class="primary">Designate</button>
 </form></section>`
@@ -125,6 +173,12 @@ export function designationsPage(f: Frame, o: DesignationsView): string {
   const gapCard = gaps.length
     ? `<section class="card"><p class="alert stop" role="alert">Nobody is designated today to do ${gaps.length === 1 ? 'this' : 'these'}, so ${gaps.length === 1 ? 'it' : 'they'} cannot be done in this app until someone is:</p>
 <ul class="steps">${gaps.map((g) => `<li>${esc(g.what)}: needs a ${g.kinds.map(kindLink).join(' or a ')}</li>`).join('')}</ul></section>`
+    : ''
+  const bare = o.designations.filter((d) => standing(d, o.today) !== 'ended' && !d.evidence?.length)
+  const bareCard = bare.length
+    ? `<section class="card"><p class="alert warn" role="status">${bare.length} designation${bare.length === 1 ? '' : 's'} in force ${bare.length === 1 ? 'has' : 'have'} no papers on file: the basis is written, but the certificate or card behind it is not kept here. ${
+        o.canManage ? 'Add them under each person below.' : 'A manager can add them.'
+      }</p><ul class="steps">${bare.map((d) => `<li><a href="#k-${esc(d.kind)}">${esc(d.person_name)}, ${esc(guideOf(o.vertical, d.kind).title.toLowerCase())}</a></li>`).join('')}</ul></section>`
     : ''
   const jump = `<p class="summary">${designationKinds(o.vertical)
     .map((k) => {
@@ -139,6 +193,7 @@ export function designationsPage(f: Frame, o: DesignationsView): string {
 ${alerts({ done: o.done })}
 ${jump}
 ${gapCard}
+${bareCard}
 ${designationKinds(o.vertical).map((k) => kindCard(f, o, k)).join('\n')}
 ${o.canManage ? designateForm(f, o) : ''}`,
   )

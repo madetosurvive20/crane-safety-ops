@@ -43,7 +43,9 @@ import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPa
 const COOKIE_NAME = 'cso_session'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 /** The forms that carry photos. */
-const UPLOADS = new Set(['/inspect', '/tag', '/ai/chart'])
+const UPLOADS = new Set(['/inspect', '/tag', '/ai/chart', '/designations'])
+/** Forms that send files: the photo forms, and papers kept behind a designation. */
+const takesFiles = (path: string) => UPLOADS.has(path) || /^\/designations\/[0-9a-f-]{36}\/evidence$/.test(path)
 const LOCK_AFTER = 5
 const LOCK_MINUTES = 15
 
@@ -235,7 +237,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     let release: (() => void) | null = null
     try {
       const path = new URL(req.url ?? '/', 'http://app.local').pathname
-      const posted: Posted = req.method === 'POST' ? await readForm(req, UPLOADS.has(path)) : { fields: {}, files: [] }
+      const posted: Posted = req.method === 'POST' ? await readForm(req, takesFiles(path)) : { fields: {}, files: [] }
       release = await lock.take()
       const outside: Outside = async (work) => {
         release!()
@@ -301,7 +303,7 @@ export async function startServer(platform: Platform): Promise<Server> {
       [second, 'manager', 'Kim Owner', 'manager', undefined],
     ] as const) {
       const password = randomBytes(9).toString('base64url')
-      await createAccount(db, { tenant_id: p.tenant.tenant_id, username, display_name, role, worker_number, password, created_by: 'demo' })
+      await createAccount(db, { tenant_id: p.tenant.tenant_id, username, display_name, role, worker_number, password, created_by: 'demo', same_person: true })
       console.log(`  company ${p.tenant.tenant_id}  user ${username.padEnd(9)}  password ${password}  (${role})`)
     }
   } else {

@@ -251,6 +251,22 @@ does not work. The list of devices is configured for each type of crane:
   - Where parts were ordered within 7 days of the fault, the window starts when they arrive.
   - Past the window, the board shows the configured level. This company has it set to
     **stop**.
+- **Tower cranes have their own list (1926.1435(d) and (e)),** which takes the place of
+  1926.1415 and 1926.1416 for them:
+  - *Safety devices:* boom stops and jib stops (luffing boom), travel rail end stops and rail
+    clamps (rail-mounted), check valves on load-supporting hydraulic cylinders, the hydraulic
+    pressure limiting device, the hoist, swing, trolley and rail travel brakes, deadman or
+    forced-neutral-return controls, the emergency stop switch, and trolley end stops. One that
+    does not work **stops the crane**. The tower crane rule allows no alternative measures for
+    them.
+  - *Category I aids (7 days):* trolley travel limiting, boom hoist limiting, anti two-block,
+    hoist drum lower limiting, load moment limiting, hoist line pull limiting, rail travel
+    limiting, and boom hoist drum positive locking.
+  - *Category II aids (30 days):* boom angle or hook radius indicator, trolley travel, boom
+    hoist and load hoist deceleration devices, wind speed indicator, and load indicating device.
+  - Items marked *(luffing boom)* or *(rail-mounted)* apply only to a crane built that way. The
+    person recording the fault picks from the whole tower crane list; a mobile crane's device
+    is refused on a tower crane, and the other way round.
 - **The repair** is recorded only by a person designated, on that day, as a qualified or
   competent crane inspector. Managers and inspectors record parts ordered and received. Every
   step stays on the fault's history.
@@ -306,14 +322,42 @@ write) is that list.
   person designated without an account is on the record and printed on the certification list,
   but cannot inspect, take a tag off or approve a lift here until they have one. The screen
   marks them.
+- **One name, one person.** Because the rules match by name, a name belongs to one person
+  (migration `0016_names_and_evidence`):
+  - No two accounts of a company have the same name, open or closed, with letter case and
+    spacing ignored. The database refuses a second one, and the migration stops, naming
+    them, on a company that already has two.
+  - An account's name is never changed. The database refuses the change. A person who changes
+    their name gets a new account, so their old records still name the old account.
+  - A new account cannot take a name that a designation already gives someone without an
+    account, unless whoever makes it confirms it is that same person (`--same-person` on the
+    account command). Otherwise someone else with the same name would inherit the
+    designation.
+  - A name typed on the designate form that belongs to a closed account is refused.
+- **A second manager when there is one.** A manager does not designate themselves while the
+  company has another manager. The screen names who to ask, so two people stand behind it.
+  When a manager is the only one, as in a small company, they may, and the record shows it
+  was "of themselves".
+- **The papers behind it.** A designation can carry the certificate, card or letter it rests
+  on, as a PDF or a photo (up to 6 files of 8 MB at a time), on the designate form or added
+  later with "Add papers". Each file:
+  - is checked by its first bytes, not its name;
+  - is kept with its SHA-256 and written once and sealed;
+  - is filed by a manager, who ticks that it is a true copy;
+  - shows who filed it and when, so a paper added later is never passed off as one held at
+    the time.
+
+  Managers and inspectors can open them; the crew cannot. A PDF is always downloaded, never
+  shown inside the app's own page, and is served with a sandbox policy. The screen lists every
+  designation in force with no papers on file.
 
 Why an end can't be back-dated: what a person did under a designation was checked against it
 on the day and recorded. An end written back to an earlier day would make those records look
 unauthorized after the fact, and would let a company rewrite who was authorized once something
 had gone wrong. The reason field is where the real last day goes, if it was earlier.
 
-Designations and their ends are written once and sealed (migration
-`0015_designation_record`). Until this migration a designation's end was written into the
+Designations, their ends and their papers are written once and sealed (migrations
+`0015_designation_record` and `0016_names_and_evidence`). Until this migration a designation's end was written into the
 designation row itself, so the row that said who was authorized could be changed afterwards.
 The migration moves any end already written into its own record, with the reason "Ended before
 end records were kept.", and seals every existing designation and end in the order they were
@@ -375,8 +419,8 @@ JavaScript.
 
 | Role | Can |
 |---|---|
-| manager | Everything an inspector can do, plus register cranes, add people to the roster, and designate people and end designations |
-| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), recording parts and device repairs (repairs where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work), reading the designations, and the AI advisor where the company has it on |
+| manager | Everything an inspector can do, plus register cranes, add people to the roster, designate people (never themselves while another manager can), file the papers behind a designation, and end designations |
+| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), recording parts and device repairs (repairs where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work), reading the designations and opening the papers behind them, and the AI advisor where the company has it on |
 | crew | *My day* (their assignments, whether they may work them, their certifications, today's briefing), the cranes, tagging a crane out, recording a mobile crane's set-up and its end, recording a device that does not work, the wind log, reading lift plans and load charts, signing in to a lift briefing, leading one at a crane they are assigned to and cleared for, reporting something that needs putting right, and recording progress on an action they own |
 
 Security:
@@ -463,7 +507,8 @@ The configuration and the board cite 29 CFR 1926 Subpart CC:
 - 1926.1427: operators
 - 1926.1425 and 1926.1404: riggers and A/D directors
 - 1926.1428: signal persons
-- 1926.1435: tower cranes
+- 1926.1435: tower cranes; (d) their safety devices and (e) their operational aids, in place of
+  1926.1415 and 1926.1416
 - 1926.1417(f) and (n): tagging out, and wind
 - 1926.1417(o): staying within rated capacity (the load chart)
 - 1926.1402: ground conditions, and (e) hazards beneath the set-up area
@@ -495,13 +540,10 @@ eCFR text. Have them checked before you rely on them.
 
 Not built yet, in the order I would suggest:
 
-1. **Tower crane devices.** The device list covers mobile cranes only. Tower cranes carry
-   their own operational aids (1926.1435(e)), which are not listed yet.
-2. **Set-up from a lift plan.** A lift plan does not yet check the support and counterweight
+1. **Set-up from a lift plan.** A lift plan does not yet check the support and counterweight
    it was planned on against the set-up recorded at the site.
-3. **Designation evidence on file.** The basis of a designation is written words. The
-   certificate or training record behind it is not yet attached to it, as evidence is to a
-   certification.
-4. **A second manager to designate a manager.** Today a manager may designate themselves, and
-   the record shows they did. A company that wants a second person to approve that has no way
-   to ask for it yet.
+2. **Which devices a crane is fitted with.** A tower crane's list includes items for luffing
+   booms and rail-mounted cranes. The person recording a fault chooses the device; the crane
+   record does not yet say which of them it has.
+3. **Papers in the records export.** The papers behind a designation are kept and sealed, but
+   the records export lists designations without them.
