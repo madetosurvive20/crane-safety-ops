@@ -42,6 +42,18 @@ export interface SetupEnd {
   recorded_by: string
 }
 
+/**
+ * The figures of a set-up that a lift plan is checked against: the
+ * counterweight on the crane, and the mat under the most loaded outrigger or
+ * track. Kept as a record of its own beside the set-up; a set-up recorded
+ * before they were kept has none.
+ */
+export interface SetupFigures {
+  counterweight_lb: number | null
+  mat_length_ft: number | null
+  mat_width_ft: number | null
+}
+
 export interface CraneSetup {
   id: string
   equipment_number: string
@@ -55,6 +67,7 @@ export interface CraneSetup {
   recorded_at: string
   recorded_by: string
   ended: SetupEnd | null
+  figures?: SetupFigures | null
 }
 
 export const FAULT_STEPS = ['parts_ordered', 'parts_received', 'repaired'] as const
@@ -320,7 +333,17 @@ export const sameSite = (a: string | null | undefined, b: string | null | undefi
 export function setupProblems(
   cfg: EquipmentRecords,
   type: string | null,
-  s: { site: string; set_up_by: string; support: string; checks: { id: string; met: boolean | null; note?: string | null }[]; set_up_on: string; today: string },
+  s: {
+    site: string
+    set_up_by: string
+    support: string
+    checks: { id: string; met: boolean | null; note?: string | null }[]
+    set_up_on: string
+    today: string
+    counterweight_lb?: number | null
+    mat_length_ft?: number | null
+    mat_width_ft?: number | null
+  },
 ): string[] {
   const set = cfg.setups
   if (!set) return ['this line of work keeps no set-up records']
@@ -337,6 +360,14 @@ export function setupProblems(
     else if (!answer.met && !answer.note?.trim()) problems.push(`"${c.label}" is not met, so the set-up says why`)
   }
   for (const x of s.checks) if (!setupChecksFor(cfg, type).some((c) => c.id === x.id)) problems.push(`"${x.id}" is not one of the set-up checks`)
+  const cw = s.counterweight_lb
+  if (cw !== undefined && cw !== null && !(Number.isInteger(cw) && cw >= 0 && cw <= 10_000_000)) problems.push('the counterweight is a whole number of pounds, 0 where the crane carries none')
+  const hasLength = s.mat_length_ft !== undefined && s.mat_length_ft !== null
+  const hasWidth = s.mat_width_ft !== undefined && s.mat_width_ft !== null
+  if (hasLength !== hasWidth) problems.push('a mat is given by its length and its width')
+  for (const [label, v] of [['length', s.mat_length_ft], ['width', s.mat_width_ft]] as const) {
+    if (v !== undefined && v !== null && !(Number.isFinite(v) && v > 0 && v <= 200)) problems.push(`the mat's ${label} is in feet, more than 0 and at most 200`)
+  }
   return problems
 }
 

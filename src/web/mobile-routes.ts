@@ -1,5 +1,7 @@
 import { loadAssignments } from '../db/assignments.ts'
 import { loadEquipmentFiles } from '../db/equipment.ts'
+import { loadLiftRecords } from '../db/lifts.ts'
+import { liftsOn } from '../equipment/lifts.ts'
 import { inForce } from '../compliance/records.ts'
 import { loadDesignations } from '../db/held.ts'
 import { endSetup, faultStep, loadMobileRecords, recordFitment, recordSetup, reportFault } from '../db/mobile.ts'
@@ -64,6 +66,8 @@ export async function mobileRoute(c: FieldContext): Promise<boolean> {
   const tz = p.tenant.time_zone ?? 'UTC'
 
   // ── set-up ──────────────────────────────────────────────────────────────────
+  // A figure left empty is not on record; anything else typed is held to the rules, so "abc" is refused, not dropped.
+  const figure = (t: string | undefined) => (t?.trim() ? Number(t.trim().replaceAll(',', '')) : null)
   const setup = /^\/cranes\/([^/]+)\/setup$/.exec(path)
   if (setup && cfg.setups) {
     const info = await crane(c, segment(setup[1]!))
@@ -72,7 +76,8 @@ export async function mobileRoute(c: FieldContext): Promise<boolean> {
       const mobile = await loadMobileRecords(db, p, { equipment_numbers: [info.number] })
       const current = setupOn(mobile, info.number, c.today)
       const assigned = (await loadAssignments(db, p.tenant.tenant_id, { from: c.today, to: c.today })).find((a) => a.equipment_number === info.number && !a.cancelled && a.site)
-      send(res, status, setupPage(c.frame(`Set up ${info.number}`, 'cranes'), { crane: info, cfg, today: c.today, assignedSite: assigned?.site ?? null, current: current && !current.ended ? current : null, ...o }))
+      const plans = cfg.lift_planning ? liftsOn(await loadLiftRecords(db, p), info.number, c.today) : []
+      send(res, status, setupPage(c.frame(`Set up ${info.number}`, 'cranes'), { crane: info, cfg, today: c.today, assignedSite: assigned?.site ?? null, current: current && !current.ended ? current : null, plans, ...o }))
     }
     if (method === 'GET') return (await view(200)), true
     if (method === 'POST') {
@@ -88,6 +93,9 @@ export async function mobileRoute(c: FieldContext): Promise<boolean> {
           set_up_by: f.set_up_by ?? '',
           support: f.support ?? '',
           mats: f.mats,
+          counterweight_lb: figure(f.counterweight_lb),
+          mat_length_ft: figure(f.mat_length_ft),
+          mat_width_ft: figure(f.mat_width_ft),
           checks: setupChecksFor(cfg, info.type).map((x) => ({ id: x.id, met: f[`c_${x.id}`] === 'met' ? true : f[`c_${x.id}`] === 'not_met' ? false : null, note: f[`n_${x.id}`] })),
           note: f.note,
           recorded_by: me,

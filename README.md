@@ -292,6 +292,44 @@ Set-ups, their ends, faults and their steps are write-once and sealed (migration
 `0014_setups_and_devices`). The rules are in `src/equipment/mobile.ts` (no database), and
 storage is in `src/db/mobile.ts`.
 
+### Set-up from a lift plan
+
+A load chart holds for one configuration: how the crane stands, and the counterweight it
+carries. A lift plan's capacity and ground figures hold only for the set-up they were worked
+out on. So a plan for a crane that is set up at each site records the set-up its chart was
+read for, and the set-up recorded at the site is held to it on the day of the lift.
+
+- **In the plan.** The planner chooses how the crane is to be set up (outriggers fully or
+  partly extended, on crawlers, on rubber) and gives the counterweight in pounds, as the load
+  chart for that configuration says. The mat size is already in the plan's ground working. A
+  plan whose support doesn't match the ground working (crawlers chosen, outrigger loads used)
+  is refused. The plan page shows the set-up in its working, line by line.
+- **At the site.** The set-up record also takes the counterweight in place and the mat under
+  the most loaded support. The set-up form lists the lifts planned on that crane today, with
+  the support, counterweight and mats each plan asks for, so the person setting up sees the
+  plan before they record.
+- **On the board.** For each lift planned today, the plan is compared with the set-up in place
+  at the end of that day:
+  - a different support, a different counterweight, or mats smaller in area than the plan's:
+    the lift is a **stop**. The line says what differs, recomputes the ground pressure on the
+    smaller mats, and says to set the crane up as planned or plan the lift again for this
+    set-up;
+  - a figure not on record (no set-up yet, no counterweight in the plan or the set-up, no mat
+    size): a **to-do**, checked before the lift is made. Set
+    `equipment_records.lift_planning.set_up_as_planned.missing` to `stop` to make these stops;
+  - a set-up recorded under a site written differently from the plan's: a **to-do** to confirm
+    it is the same place. Sites are free text, so the app doesn't decide this on its own.
+- **On the plan page.** A card, "Set-up at the site", says "Set up as planned" or shows the
+  same stop or to-do, with a link to record the set-up.
+- **In the records export.** Each set-up in the equipment file gives its counterweight and mat
+  size, or says they are not on record.
+
+The figures are kept in their own write-once, sealed table (migration `0018_setup_figures`),
+not as new columns on the set-up record. A seal is a hash of the whole record, so adding
+columns to set-ups already sealed would break their seals. Set-ups recorded before 0018 have
+no figures; a lift planned on one is a to-do until the crane is set up again. The comparison
+is in `setupAgainstPlan` in `src/equipment/lifts.ts`.
+
 ### Which devices each crane has, and what the rules require of it
 
 The rules do not ask the same devices of every crane. They depend on how the crane is built
@@ -589,6 +627,8 @@ The configuration and the board cite 29 CFR 1926 Subpart CC:
 - 1926.1428: signal persons
 - 1926.1435: tower cranes; (d) their safety devices and (e) their operational aids, in place of
   1926.1415 and 1926.1416
+- 1926.1417(a): following the manufacturer's procedures, including the load chart for the
+  configuration the crane is set up in
 - 1926.1417(f) and (n): tagging out, and wind
 - 1926.1417(o): staying within rated capacity (the load chart)
 - 1926.1402: ground conditions, and (e) hazards beneath the set-up area
@@ -638,7 +678,5 @@ and have counsel or your safety director review how the company procedure reads 
 
 Not built yet, in the order I would suggest:
 
-1. **Set-up from a lift plan.** A lift plan does not yet check the support and counterweight
-   it was planned on against the set-up recorded at the site.
-2. **Photos on corrective actions.**
-3. **Screens for certification evidence and A/D work records.**
+1. **Photos on corrective actions.**
+2. **Screens for certification evidence and A/D work records.**

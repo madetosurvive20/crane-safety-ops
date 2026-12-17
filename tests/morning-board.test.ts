@@ -48,7 +48,7 @@ describe('the morning board', () => {
       "todo: Drew Signal (E-203), signal person on TC-1, has not signed in to today's lift briefing.",
       'todo: Drew Signal (E-203), signal person on TC-1: the signal person certification expires 2026-12-29 (in 12 days).',
       'note: LC-150: corrective action due in 2 days (owner Pat Inspector): "Boom hoist rope has broken wires at the drum end".',
-      'note: MC-204: critical lift today ("Rooftop air handling unit 1, set on its curb" at Riverside, 410 River Road (made up), 79.9% of the chart), planned by Lou Competent and approved by Sam Supervisor.',
+      'note: MC-204: critical lift today ("Rooftop air handling unit 1, set on its curb" at Riverside Rooftop Unit Lift, 79.9% of the chart), planned by Lou Competent and approved by Sam Supervisor.',
       'note: MC-204: a sign-in to the lift briefing was refused: Casey Rigger cannot work as rigger on MC-204 today: stopped from Qualified rigger service since 2026-12-16.',
       'note: TC-1: 1 deficiency is being watched on this crane.',
     ])

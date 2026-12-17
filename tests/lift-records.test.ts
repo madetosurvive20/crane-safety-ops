@@ -45,7 +45,7 @@ const plan = (o: Partial<LiftInputs> = {}): LiftInputs => ({
   equipment_number: 'MC-204',
   chart_id: ts40,
   lift_date: DAY,
-  site: 'Riverside',
+  site: 'Riverside Rooftop Unit Lift',
   description: 'Condenser',
   load_lb: 2000,
   rigging_lb: 200,
@@ -61,6 +61,8 @@ const plan = (o: Partial<LiftInputs> = {}): LiftInputs => ({
   allowable_psf: 4000,
   allowable_source: 'soils report, page 6',
   power_lines: 'none_in_reach',
+  setup_support: 'outriggers_full',
+  counterweight_lb: 13_200,
   ...o,
 })
 
@@ -138,7 +140,7 @@ describe('a lift plan', () => {
     expect(stored.share).toBeCloseTo(2850 / 17200, 6)
     const board = await loadBoard(db, p, DAY)
     expect(board.items.filter((i) => i.text.includes('"Condenser"')).map((i) => `${i.level}: ${i.text}`)).toEqual([
-      'note: MC-204: lift planned today ("Condenser" at Riverside, 16.6% of the chart), by Lou Competent.',
+      'note: MC-204: lift planned today ("Condenser" at Riverside Rooftop Unit Lift, 16.6% of the chart), by Lou Competent.',
     ])
   })
 
@@ -146,7 +148,7 @@ describe('a lift plan', () => {
     const { id } = await planLift(db, p, { inputs: plan({ description: 'Chiller', load_lb: 12200 }), planned_by: 'Lou Competent', attestation: statement, recorded_by: 'Lou Competent', now: NOW })
     const line = async () => (await loadBoard(db, p, DAY)).items.filter((i) => i.text.includes('"Chiller"')).map((i) => `${i.level}: ${i.text}`)
     expect(await line()).toEqual([
-      "stop: MC-204: critical lift planned today (\"Chiller\" at Riverside: 75.9% of the chart, at or over the company's 75.0%) has no approval on record. It is approved before the lift by a person designated as lift plan approver, not by its planner, Lou Competent (the company's critical lift procedure).",
+      "stop: MC-204: critical lift planned today (\"Chiller\" at Riverside Rooftop Unit Lift: 75.9% of the chart, at or over the company's 75.0%) has no approval on record. It is approved before the lift by a person designated as lift plan approver, not by its planner, Lou Competent (the company's critical lift procedure).",
     ])
     const approve = (approved_by: string, now = NOW) => approveLiftPlan(db, p, { plan_id: id, approved_by, recorded_by: approved_by, now })
     expect(await refused(approve('Pat Inspector'))).toBe('A plan is approved only by a person designated, on the day, as lift plan approver, and Pat Inspector is not designated so on 2026-12-17. Nothing was recorded.')
@@ -156,7 +158,7 @@ describe('a lift plan', () => {
     expect(await refused(approve('Lou Competent'))).toBe('A plan is approved by a person other than its planner, and Lou Competent planned it. Nothing was recorded.')
     await approve('Sam Supervisor')
     expect(await refused(approve('Sam Supervisor'))).toBe('That plan was already approved, by Sam Supervisor. Nothing was recorded.')
-    expect(await line()).toEqual(['note: MC-204: critical lift today ("Chiller" at Riverside, 75.9% of the chart), planned by Lou Competent and approved by Sam Supervisor.'])
+    expect(await line()).toEqual(['note: MC-204: critical lift today ("Chiller" at Riverside Rooftop Unit Lift, 75.9% of the chart), planned by Lou Competent and approved by Sam Supervisor.'])
   })
 
   it('is not made for a day that has passed', async () => {

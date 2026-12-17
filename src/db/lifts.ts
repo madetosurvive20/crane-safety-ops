@@ -8,11 +8,13 @@ import {
   type LiftRecords,
   type LiftWorking,
   type LoadChart,
+  type SetUpFor,
   approvalProblems,
   chartCheckProblems,
   chartRowProblems,
   liftWorking,
 } from '../equipment/lifts.ts'
+import { setUpAtSites } from '../equipment/mobile.ts'
 import { dateIn } from '../export/dates.ts'
 import type { Db } from './client.ts'
 import { loadEquipmentFiles } from './equipment.ts'
@@ -118,7 +120,15 @@ export async function previewLift(db: Db, scope: Scope, inputs: LiftInputs, now 
   const lp = planning(scope)
   const { charts } = await loadLiftRecords(db, scope, { plans: false })
   const chart = charts.find((c) => c.id === inputs.chart_id)
-  return { working: liftWorking(lp, chart, inputs, dateIn(zoneOf(scope), now)), chart }
+  return { working: liftWorking(lp, chart, inputs, dateIn(zoneOf(scope), now), await setUpFor(db, scope, inputs.equipment_number)), chart }
+}
+
+/** For a crane set up at each site, the set-ups it may stand on; undefined for any other. */
+export async function setUpFor(db: Db, scope: Scope, equipmentNumber: string): Promise<SetUpFor | undefined> {
+  const cfg = scope.vertical.equipment_records
+  if (!cfg?.setups || !equipmentNumber?.trim()) return undefined
+  const [file] = await loadEquipmentFiles(db, scope.tenant.tenant_id, { equipment_numbers: [equipmentNumber.trim()] })
+  return file && setUpAtSites(cfg, file.equipment.type) ? { supports: cfg.setups.supports } : undefined
 }
 
 /**

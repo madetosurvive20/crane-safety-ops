@@ -2349,6 +2349,7 @@
         "record_photo",
         "crane_setup",
         "crane_setup_end",
+        "crane_setup_figures",
         "device_fitment",
         "device_fault",
         "device_fault_update",
@@ -3214,6 +3215,10 @@
       },
       "power_lines": {
         "authority": "29 CFR 1926.1408 and its Table A"
+      },
+      "set_up_as_planned": {
+        "authority": "the manufacturer's load chart for the configuration; 29 CFR 1926.1417(a) and (o), and 1926.1402",
+        "missing": "todo"
       }
     },
     "lift_briefing": {
@@ -3303,11 +3308,13 @@
       "supports": [
         {
           "id": "outriggers_full",
-          "title": "On outriggers, fully extended"
+          "title": "On outriggers, fully extended",
+          "ground": "outriggers"
         },
         {
           "id": "outriggers_partial",
-          "title": "On outriggers, partly extended as the load chart allows"
+          "title": "On outriggers, partly extended as the load chart allows",
+          "ground": "outriggers"
         },
         {
           "id": "on_rubber",
@@ -3315,7 +3322,8 @@
         },
         {
           "id": "crawlers",
-          "title": "On crawlers"
+          "title": "On crawlers",
+          "ground": "crawler_tracks"
         }
       ],
       "checks": [

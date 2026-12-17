@@ -118,6 +118,7 @@ export const EXPORTABLE_TABLES: Readonly<Record<string, ExportableTable>> = {
   record_photo: { from: 'record_photo t', tenant: 't.tenant_id', date: { column: 't.recorded_at', type: 'instant' }, order: 't.recorded_at, t.position, t.id', file: FILE },
   crane_setup: { from: 'crane_setup t', tenant: 't.tenant_id', date: { column: 't.set_up_at', type: 'instant' }, order: 't.set_up_at, t.id' },
   crane_setup_end: child('crane_setup_end', 'crane_setup', 'setup_id', 'set_up_at', 'instant', 't.ended_at, t.id'),
+  crane_setup_figures: child('crane_setup_figures', 'crane_setup', 'setup_id', 'set_up_at', 'instant', 't.recorded_at, t.id'),
   device_fault: { from: 'device_fault t', tenant: 't.tenant_id', date: { column: 't.found_at', type: 'instant' }, order: 't.found_at, t.id' },
   device_fault_update: child('device_fault_update', 'device_fault', 'fault_id', 'found_at', 'instant', 't.happened_on, t.recorded_at, t.id'),
   // A survey stands until the next: every survey is exported, whole, so the one in force on any day can be read.

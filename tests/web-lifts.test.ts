@@ -133,6 +133,8 @@ describe('lift planning on the web', () => {
       allowable_psf: '4000',
       allowable_source: 'yard soils report (made up)',
       power_lines: 'none_in_reach',
+      setup_support: 'outriggers_full',
+      counterweight_lb: '22000',
     }
     const before = await count(db, 'lift_plan')
     const preview = await post('/lifts/new', { ...fields, do: 'preview' }, lou)

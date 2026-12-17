@@ -4,8 +4,8 @@ import type { VerticalConfig } from '../config/schema.ts'
 import { type FieldRecords, type Tag, type WindStanding, noFieldRecords, withFieldRecords } from './field.ts'
 import { type ActionItem, actionLine } from './actions.ts'
 import { type BriefingRecords, type LiftBriefing, briefingsOn, noBriefingRecords } from './briefings.ts'
-import { type LiftPlan, type LiftRecords, liftLine, liftsOn, noLiftRecords } from './lifts.ts'
-import { type FaultState, type MobileRecords, type SetupStanding, noMobileRecords, withMobileRecords } from './mobile.ts'
+import { type LiftPlan, type LiftRecords, liftLine, liftsOn, noLiftRecords, setupAgainstPlan } from './lifts.ts'
+import { type FaultState, type MobileRecords, type SetupStanding, noMobileRecords, setUpAtSites, setupOn, withMobileRecords } from './mobile.ts'
 import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from './records.ts'
 
 /**
@@ -29,7 +29,9 @@ import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from 
  *         past its due date;
  *   (a mobile crane: a set-up check not met, or a safety device not working,
  *   is a stop; a crane assigned with no set-up at its site, or an operational
- *   aid not working, is a to-do)
+ *   aid not working, is a to-do; a lift planned today on a set-up other than
+ *   the one in place is a stop for that lift, and one that cannot be checked
+ *   for want of a figure is what `set_up_as_planned.missing` says)
  *   note  worth knowing: a deficiency being watched; a person refused at a
  *         lift briefing; a corrective action coming due.
  *
@@ -200,9 +202,15 @@ export function morningBoard(
 
     // The lifts planned on it today.
     const planned = cfg.lift_planning ? liftsOn(lifts, number, day) : []
+    const heldToSetup = cfg.lift_planning?.set_up_as_planned && cfg.setups && setUpAtSites(cfg, file.equipment.type)
     for (const plan of planned) {
       const line = liftLine(cfg.lift_planning!, plan)
       add(line.level, number, null, `${number}: ${line.text}`)
+      // Made on the set-up it was worked out for, or not made.
+      if (heldToSetup) {
+        const match = setupAgainstPlan(cfg.lift_planning!, cfg.setups!.supports, plan, setupOn(mobile, number, day), mobile.time_zone)
+        if (match.level) add(match.level, number, null, `${number}: ${match.text}`)
+      }
     }
 
     // Today's shift inspection, before a crane assigned today is used.

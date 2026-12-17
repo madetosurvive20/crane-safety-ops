@@ -153,6 +153,11 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
     }
   }
 
+  // What a lift plan is checked against; a set-up recorded before they were kept says so.
+  const figuresLine = (g: { counterweight_lb: number | null; mat_length_ft: number | null; mat_width_ft: number | null } | null) =>
+    !g
+      ? 'Counterweight and mat size: not on record.'
+      : `Counterweight: ${g.counterweight_lb === null ? 'not on record' : `${g.counterweight_lb.toLocaleString('en-US')} lb`}. Mat under the most loaded support: ${g.mat_length_ft === null || g.mat_width_ft === null ? 'not on record' : `${g.mat_length_ft} ft × ${g.mat_width_ft} ft`}.`
   if (cfg.setups && setUpAtSites(cfg, e.type)) {
     const set = cfg.setups
     s.section('Set-ups at sites', `Newest first. Set up, with each check answered, at each site before it is used there (${set.authority}).`)
@@ -162,6 +167,7 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
       const missed = x.checks.filter((c) => !c.met).length
       s.entry(`${printTime(x.set_up_at, p.zone)} · ${x.site}${missed ? ` · ${missed} check${missed === 1 ? '' : 's'} not met` : ''}`, [
         `Set up by ${x.set_up_by}, ${(set.supports.find((y) => y.id === x.support)?.title ?? x.support).toLowerCase()}${x.mats ? `; ${sentence(x.mats).replace(/^./, (ch) => ch.toLowerCase())}` : '.'}`,
+        figuresLine(x.figures ?? null),
         ...x.checks.map((c) => `${labels.get(c.id) ?? set.checks.find((y) => y.id === c.id)?.label ?? c.id}: ${c.met ? 'Met' : 'Not met'}${c.note ? `. ${sentence(c.note)}` : '.'}`),
         x.note ? sentence(x.note) : '',
         x.ended ? `Ended ${printTime(x.ended.ended_at, p.zone)} by ${x.ended.ended_by}${x.ended.note ? `: ${sentence(x.ended.note)}` : '.'} Entered by ${x.ended.recorded_by}.` : 'In place when printed.',

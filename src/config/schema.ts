@@ -681,6 +681,13 @@ const EquipmentRecords = z.strictObject({
       }),
       /** Power lines near the work. */
       power_lines: z.strictObject({ authority: text }),
+      /**
+       * A lift on a crane set up at each site is made on the set-up its plan was
+       * worked out for: the same site, support and counterweight, and mats at
+       * least as large. A difference stops that lift; where a figure is not on
+       * record to compare, the board shows `missing`.
+       */
+      set_up_as_planned: z.strictObject({ authority: text, missing: z.enum(['stop', 'todo']).default('todo') }).optional(),
     })
     .optional(),
   /**
@@ -731,8 +738,13 @@ const EquipmentRecords = z.strictObject({
       authority: text,
       /** The types of equipment set up at each site. */
       applies_to: z.array(id).min(1),
-      /** What the crane may stand on, e.g. outriggers fully extended. */
-      supports: z.array(z.strictObject({ id, title: text })).min(1),
+      /**
+       * What the crane may stand on, e.g. outriggers fully extended, and for a
+       * lift plan's ground check, what bears on the ground: outriggers or
+       * crawler tracks. A support with no `ground` (on rubber) is not
+       * matched against the plan's ground check.
+       */
+      supports: z.array(z.strictObject({ id, title: text, ground: z.enum(['outriggers', 'crawler_tracks']).optional() })).min(1),
       /** The checks made at each set-up, each answered met or not met. */
       checks: z.array(z.strictObject({ id, label: text, authority: text.optional(), applies_to: z.array(id).optional() })).min(1),
     })

@@ -84,8 +84,9 @@ export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equi
     )
     const setups = await db.query<Record<string, unknown> & { equipment_id: string }>(
       `select s.id::text as id, s.equipment_id::text as equipment_id, s.site, ${at('s.set_up_at')}, s.set_up_by, s.support, s.mats, s.checks, s.note, s.recorded_by, ${at('s.recorded_at')},
-              x.id::text as end_id, ${at('x.ended_at')}, x.ended_by, x.note as end_note, x.recorded_by as end_by
+              x.id::text as end_id, ${at('x.ended_at')}, x.ended_by, x.note as end_note, x.recorded_by as end_by, g.counterweight_lb, g.mat_length_ft::float8 as mat_length_ft, g.mat_width_ft::float8 as mat_width_ft, g.id::text as figures_id
        from crane_setup s left join crane_setup_end x on x.tenant_id = s.tenant_id and x.setup_id = s.id
+       left join crane_setup_figures g on g.tenant_id = s.tenant_id and g.setup_id = s.id
        where s.tenant_id = $1 and s.equipment_id = any($2::uuid[]) order by s.set_up_at, s.recorded_at, s.id`,
       [tenantId, ids],
     )
@@ -134,6 +135,7 @@ export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equi
           checks: (x.checks as { id: string; met: boolean; note: string | null }[]).map((c) => ({ id: c.id, met: c.met, note: c.note ?? null })),
           note: (x.note as string | null) ?? null,
           ended: x.end_id ? { id: x.end_id as string, ended_at: x.ended_at as string, ended_by: x.ended_by as string, note: (x.end_note as string | null) ?? null, recorded_by: x.end_by as string } : null,
+          figures: x.figures_id ? { counterweight_lb: (x.counterweight_lb as number | null) ?? null, mat_length_ft: (x.mat_length_ft as number | null) ?? null, mat_width_ft: (x.mat_width_ft as number | null) ?? null } : null,
           recorded_at: x.recorded_at as string,
           recorded_by: x.recorded_by as string,
         })),

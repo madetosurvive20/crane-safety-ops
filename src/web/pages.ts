@@ -385,6 +385,7 @@ input[type=file]{padding:.5rem;background:#fff}
 .actions a.primary{background:var(--brand);border-color:#c99700}
 .link-button{display:inline-block;padding:.5rem .8rem;border-radius:8px;border:1.5px solid #9aa4b1;background:#fff;font-weight:700;color:var(--ink);text-decoration:none;min-height:40px}
 .row2{display:grid;gap:.6rem}@media(min-width:640px){.row2{grid-template-columns:1fr 1fr}}
+.row3{display:grid;gap:.6rem}@media(min-width:640px){.row3{grid-template-columns:1fr 1fr 1fr}}
 table.checks{margin:.4rem 0;font-size:.92rem}table.checks td:first-child{white-space:nowrap;width:1%;font-weight:700}
 details{margin:.35rem 0}summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:32px;padding:.2rem 0}
 ul.steps{margin:.3rem 0;padding-left:1.1rem;font-size:.92rem}

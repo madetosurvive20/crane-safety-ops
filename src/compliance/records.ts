@@ -301,6 +301,11 @@ export const EquipmentFile = z.strictObject({
         checks: z.array(z.strictObject({ id, met: z.boolean(), note: words })).min(1),
         note: words,
         ended: z.strictObject({ id, ended_at: instant, ended_by: id, note: words, recorded_by: id }).nullable().default(null),
+        /** The counterweight and mat size a lift plan is checked against; null for a set-up recorded before they were kept. */
+        figures: z
+          .strictObject({ counterweight_lb: z.number().int().nonnegative().nullable(), mat_length_ft: z.number().positive().nullable(), mat_width_ft: z.number().positive().nullable() })
+          .nullable()
+          .default(null),
         ...recorded,
       }),
     )

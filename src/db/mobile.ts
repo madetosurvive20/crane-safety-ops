@@ -39,6 +39,10 @@ export interface SetupDraft {
   set_up_by: string
   support: string
   mats?: string
+  /** The counterweight on the crane, in pounds, and the mat under the most loaded outrigger or track, in feet: what a lift plan is checked against. */
+  counterweight_lb?: number | null
+  mat_length_ft?: number | null
+  mat_width_ft?: number | null
   checks: { id: string; met: boolean | null; note?: string | null }[]
   note?: string
   recorded_by: string
@@ -65,8 +69,10 @@ export async function recordSetup(db: Db, scope: Scope, d: SetupDraft): Promise<
     const a = d.checks.find((x) => x.id === id)!
     return { id, met: a.met, note: a.note?.trim() || null }
   })
-  return asTenant(db, { tenant_id: scope.tenant.tenant_id }, () =>
-    insert(db, 'crane_setup', {
+  const counterweight = d.counterweight_lb ?? null
+  const mat = d.mat_length_ft != null && d.mat_width_ft != null ? { mat_length_ft: d.mat_length_ft, mat_width_ft: d.mat_width_ft } : null
+  return asTenant(db, { tenant_id: scope.tenant.tenant_id }, async () => {
+    const id = await insert(db, 'crane_setup', {
       ...owner(scope),
       equipment_id: file!.id,
       site: d.site.trim().replace(/\s+/g, ' '),
@@ -77,8 +83,13 @@ export async function recordSetup(db: Db, scope: Scope, d: SetupDraft): Promise<
       checks: JSON.stringify(checks),
       note: d.note?.trim() || undefined,
       recorded_by: d.recorded_by,
-    }),
-  )
+    })
+    // The figures go in with the set-up, or neither does.
+    if (counterweight !== null || mat) {
+      await insert(db, 'crane_setup_figures', { ...owner(scope), setup_id: id, counterweight_lb: counterweight ?? undefined, ...(mat ?? {}), recorded_by: d.recorded_by })
+    }
+    return id
+  })
 }
 
 /** Record a set-up's end: the crane rigged down or moved off it. */
@@ -216,9 +227,10 @@ export async function loadMobileRecords(db: Db, scope: Scope, o: { equipment_num
       ? []
       : await db.query<Record<string, unknown>>(
           `select s.id::text as id, e.equipment_number, s.site, ${at('s.set_up_at')}, s.set_up_by, s.support, s.mats, s.checks, s.note, ${at('s.recorded_at')}, s.recorded_by,
-                  x.id::text as end_id, ${at('x.ended_at')}, x.ended_by, x.note as end_note, x.recorded_by as end_by
+                  x.id::text as end_id, ${at('x.ended_at')}, x.ended_by, x.note as end_note, x.recorded_by as end_by, g.counterweight_lb, g.mat_length_ft::float8 as mat_length_ft, g.mat_width_ft::float8 as mat_width_ft, g.id::text as figures_id
            from crane_setup s join equipment e on e.tenant_id = s.tenant_id and e.id = s.equipment_id
            left join crane_setup_end x on x.tenant_id = s.tenant_id and x.setup_id = s.id
+           left join crane_setup_figures g on g.tenant_id = s.tenant_id and g.setup_id = s.id
            where s.tenant_id = $1 and ($2::text[] is null or e.equipment_number = any($2::text[])) and ($3::text is null or s.id::text = $3)
            order by s.set_up_at, s.recorded_at, s.id`,
           [tenantId, numbers, o.setup_id ?? null],
@@ -266,6 +278,7 @@ export async function loadMobileRecords(db: Db, scope: Scope, o: { equipment_num
           recorded_at: s.recorded_at as string,
           recorded_by: s.recorded_by as string,
           ended: s.end_id ? { id: s.end_id as string, ended_at: s.ended_at as string, ended_by: s.ended_by as string, note: (s.end_note as string | null) ?? null, recorded_by: s.end_by as string } : null,
+          figures: s.figures_id ? { counterweight_lb: (s.counterweight_lb as number | null) ?? null, mat_length_ft: (s.mat_length_ft as number | null) ?? null, mat_width_ft: (s.mat_width_ft as number | null) ?? null } : null,
         }),
       ),
       faults: faults.map(

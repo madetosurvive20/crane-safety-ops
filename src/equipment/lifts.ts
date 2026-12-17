@@ -1,6 +1,8 @@
 import type { Designation } from '../compliance/records.ts'
 import { inForce } from '../compliance/records.ts'
 import type { EquipmentRecords } from '../config/schema.ts'
+import { printTime } from '../export/dates.ts'
+import { type CraneSetup, sameSite } from './mobile.ts'
 
 /**
  * Load charts and lift plans.
@@ -32,7 +34,13 @@ import type { EquipmentRecords } from '../config/schema.ts'
  *     A pressure over what the ground bears cannot be planned;
  *   - power lines: the clearance the rule asks, from the line's voltage, against
  *     the closest the crane, load line or load is planned to come. Closer than
- *     that cannot be planned.
+ *     that cannot be planned;
+ *   - the set-up: for a crane set up at each site, the plan says the set-up its
+ *     chart is read for, the support and the counterweight, beside the mats
+ *     its ground figure uses. On the day of the lift the set-up recorded at the
+ *     site is held to it (`setupAgainstPlan`): another support or counterweight,
+ *     or smaller mats, and the lift is not made on that set-up. A site written
+ *     differently is for a person to confirm.
  *
  * Nothing here decides that a lift may be made. It shows the arithmetic and
  * which rule each figure is held to; a person plans, and a person approves.
@@ -229,7 +237,14 @@ export interface LiftInputs {
   closest_ft?: number
   /** What keeps the crane at the distance: the planning meeting, a spotter, warning lines, a range limiter. */
   measures?: string
+  /** For a crane set up at each site: the set-up the load chart is read for (one of `setups.supports`). */
+  setup_support?: string
+  /** For a crane set up at each site: the counterweight the load chart is read for, in pounds; 0 where it carries none. */
+  counterweight_lb?: number
 }
+
+/** The set-ups a crane set up at each site may stand on, given to the working of its plans; none for a crane that is not set up at each site. */
+export type SetUpFor = { supports: readonly { id: string; title: string; ground?: 'outriggers' | 'crawler_tracks' }[] }
 
 export interface WorkingSection {
   heading: string
@@ -259,7 +274,7 @@ const filled = (s: string | undefined) => !!s?.trim()
  * The working of a lift plan against a chart. `today` is the day the plan is
  * made, in the company's time zone. Everything wrong is reported at once.
  */
-export function liftWorking(lp: LiftPlanning, chart: LoadChart | undefined, d: LiftInputs, today: string): LiftWorking {
+export function liftWorking(lp: LiftPlanning, chart: LoadChart | undefined, d: LiftInputs, today: string, setUp?: SetUpFor): LiftWorking {
   const problems: string[] = []
   const cautions: string[] = []
   const critical: string[] = []
@@ -365,6 +380,25 @@ export function liftWorking(lp: LiftPlanning, chart: LoadChart | undefined, d: L
     }
   }
   working.push({ heading: `Ground (${lp.ground.authority})`, lines: g })
+
+  // The set-up, for a crane set up at each site.
+  if (setUp) {
+    const u: string[] = []
+    const chosen = setUp.supports.find((x) => x.id === d.setup_support)
+    if (!chosen) problems.push(`a plan for a crane set up at each site says what it is set up on for the lift, as the load chart is read for: ${setUp.supports.map((x) => x.title.toLowerCase()).join(', ')}`)
+    else {
+      u.push(`Set up: ${chosen.title}.`)
+      if (chosen.ground && (SUPPORTS as readonly string[]).includes(d.support) && chosen.ground !== d.support) {
+        problems.push(`the crane is to be set up ${chosen.title.toLowerCase()}, and the ground is worked out for ${SUPPORT_TITLES[d.support].toLowerCase()}`)
+      }
+    }
+    const cw = d.counterweight_lb
+    if (!(typeof cw === 'number' && Number.isInteger(cw) && cw >= 0 && cw <= LIMITS.load_lb)) problems.push('a plan for a crane set up at each site gives the counterweight the load chart is read for, a whole number of pounds (0 where it carries none)')
+    else u.push(`Counterweight: ${lb(cw)}, as the load chart for this configuration says.`)
+    if (positive(d.mat_length_ft) && positive(d.mat_width_ft)) u.push(`Mats under the most loaded support: ${ft(d.mat_length_ft!)} × ${ft(d.mat_width_ft!)}, or larger.`)
+    u.push('On the day of the lift, the set-up recorded at the site is held to these; another site, support or counterweight, or smaller mats, and the lift is not made on it.')
+    working.push({ heading: 'Set-up the chart is read for', lines: u })
+  }
 
   // Power lines.
   const p: string[] = []
@@ -517,4 +551,90 @@ export function liftLine(lp: LiftPlanning, plan: LiftPlan): { level: 'stop' | 'n
   }
   if (plan.level === 'critical') return { level: 'note', text: `critical lift today (${what}), planned by ${plan.planned_by} and approved by ${plan.approval!.approved_by}.` }
   return { level: 'note', text: `lift planned today (${what}), by ${plan.planned_by}.` }
+}
+
+// ── the set-up a lift is made on ────────────────────────────────────────────
+
+export interface SetupMatch {
+  /** stop: the set-up differs from the plan; todo or stop (`set_up_as_planned.missing`): a figure is not on record to compare, or the site is written differently; null: it is set up as planned. */
+  level: 'stop' | 'todo' | null
+  differences: string[]
+  missing: string[]
+  /** Each figure compared and found the same, for the plan's page. */
+  same: string[]
+  text: string
+}
+
+const area = (l: number, w: number) => l * w
+
+/**
+ * The set-up in place on the day of a lift, held to the set-up its plan was
+ * worked out for. A load chart holds for one configuration, and the plan's
+ * ground figure for the mats it names: a lift on a crane set up otherwise is
+ * not the lift that was planned, whatever the arithmetic would say on the new
+ * set-up. So any difference stops that lift; the crane may still be set up as
+ * planned, or the lift planned again for the set-up there is.
+ */
+export function setupAgainstPlan(
+  lp: LiftPlanning,
+  supports: SetUpFor['supports'],
+  plan: LiftPlan,
+  setup: CraneSetup | null,
+  timeZone: string,
+): SetupMatch {
+  const rule = lp.set_up_as_planned!
+  const d = plan.inputs
+  const head = `lift "${plan.description}" at ${plan.site}`
+  const title = (id: string | undefined) => supports.find((x) => x.id === id)?.title.toLowerCase() ?? id ?? 'not said'
+  const differences: string[] = []
+  const missing: string[] = []
+  const same: string[] = []
+  if (!setup) {
+    missing.push(`no set-up is on record on ${plan.lift_date}`)
+  } else {
+    // Sites are written by hand: a different name is for a person to confirm, not a finding that the crane is elsewhere.
+    if (!sameSite(setup.site, plan.site)) missing.push(`the set-up is recorded at "${setup.site}" and the plan is for "${plan.site}"; that they are the same place is not on record`)
+    else same.push(`Site: ${setup.site}.`)
+    if (!d.setup_support) missing.push('the plan does not say what the crane is set up on')
+    else if (setup.support !== d.setup_support) differences.push(`it is set up ${title(setup.support)}, and the chart was read for ${title(d.setup_support)}`)
+    else same.push(`Set up ${title(setup.support)}, as planned.`)
+    const cw = setup.figures?.counterweight_lb ?? null
+    if (d.counterweight_lb === undefined || d.counterweight_lb === null) missing.push('the plan does not give the counterweight')
+    else if (cw === null) missing.push('the set-up does not record the counterweight on the crane')
+    else if (cw !== d.counterweight_lb) differences.push(`${lb(cw)} of counterweight is on the crane, and the chart was read for ${lb(d.counterweight_lb)}`)
+    else same.push(`Counterweight ${lb(cw)}, as planned.`)
+    if (d.support !== 'fixed_base' && positive(d.mat_length_ft) && positive(d.mat_width_ft)) {
+      const ml = setup.figures?.mat_length_ft ?? null
+      const mw = setup.figures?.mat_width_ft ?? null
+      const planned = area(d.mat_length_ft!, d.mat_width_ft!)
+      if (ml === null || mw === null) missing.push('the set-up does not record the size of its mats')
+      else if (area(ml, mw) + 1e-9 < planned) {
+        const actual = area(ml, mw)
+        const g = plan.results.ground
+        const pressure = g ? `; on them the pressure is ${psf((g.pressure_psf * planned) / actual)}, ${pct((g.share * planned) / actual)} of what the ground bears` : ''
+        differences.push(`its mats are ${ft(ml)} × ${ft(mw)} (${actual.toFixed(1)} sq ft), smaller than the ${ft(d.mat_length_ft!)} × ${ft(d.mat_width_ft!)} (${planned.toFixed(1)} sq ft) the plan's ground pressure was worked out on${pressure}`)
+      } else same.push(`Mats ${ft(ml)} × ${ft(mw)}, at least the ${ft(d.mat_length_ft!)} × ${ft(d.mat_width_ft!)} planned.`)
+    }
+  }
+  const where = setup ? ` (set up ${printTime(setup.set_up_at, timeZone)} by ${setup.set_up_by})` : ''
+  if (differences.length) {
+    const also = missing.length ? ` Also not on record to compare: ${missing.join('; ')}.` : ''
+    return {
+      level: 'stop',
+      differences,
+      missing,
+      same,
+      text: `${head} is not made on the set-up in place${where}: ${differences.join('; ')}. The load chart, and the plan's capacity and ground figures, hold only for the set-up the plan was worked out on; set the crane up as planned, or plan the lift again for this set-up (${rule.authority}).${also}`,
+    }
+  }
+  if (missing.length) {
+    return {
+      level: rule.missing,
+      differences,
+      missing,
+      same,
+      text: `${head} cannot be checked against the set-up it is made on${where}: ${missing.join('; ')}. It is checked before the lift is made (${rule.authority}).`,
+    }
+  }
+  return { level: null, differences, missing, same, text: `${head}: set up as planned${where}. ${same.join(' ')}` }
 }

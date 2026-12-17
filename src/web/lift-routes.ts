@@ -2,8 +2,10 @@ import { loadAi } from '../db/ai.ts'
 import type { ChartReading } from '../ai/tasks.ts'
 import { loadEquipmentFiles } from '../db/equipment.ts'
 import { loadDesignations } from '../db/held.ts'
-import { LiftRefused, approveLiftPlan, checkLoadChart, enterLoadChart, loadLiftRecords, planLift, previewLift } from '../db/lifts.ts'
-import { type LiftInputs, type LiftWorking, POWER_LINE_OPTIONS, SUPPORTS, designationWord, mayApprove, mayCheckCharts, parseChartRows } from '../equipment/lifts.ts'
+import { LiftRefused, approveLiftPlan, checkLoadChart, enterLoadChart, loadLiftRecords, planLift, previewLift, setUpFor } from '../db/lifts.ts'
+import { loadMobileRecords } from '../db/mobile.ts'
+import { setupOn } from '../equipment/mobile.ts'
+import { type LiftInputs, type LiftWorking, POWER_LINE_OPTIONS, SUPPORTS, designationWord, setupAgainstPlan, mayApprove, mayCheckCharts, parseChartRows } from '../equipment/lifts.ts'
 import { HttpError, redirect, send } from './http.ts'
 import type { FieldContext } from './field-routes.ts'
 import { LIFT_ATTEST, chartNewPage, chartPage, liftNewPage, liftPage, liftsPage } from './lift-pages.ts'
@@ -59,6 +61,8 @@ function inputsFrom(f: Record<string, string>, equipment_number: string): LiftIn
     utility_confirmed_by: clean(f.utility_confirmed_by),
     closest_ft: number(f.closest_ft),
     measures: clean(f.measures),
+    setup_support: clean(f.setup_support),
+    counterweight_lb: number(f.counterweight_lb),
   }
 }
 
@@ -141,7 +145,7 @@ export async function liftRoute(c: FieldContext): Promise<boolean> {
     mustBeStaff('Planning a lift')
     const { charts } = await loadLiftRecords(db, p, { plans: false })
     const view = (status: number, o: { error?: string; values?: Record<string, string>; preview?: LiftWorking } = {}) =>
-      send(res, status, liftNewPage(c.frame('Plan a lift', 'lifts'), { charts, lp, values: { lift_date: c.today, ...(o.values ?? {}) }, error: o.error, preview: o.preview }))
+      send(res, status, liftNewPage(c.frame('Plan a lift', 'lifts'), { charts, lp, values: { lift_date: c.today, ...(o.values ?? {}) }, error: o.error, preview: o.preview, supports: p.vertical.equipment_records?.setups?.supports }))
     if (method === 'GET') return view(200), true
     if (method === 'POST') {
       const chart = charts.find((x) => x.id === f.chart_id)
@@ -184,7 +188,12 @@ export async function liftRoute(c: FieldContext): Promise<boolean> {
             : plan.lift_date < c.today
               ? 'The day of the lift has passed.'
               : null
-      send(res, status, liftPage(c.frame(plan.description, 'lifts'), { plan, chart: lifts.charts.find((x) => x.id === plan.chart_id), lp, canApprove, whyNot, ...o }))
+      // The set-up in place on the day of the lift, held to the set-up the plan was worked out for.
+      const setUp = lp.set_up_as_planned ? await setUpFor(db, p, plan.equipment_number) : undefined
+      const match = setUp
+        ? setupAgainstPlan(lp, setUp.supports, plan, setupOn(await loadMobileRecords(db, p, { equipment_numbers: [plan.equipment_number] }), plan.equipment_number, plan.lift_date), p.tenant.time_zone ?? 'UTC')
+        : null
+      send(res, status, liftPage(c.frame(plan.description, 'lifts'), { plan, chart: lifts.charts.find((x) => x.id === plan.chart_id), lp, canApprove, whyNot, match, canSetUp: true, ...o }))
     }
     if (method === 'GET' && !planAt[2]) return (await view(200, { done })), true
     if (method === 'POST' && planAt[2]) {

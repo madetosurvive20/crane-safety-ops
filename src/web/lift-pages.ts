@@ -8,6 +8,8 @@ import {
   type LiftPlan,
   type LiftWorking,
   type LoadChart,
+  type SetUpFor,
+  type SetupMatch,
   type WorkingSection,
   designationWord,
   ft,
@@ -160,7 +162,7 @@ ${w.cautions.length ? `<div class="group todo"><h2>Before the lift</h2><ul>${w.c
 <section class="card"><h2>The working</h2>${w.working.map(section).join('')}</section>`
 }
 
-export function liftNewPage(f: Frame, o: Notice & { charts: LoadChart[]; lp: LiftPlanning; preview?: LiftWorking }): string {
+export function liftNewPage(f: Frame, o: Notice & { charts: LoadChart[]; lp: LiftPlanning; preview?: LiftWorking; supports?: SetUpFor['supports'] }): string {
   const usable = o.charts.filter((c) => c.check?.result === 'matches')
   return layout(
     f,
@@ -201,6 +203,15 @@ ${o.preview ? workingBlock(o.preview) : ''}
     ${num(o, 'allowable_psf', 'What the ground bears, lb per sq ft')}
     ${text(o, 'allowable_source', 'How that is known', "Soils report, the site's engineer")}
   </section>
+  ${
+    o.supports?.length
+      ? `<section class="card stack"><h2>Set-up the chart is read for</h2>
+    <p class="muted">For a crane set up at each site (a mobile crane). On the day of the lift, the set-up recorded at the site is held to these and to the mat above, and to the site named as the set-up names it.</p>
+    <label>Set up<select name="setup_support"><option value="">Choose one</option>${o.supports.map((s) => `<option value="${esc(s.id)}"${o.values?.setup_support === s.id ? ' selected' : ''}>${esc(s.title)}</option>`).join('')}</select></label>
+    ${num(o, 'counterweight_lb', 'Counterweight the chart is read for, lb (0 if none)')}
+  </section>`
+      : ''
+  }
   <section class="card stack"><h2>Power lines</h2>
     <div class="stack">${POWER_LINE_OPTIONS.map((p) => `<label class="check"><input type="radio" name="power_lines" value="${p}" required${checked(o, 'power_lines', p)}> <span>${esc(POWER_LINE_TITLES[p])}</span></label>`).join('')}</div>
     ${num(o, 'line_kv', "The line's voltage, kV")}
@@ -218,7 +229,20 @@ ${o.preview ? workingBlock(o.preview) : ''}
   )
 }
 
-export function liftPage(f: Frame, o: Notice & { plan: LiftPlan; chart: LoadChart | undefined; lp: LiftPlanning; canApprove: boolean; whyNot: string | null }): string {
+/** The set-up in place on the day of the lift, held to the plan. */
+function setupMatchCard(p: LiftPlan, m: SetupMatch, canSetUp: boolean): string {
+  const body =
+    m.level === 'stop'
+      ? `<p class="alert stop">${esc(m.text)}</p>`
+      : m.level === 'todo'
+        ? `<p class="alert warn">${esc(m.text)}</p>`
+        : `<p class="ok-text">Set up as planned.</p>`
+  const same = m.same.length ? `<ul>${m.same.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''
+  const link = canSetUp && m.level ? `<a class="link-button" href="/cranes/${encodeURIComponent(p.equipment_number)}/setup">Record the set-up</a>` : ''
+  return `<section class="card" id="setup"><div class="title-row"><h2>Set-up at the site</h2>${link}</div>${body}${same}</section>`
+}
+
+export function liftPage(f: Frame, o: Notice & { plan: LiftPlan; chart: LoadChart | undefined; lp: LiftPlanning; canApprove: boolean; whyNot: string | null; match?: SetupMatch | null; canSetUp?: boolean }): string {
   const p = o.plan
   const tz = f.time_zone ?? 'UTC'
   const i = p.inputs
@@ -235,6 +259,7 @@ ${alerts(o)}
   <tr><td>Planned</td><td>${esc(printTime(p.planned_at, tz))} by ${esc(p.planned_by)}<br><span class="muted">${esc(p.attestation)}</span></td></tr>
   <tr><td>Approved</td><td>${p.approval ? `${esc(printTime(p.approval.approved_at, tz))} by ${esc(p.approval.approved_by)}${p.approval.approved_by_title ? `, ${esc(p.approval.approved_by_title)}` : ''}${p.approval.note ? `<br>${esc(p.approval.note)}` : ''}` : p.level === 'critical' ? '<span class="bad-text">Not yet. The lift is not made until it is.</span>' : '<span class="muted">Not needed for a standard lift.</span>'}</td></tr>
 </tbody></table></section>
+${o.match ? setupMatchCard(p, o.match, o.canSetUp ?? false) : ''}
 ${workingBlock(p.results)}
 ${
   !p.approval && o.canApprove

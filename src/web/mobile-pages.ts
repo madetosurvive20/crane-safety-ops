@@ -1,6 +1,7 @@
 import type { EquipmentRecords } from '../config/schema.ts'
 import { type CraneSetup, type DeviceFitment, type FaultState, FAULT_STEP_TITLES, type MobileRecords, devicesFor, devicesOnCrane, faultState, fitmentOn, fitmentStanding, questionsFor, setupChecksFor } from '../equipment/mobile.ts'
 import { FITMENT_ATTEST } from '../db/mobile.ts'
+import { type LiftPlan, ft, lb } from '../equipment/lifts.ts'
 import { printTime } from '../export/dates.ts'
 import { type Frame, day, esc, layout } from './pages.ts'
 
@@ -36,6 +37,23 @@ export interface SetupFormView extends Notice {
   assignedSite: string | null
   /** The set-up in place now, if any: it is ended before a new one is recorded. */
   current: CraneSetup | null
+  /** The lifts planned on the crane today: the set-up each was worked out for. */
+  plans?: LiftPlan[]
+}
+
+/** The set-up each lift planned on the crane today was worked out for, to set the crane up to. */
+function plannedFor(o: SetupFormView): string {
+  const plans = o.plans ?? []
+  if (!plans.length) return ''
+  const support = (id: string | undefined) => o.cfg.setups!.supports.find((s) => s.id === id)?.title ?? 'not said in the plan'
+  const row = (p: LiftPlan) => {
+    const i = p.inputs
+    const mats = i.support !== 'fixed_base' && i.mat_length_ft && i.mat_width_ft ? `${ft(i.mat_length_ft)} × ${ft(i.mat_width_ft)} or larger` : 'not in the plan'
+    return `<tr><td><a href="/lifts/${esc(p.id)}">${esc(p.description)}</a><br><span class="muted">${esc(p.site)}</span></td><td>${esc(support(i.setup_support))}</td><td>${typeof i.counterweight_lb === 'number' ? esc(lb(i.counterweight_lb)) : 'not in the plan'}</td><td>${esc(mats)}</td></tr>`
+  }
+  return `<section class="card"><h2>Lifts planned on ${esc(o.crane.number)} today</h2>
+<p>Set it up as the plan was worked out: the load chart holds only for that set-up. A different support, counterweight or site, or smaller mats, and the lift is not made on this set-up.</p>
+<table><thead><tr><th>Lift</th><th>Set up</th><th>Counterweight</th><th>Mats</th></tr></thead><tbody>${plans.map(row).join('')}</tbody></table></section>`
 }
 
 export function setupPage(f: Frame, o: SetupFormView): string {
@@ -62,6 +80,7 @@ ${
     ? `<p class="alert stop">${esc(n)} is on record as set up at ${esc(o.current.site)} since ${esc(printTime(o.current.set_up_at, tz))}. Record that set-up's end on <a href="${craneHref(n)}#setup">the crane's page</a> before recording a new one.</p>`
     : ''
 }
+${plannedFor(o)}
 <form method="post" action="${craneHref(n)}/setup" class="stack">
   ${csrf(f)}
   <label>Site<input name="site" required value="${v(o, 'site') || esc(o.assignedSite ?? '')}"></label>
@@ -71,6 +90,12 @@ ${
   </div>
   <label>What it stands on<select name="support" required><option value="">Choose one</option>${set.supports.map((s) => `<option value="${esc(s.id)}"${selected(o, 'support', s.id)}>${esc(s.title)}</option>`).join('')}</select></label>
   <label>Mats, blocking or cribbing<input name="mats" value="${v(o, 'mats')}" placeholder="e.g. four 4 ft x 4 ft composite mats"></label>
+  <div class="row3">
+    <label>Counterweight on the crane, lb <span class="muted">(0 if none)</span><input name="counterweight_lb" inputmode="numeric" value="${v(o, 'counterweight_lb')}"></label>
+    <label>Mat under the most loaded outrigger or track: length, ft<input name="mat_length_ft" inputmode="decimal" value="${v(o, 'mat_length_ft')}"></label>
+    <label>Width, ft<input name="mat_width_ft" inputmode="decimal" value="${v(o, 'mat_width_ft')}"></label>
+  </div>
+  <p class="muted">A lift plan is checked against these. Left empty, a lift planned on the crane cannot be checked, and the board says so.</p>
   <fieldset><legend>Each check: answer every one</legend>${checks.map(check).join('')}</fieldset>
   <label>Note<textarea name="note">${v(o, 'note')}</textarea></label>
   <label class="check"><input type="checkbox" name="attest" value="yes" required> <span>${esc(SETUP_ATTEST)}</span></label>

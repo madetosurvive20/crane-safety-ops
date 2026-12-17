@@ -68,7 +68,7 @@ describe('a tag', () => {
       'todo: MC-204: Wind read Dec 17, 2026, 07:06 AM CST from a handheld anemometer: 22 mph gusting 26 mph, 87% of its limit of 30 mph (Example Cranes TS-40 load chart, wind notes, page 2); the company marks 80% and over as a caution.',
       'todo: MC-204: Hoist drum rotation indicator (where the operator cannot see the drum; made after Nov 8, 2011) not working since Dec 12, 2026, 08:00 AM CST (found by Morgan Operator): "The drum rotation indicator in the cab does not light". Temporary alternative measures: The operator watches the hoist drum in the cab mirror, and the signal person calls out drum movement on each lift. To be repaired by 2027-01-11, 25 days from now (29 CFR 1926.1416(e)(5)(ii) (Category II)).',
       'todo: MC-204: corrective action raised 2026-12-17 by Casey Rigger has no owner yet: "Two of the tag lines in the Riverside gang box are frayed".',
-      'note: MC-204: critical lift today ("Rooftop air handling unit 1, set on its curb" at Riverside, 410 River Road (made up), 79.9% of the chart), planned by Lou Competent and approved by Sam Supervisor.',
+      'note: MC-204: critical lift today ("Rooftop air handling unit 1, set on its curb" at Riverside Rooftop Unit Lift, 79.9% of the chart), planned by Lou Competent and approved by Sam Supervisor.',
     ])
     // The shift inspection is not asked for while the crane is not to be used.
     expect(mc.shift_inspected).toBeNull()

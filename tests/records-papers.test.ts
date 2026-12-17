@@ -67,7 +67,7 @@ describe('papers in the records export', () => {
   it('puts every crane table in the crane equipment records, the device surveys among them, and leaves none out', async () => {
     const { result } = await exportRecordFamily(db, p, ADAPTERS, { family: 'crane_equipment', ...range, exported_by: 'Sam Supervisor' })
     const tables = manifestOf(result.files).files.map((f) => f.table)
-    for (const t of ['device_fitment', 'device_fault', 'device_fault_update', 'record_photo', 'crane_setup', 'crane_tag', 'wind_reading', 'load_chart', 'lift_plan', 'action_item'])
+    for (const t of ['device_fitment', 'device_fault', 'device_fault_update', 'record_photo', 'crane_setup', 'crane_setup_figures', 'crane_tag', 'wind_reading', 'load_chart', 'lift_plan', 'action_item'])
       expect(tables).toContain(t)
     expect(manifestOf(result.files).files.find((f) => f.table === 'device_fitment')!.rows).toBe(5)
   }, SLOW)
