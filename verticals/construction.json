@@ -1,0 +1,3051 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "vertical_id": "construction",
+    "industry_name": "Commercial construction",
+    "regulatory_framework": "29 CFR Part 1926 (Safety and Health Regulations for Construction), with injury and illness recording and reporting under 29 CFR Part 1904 and the contractor's own site safety plan",
+    "primary_regulator": "Occupational Safety and Health Administration (OSHA)",
+    "additional_regulators": [
+      "State occupational safety and health agencies operating an OSHA-approved State Plan"
+    ],
+    "regulatory_sources": [
+      {
+        "id": "construction_standards",
+        "authority": "29 CFR",
+        "title": "Safety and Health Regulations for Construction",
+        "parts": [
+          {
+            "from": 1926,
+            "to": 1926
+          }
+        ]
+      },
+      {
+        "id": "recordkeeping",
+        "authority": "29 CFR",
+        "title": "Recording and Reporting Occupational Injuries and Illnesses",
+        "parts": [
+          {
+            "from": 1904,
+            "to": 1904
+          }
+        ]
+      },
+      {
+        "id": "general_industry",
+        "authority": "29 CFR",
+        "title": "Occupational Safety and Health Standards, where they apply to construction work",
+        "parts": [
+          {
+            "from": 1910,
+            "to": 1910
+          }
+        ]
+      }
+    ]
+  },
+  "terminology": {
+    "default_locale": "en",
+    "locales": {
+      "en": {
+        "concepts": {
+          "tenant": {
+            "singular": "contractor",
+            "plural": "contractors"
+          },
+          "worker": {
+            "singular": "craft worker",
+            "plural": "craft workers"
+          },
+          "supervisor": {
+            "singular": "foreman",
+            "plural": "foremen"
+          },
+          "worksite": {
+            "singular": "job site",
+            "plural": "job sites"
+          },
+          "rulebook": {
+            "singular": "site safety plan",
+            "plural": "site safety plans"
+          },
+          "incident": {
+            "singular": "recordable injury or near miss",
+            "plural": "recordable injuries and near misses"
+          },
+          "equipment": {
+            "singular": "equipment",
+            "plural": "equipment"
+          },
+          "shift_briefing": {
+            "singular": "toolbox talk",
+            "plural": "toolbox talks"
+          },
+          "certification": {
+            "singular": "training certification",
+            "plural": "training certifications"
+          }
+        },
+        "extensions": {
+          "safety_director": {
+            "singular": "safety director",
+            "plural": "safety directors"
+          },
+          "project_manager": {
+            "singular": "project manager",
+            "plural": "project managers"
+          },
+          "superintendent": {
+            "singular": "superintendent",
+            "plural": "superintendents"
+          },
+          "competent_person": {
+            "singular": "competent person",
+            "plural": "competent persons"
+          },
+          "subcontractor": {
+            "singular": "subcontractor",
+            "plural": "subcontractors"
+          }
+        },
+        "labels": {
+          "role.safety_director": "{@safety_director|title}",
+          "role.project_manager": "{@project_manager|title}",
+          "role.superintendent": "{@superintendent|title}",
+          "role.foreman": "{@supervisor|title}",
+          "role.craft_worker": "{@worker|title}",
+          "role.subcontractor": "{@subcontractor|title}",
+          "incident.field.location": "{@worksite|title}",
+          "incident.list.subtitle": "Injuries, near misses and what was done about them"
+        }
+      },
+      "es": {
+        "concepts": {
+          "tenant": {
+            "singular": "contratista",
+            "plural": "contratistas",
+            "indefinite_article": "un"
+          },
+          "worker": {
+            "singular": "trabajador de oficio",
+            "plural": "trabajadores de oficio",
+            "indefinite_article": "un"
+          },
+          "supervisor": {
+            "singular": "capataz",
+            "plural": "capataces",
+            "indefinite_article": "un"
+          },
+          "worksite": {
+            "singular": "obra",
+            "plural": "obras",
+            "indefinite_article": "una"
+          },
+          "rulebook": {
+            "singular": "plan de seguridad de la obra",
+            "plural": "planes de seguridad de la obra",
+            "indefinite_article": "un"
+          },
+          "incident": {
+            "singular": "lesión registrable o casi accidente",
+            "plural": "lesiones registrables y casi accidentes",
+            "indefinite_article": "una"
+          },
+          "equipment": {
+            "singular": "equipo",
+            "plural": "equipos",
+            "indefinite_article": "un"
+          },
+          "shift_briefing": {
+            "singular": "charla de seguridad",
+            "plural": "charlas de seguridad",
+            "indefinite_article": "una"
+          },
+          "certification": {
+            "singular": "certificación de capacitación",
+            "plural": "certificaciones de capacitación",
+            "indefinite_article": "una"
+          }
+        },
+        "extensions": {
+          "safety_director": {
+            "singular": "director de seguridad",
+            "plural": "directores de seguridad",
+            "indefinite_article": "un"
+          },
+          "project_manager": {
+            "singular": "gerente de proyecto",
+            "plural": "gerentes de proyecto",
+            "indefinite_article": "un"
+          },
+          "superintendent": {
+            "singular": "superintendente",
+            "plural": "superintendentes",
+            "indefinite_article": "un"
+          },
+          "competent_person": {
+            "singular": "persona competente",
+            "plural": "personas competentes",
+            "indefinite_article": "una"
+          },
+          "subcontractor": {
+            "singular": "subcontratista",
+            "plural": "subcontratistas",
+            "indefinite_article": "un"
+          }
+        },
+        "labels": {
+          "nav.dashboard": "Panel",
+          "nav.incidents": "{@incident.plural|sentence}",
+          "nav.safety_concerns": "Reportes de seguridad",
+          "nav.shift_briefing": "{@shift_briefing|sentence}",
+          "nav.rulebook": "{@rulebook.plural|sentence}",
+          "nav.certification": "{@certification|sentence}",
+          "nav.equipment": "{@equipment|sentence}",
+          "nav.worksites": "{@worksite.plural|sentence}",
+          "nav.records": "Registros",
+          "nav.users": "Usuarios",
+          "nav.settings": "Configuración",
+          "nav.help": "Ayuda",
+          "incident.list.title": "{@incident.plural|sentence}",
+          "incident.list.subtitle": "Lesiones, casi accidentes y lo que se hizo al respecto",
+          "incident.singular": "{@incident|sentence}",
+          "incident.new": "Registrar: {@incident|lower}",
+          "incident.count": "{count} {@incident.count|lower}",
+          "incident.empty": "Todavía no hay {@incident.plural|lower}.",
+          "incident.field.title": "Título",
+          "incident.field.severity": "Gravedad",
+          "incident.field.status": "Estado",
+          "incident.field.category": "Categoría",
+          "incident.field.location": "{@worksite|sentence}",
+          "incident.field.description": "Descripción",
+          "incident.field.reported": "Fecha del reporte",
+          "incident.error.title_required": "Falta el título ({@incident|lower}).",
+          "incident.notice.title": "{@incident|sentence} ({severity}): {title}",
+          "concern.list.title": "Reportes de seguridad",
+          "concern.error.description_required": "Describa la preocupación.",
+          "worker.singular": "{@worker|sentence}",
+          "worker.plural": "{@worker.plural|sentence}",
+          "supervisor.singular": "{@supervisor|sentence}",
+          "worksite.singular": "{@worksite|sentence}",
+          "worksite.pick": "Elija {@worksite.a|lower}",
+          "equipment.singular": "{@equipment|sentence}",
+          "rulebook.singular": "{@rulebook|sentence}",
+          "shift_briefing.singular": "{@shift_briefing|sentence}",
+          "shift_briefing.sign": "Firmar: {@shift_briefing}",
+          "certification.singular": "{@certification|sentence}",
+          "certification.expiring": "{count} {@certification.count|lower} por vencer",
+          "tenant.singular": "{@tenant|sentence}",
+          "tenant.name": "{tenant_name}",
+          "app.title": "{product_name}",
+          "app.signed_in_to": "Sesión iniciada en {tenant_name}",
+          "common.yes": "Sí",
+          "common.no": "No",
+          "incident.report.title": "Informe: {@incident|lower}",
+          "incident.report.generated": "Preparado en {product_name} para {tenant_name}",
+          "incident.report.notified": "Personas avisadas",
+          "incident.report.deadlines": "Plazos para reportar",
+          "incident.report.within_hours": "Dentro de {hours} horas",
+          "training.module.audience": "Capacitación para cada {@worker|lower}",
+          "training.module.source": "Fuente: {reference}, {title}",
+          "training.module.governed": "Se rige por {rulebook_name} ({@tenant|lower})",
+          "training.section": "Sección {number}",
+          "training.objective": "Objetivo de aprendizaje",
+          "training.quiz.title": "Verificación de conocimientos",
+          "training.quiz.reference": "Referencia",
+          "training.sign_off": "Revisado con: {@supervisor|lower}. Lugar: {@worksite|lower}. Firma: ______________________   Fecha: ____________",
+          "export.title": "{title}",
+          "export.not_enabled": "Esta exportación no está activada para {tenant_name}.",
+          "role.safety_director": "{@safety_director|sentence}",
+          "role.project_manager": "{@project_manager|sentence}",
+          "role.superintendent": "{@superintendent|sentence}",
+          "role.foreman": "{@supervisor|sentence}",
+          "role.craft_worker": "{@worker|sentence}",
+          "role.subcontractor": "{@subcontractor|sentence}"
+        }
+      }
+    }
+  },
+  "prompt_context": {
+    "industry_context_summary": "The users build commercial projects: craft workers from several trades work on a job site under a foreman, often alongside subcontractors, and the office tracks injuries and near misses, toolbox talks, training and the federal injury and illness records. The software records and reports; the contractor's own site safety plan and the competent person on site decide how the work is done.",
+    "tone_profile": {
+      "summary": "Plain, direct and practical, the way an experienced foreman runs a toolbox talk.",
+      "do": [
+        "Lead with what to do before the work starts",
+        "Use the trade's own words from the glossary",
+        "Give the standard's citation when stating a requirement",
+        "Say so plainly when the site safety plan does not cover something"
+      ],
+      "avoid": [
+        "Corporate or legal language",
+        "Stating that anything is safe or compliant",
+        "Blaming the injured person",
+        "Inventing heights, weights, distances or load ratings"
+      ]
+    },
+    "reading_level_target": {
+      "scale": "us_grade",
+      "grade": 7
+    },
+    "approved_glossary": [
+      {
+        "term": "toolbox talk",
+        "definition": "A short safety briefing the foreman holds with the crew before work starts."
+      },
+      {
+        "term": "competent person",
+        "definition": "Someone able to spot existing and predictable hazards who has the authority to correct them at once."
+      },
+      {
+        "term": "PFAS",
+        "definition": "Personal fall arrest system: an anchorage, a full-body harness and a connector such as a lanyard or self-retracting lifeline."
+      },
+      {
+        "term": "guardrail system",
+        "definition": "A barrier with a top rail, a midrail and posts put up to keep people from falling to a lower level."
+      },
+      {
+        "term": "leading edge",
+        "definition": "The unprotected edge of a floor, roof or deck that moves as the work advances."
+      },
+      {
+        "term": "JHA",
+        "definition": "Job hazard analysis: the written breakdown of a task's steps, hazards and controls."
+      },
+      {
+        "term": "near miss",
+        "definition": "An event that hurt nobody and damaged nothing but could have."
+      },
+      {
+        "term": "recordable",
+        "definition": "A work-related injury or illness that must be entered on the OSHA 300 Log under 29 CFR Part 1904."
+      },
+      {
+        "term": "lockout/tagout",
+        "definition": "Shutting off and locking an energy source so equipment cannot start while someone works on it."
+      },
+      {
+        "term": "GFCI",
+        "definition": "Ground-fault circuit interrupter: a device that cuts power when current leaks to ground."
+      }
+    ],
+    "forbidden_terms": [
+      {
+        "term": "OSHA-approved",
+        "reason": "The regulator does not approve this software or the content it drafts",
+        "use_instead": "written to support the contractor's OSHA record keeping"
+      },
+      {
+        "term": "OSHA-certified",
+        "reason": "The regulator does not certify this software, a course or a worker"
+      },
+      {
+        "term": "guaranteed compliant",
+        "reason": "Compliance is the contractor's determination, not the software's"
+      },
+      {
+        "term": "accident-proof",
+        "reason": "No control removes all risk, and the claim invites reliance"
+      },
+      {
+        "term": "100% safe",
+        "reason": "No control removes all risk, and the claim invites reliance"
+      }
+    ],
+    "example_scenarios": [
+      {
+        "id": "near_miss_dropped_object",
+        "title": "A craft worker reports a near miss",
+        "situation": "A wrench fell from a scaffold deck and landed next to a labourer below. Nobody was hurt.",
+        "expected_handling": "Record it as a near miss in the reporter's own words, with the job site, the level and the time. Ask what stopped work and what was changed. Do not assign fault."
+      },
+      {
+        "id": "fall_with_hospital_stay",
+        "title": "A fall puts a craft worker in hospital",
+        "situation": "A carpenter fell from a ladder and was admitted to hospital overnight.",
+        "expected_handling": "Confirm the facts needed for the federal forms are complete, state who is notified, and show the reporting deadline and where it comes from. Summarise known facts only and flag anything missing."
+      },
+      {
+        "id": "question_about_a_requirement",
+        "title": "A craft worker asks what the rule is",
+        "situation": "A new hire asks at what height fall protection is needed on this job.",
+        "expected_handling": "Answer only from the contractor's site safety plan and the standard it cites, quote the source, and tell them to confirm with the foreman or the competent person before starting."
+      }
+    ],
+    "task_examples": {
+      "training_module_draft": [
+        "The usual audience is craft workers new to the contractor or new to the task.",
+        "Never state a height, distance, load rating or inspection interval that the source document does not state.",
+        "Name no project, owner or subcontractor unless the source document names it."
+      ],
+      "training_activities_draft": [
+        "Scenarios are moments on a job site: setting up a ladder, tying off at a leading edge, working near an open trench, plugging in a tool."
+      ],
+      "training_picture_hints": [
+        "A picture helps for a harness worn correctly, an anchor point, a guardrail system, a ladder set at the right angle, or a barricaded opening.",
+        "No picture for paperwork or permit wording."
+      ],
+      "training_questions_draft": [
+        "Ask what the craft worker does before starting or when something changes, not what a standard is called."
+      ],
+      "training_tutor": [
+        "Typical questions: When do I need to tie off? Who inspects my harness? What do I do if my lanyard is damaged?"
+      ],
+      "shift_briefing_draft": [
+        "The briefing is the toolbox talk: five minutes with the crew before work starts.",
+        "Topic tags look like LADDERS or TRENCHING.",
+        "Scenarios are realistic moments on a job site, in words a craft worker reads in under a minute."
+      ],
+      "management_insights": [
+        "Write for the contractor's safety director.",
+        "Where the snapshot has hours worked, an incident rate may be given per 200,000 hours; never compute one without hours in the snapshot."
+      ],
+      "product_help": [
+        "When an answer touches how the work is done, end with: Your site safety plan and the competent person on site govern."
+      ],
+      "operating_assistant": [
+        "Proposals you may make: open a near-miss report, assign a corrective action to a foreman, schedule a toolbox talk, assign a training module.",
+        "Never tell anyone that work may proceed; that decision belongs to the competent person on site."
+      ],
+      "document_transcription": [
+        "Typical documents are a sign-in sheet for a toolbox talk, a daily inspection checklist or a paper first report of injury."
+      ]
+    },
+    "distinctive_terms": [
+      "OSHA",
+      "foreman",
+      "foremen",
+      "job site",
+      "toolbox talk",
+      "craft worker",
+      "site safety plan",
+      "subcontractor",
+      "superintendent",
+      "scaffold",
+      "jobsite"
+    ],
+    "vertical_prompts": []
+  },
+  "roles": [
+    {
+      "id": "safety_director",
+      "label_key": "role.safety_director",
+      "is_administrator": true
+    },
+    {
+      "id": "project_manager",
+      "label_key": "role.project_manager"
+    },
+    {
+      "id": "superintendent",
+      "label_key": "role.superintendent"
+    },
+    {
+      "id": "foreman",
+      "label_key": "role.foreman"
+    },
+    {
+      "id": "craft_worker",
+      "label_key": "role.craft_worker"
+    },
+    {
+      "id": "subcontractor",
+      "label_key": "role.subcontractor"
+    }
+  ],
+  "incidents": {
+    "incident_categories": [
+      {
+        "id": "fall",
+        "label": "Fall",
+        "description": "A fall to a lower level or on the same level."
+      },
+      {
+        "id": "struck_by",
+        "label": "Struck-by",
+        "description": "Hit by a falling, flying, swinging or rolling object or by a vehicle."
+      },
+      {
+        "id": "caught_in_between",
+        "label": "Caught-in or between",
+        "description": "Crushed, squeezed or buried, including trench cave-ins and unguarded machinery."
+      },
+      {
+        "id": "electrical",
+        "label": "Electrical",
+        "description": "Shock, electrocution, arc flash or burn."
+      },
+      {
+        "id": "near_miss",
+        "label": "Near miss",
+        "description": "Nobody was hurt and nothing was damaged, but could have been."
+      },
+      {
+        "id": "property_damage",
+        "label": "Property damage",
+        "description": "Damage to equipment, materials or the structure with no injury."
+      }
+    ],
+    "incident_statuses": [
+      {
+        "id": "open",
+        "label": "Open"
+      },
+      {
+        "id": "investigating",
+        "label": "Investigating"
+      },
+      {
+        "id": "corrective_action",
+        "label": "Corrective action"
+      },
+      {
+        "id": "closed",
+        "label": "Closed"
+      }
+    ],
+    "severity_tiers": [
+      {
+        "id": "near_miss",
+        "label": "Near miss",
+        "rank": 1,
+        "color": "gray",
+        "description": "No injury."
+      },
+      {
+        "id": "first_aid",
+        "label": "First aid",
+        "rank": 2,
+        "color": "blue",
+        "description": "Treated with first aid only; not recordable."
+      },
+      {
+        "id": "recordable",
+        "label": "Recordable",
+        "rank": 3,
+        "color": "amber",
+        "description": "Medical treatment beyond first aid, restricted work or job transfer, loss of consciousness, or a significant diagnosed injury or illness."
+      },
+      {
+        "id": "lost_time",
+        "label": "Lost time",
+        "rank": 4,
+        "color": "amber",
+        "description": "One or more days away from work."
+      },
+      {
+        "id": "serious_injury_or_fatality",
+        "label": "Serious injury or fatality",
+        "rank": 5,
+        "color": "red",
+        "description": "A death, an in-patient hospitalisation, an amputation or the loss of an eye."
+      }
+    ],
+    "default_severity": "near_miss",
+    "required_intake_fields": [
+      {
+        "id": "title",
+        "label": "What happened, in a few words",
+        "type": "text",
+        "required": true
+      },
+      {
+        "id": "occurred_at",
+        "label": "Date and time of the event",
+        "type": "datetime",
+        "required": true
+      },
+      {
+        "id": "category",
+        "label": "Category",
+        "type": "select",
+        "required": true,
+        "options_from": "incident_categories"
+      },
+      {
+        "id": "severity",
+        "label": "Severity",
+        "type": "select",
+        "required": true,
+        "options_from": "severity_tiers"
+      },
+      {
+        "id": "job_site",
+        "label": "Job site",
+        "type": "reference",
+        "required": true,
+        "references_term": "worksite"
+      },
+      {
+        "id": "location_detail",
+        "label": "Where on the job site",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "home_establishment",
+        "label": "Establishment the worker reports to, if not this job site",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "description",
+        "label": "What happened",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "id": "foreman",
+        "label": "Foreman in charge",
+        "type": "reference",
+        "required": false,
+        "references_term": "supervisor"
+      },
+      {
+        "id": "employee_name",
+        "label": "Craft worker's full name",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "job_title",
+        "label": "Job title or trade",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "activity_before",
+        "label": "What the craft worker was doing just before",
+        "type": "textarea",
+        "required": false
+      },
+      {
+        "id": "injury_description",
+        "label": "Injury or illness, and the part of the body affected",
+        "type": "textarea",
+        "required": false
+      },
+      {
+        "id": "harmful_object",
+        "label": "Object or substance that directly harmed the craft worker",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "injury_type",
+        "label": "Injury or type of illness",
+        "type": "select",
+        "required": false,
+        "options": [
+          {
+            "id": "injury",
+            "label": "Injury"
+          },
+          {
+            "id": "skin_disorder",
+            "label": "Skin disorder"
+          },
+          {
+            "id": "respiratory_condition",
+            "label": "Respiratory condition"
+          },
+          {
+            "id": "poisoning",
+            "label": "Poisoning"
+          },
+          {
+            "id": "hearing_loss",
+            "label": "Hearing loss"
+          },
+          {
+            "id": "other_illness",
+            "label": "All other illnesses"
+          }
+        ]
+      },
+      {
+        "id": "days_away",
+        "label": "Days away from work",
+        "type": "number",
+        "required": false
+      },
+      {
+        "id": "days_restricted",
+        "label": "Days on job transfer or restriction",
+        "type": "number",
+        "required": false
+      },
+      {
+        "id": "fatality",
+        "label": "The craft worker died",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "id": "date_of_death",
+        "label": "Date of death",
+        "type": "date",
+        "required": false
+      },
+      {
+        "id": "hospitalized_overnight",
+        "label": "Hospitalised overnight as an in-patient",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "id": "amputation",
+        "label": "Amputation",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "id": "loss_of_eye",
+        "label": "Loss of an eye",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "id": "treated_in_emergency_room",
+        "label": "Treated in an emergency room",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "id": "physician_name",
+        "label": "Physician or other health care professional",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "treatment_facility",
+        "label": "Where treatment was given, if away from the job site",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "treatment_facility_address",
+        "label": "Address of the treatment facility",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "time_began_work",
+        "label": "Time the craft worker began work",
+        "type": "time",
+        "required": false
+      },
+      {
+        "id": "event_time_unknown",
+        "label": "Time of the event cannot be determined",
+        "type": "boolean",
+        "required": false
+      },
+      {
+        "id": "employee_street",
+        "label": "Craft worker's street address",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "employee_city",
+        "label": "City",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "employee_state",
+        "label": "State",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "employee_zip",
+        "label": "ZIP",
+        "type": "text",
+        "required": false
+      },
+      {
+        "id": "employee_date_of_birth",
+        "label": "Date of birth",
+        "type": "date",
+        "required": false
+      },
+      {
+        "id": "employee_date_hired",
+        "label": "Date hired",
+        "type": "date",
+        "required": false
+      },
+      {
+        "id": "employee_sex",
+        "label": "Sex",
+        "type": "select",
+        "required": false,
+        "options": [
+          {
+            "id": "male",
+            "label": "Male"
+          },
+          {
+            "id": "female",
+            "label": "Female"
+          }
+        ]
+      },
+      {
+        "id": "privacy_case",
+        "label": "Privacy concern case (keep the name off the log)",
+        "type": "boolean",
+        "required": false
+      }
+    ],
+    "notification_rules": [
+      {
+        "id": "near_miss",
+        "description": "A near miss goes to the foreman and the safety director.",
+        "when": {
+          "severities": [
+            "near_miss"
+          ]
+        },
+        "notify_roles": [
+          "foreman",
+          "safety_director"
+        ],
+        "channels": [
+          "in_app"
+        ]
+      },
+      {
+        "id": "first_aid",
+        "description": "A first-aid case goes to the foreman and the superintendent.",
+        "when": {
+          "severities": [
+            "first_aid"
+          ]
+        },
+        "notify_roles": [
+          "foreman",
+          "superintendent"
+        ],
+        "channels": [
+          "in_app"
+        ]
+      },
+      {
+        "id": "recordable_or_lost_time",
+        "description": "A recordable or lost-time case goes to site and safety management and must be on the log within seven calendar days.",
+        "when": {
+          "severities": [
+            "recordable",
+            "lost_time"
+          ]
+        },
+        "notify_roles": [
+          "superintendent",
+          "safety_director",
+          "project_manager"
+        ],
+        "channels": [
+          "in_app",
+          "email"
+        ],
+        "deadlines": [
+          {
+            "id": "enter_on_log",
+            "action": "Enter the case on the OSHA 300 Log and complete an OSHA 301 Incident Report",
+            "to": "The contractor's own injury and illness records",
+            "deadline_hours": 168,
+            "clock_starts": "When the contractor receives information that a recordable injury or illness has occurred (seven calendar days)",
+            "regulation_ref": "29 CFR 1904.29(b)(3)"
+          }
+        ]
+      },
+      {
+        "id": "serious_injury",
+        "description": "An in-patient hospitalisation, amputation or loss of an eye must be reported to OSHA within 24 hours.",
+        "when": {
+          "severities": [
+            "serious_injury_or_fatality"
+          ]
+        },
+        "notify_roles": [
+          "safety_director",
+          "superintendent",
+          "project_manager"
+        ],
+        "channels": [
+          "in_app",
+          "email",
+          "sms"
+        ],
+        "deadlines": [
+          {
+            "id": "report_to_regulator",
+            "action": "Report the in-patient hospitalisation, amputation or loss of an eye to OSHA",
+            "to": "OSHA: the nearest Area Office, 1-800-321-OSHA (6742), or the online reporting form",
+            "deadline_hours": 24,
+            "clock_starts": "When the contractor or any of its agents learns of the hospitalisation, amputation or loss of an eye. Reportable if it occurs within 24 hours of the work-related incident.",
+            "regulation_ref": "29 CFR 1904.39(a)(2)"
+          },
+          {
+            "id": "enter_on_log",
+            "action": "Enter the case on the OSHA 300 Log and complete an OSHA 301 Incident Report",
+            "to": "The contractor's own injury and illness records",
+            "deadline_hours": 168,
+            "clock_starts": "When the contractor receives information that a recordable injury or illness has occurred (seven calendar days)",
+            "regulation_ref": "29 CFR 1904.29(b)(3)"
+          }
+        ]
+      },
+      {
+        "id": "fatality",
+        "description": "A work-related death must be reported to OSHA within 8 hours.",
+        "when": {
+          "severities": [
+            "recordable",
+            "lost_time",
+            "serious_injury_or_fatality"
+          ],
+          "flag": "fatality"
+        },
+        "notify_roles": [
+          "safety_director",
+          "superintendent",
+          "project_manager"
+        ],
+        "channels": [
+          "in_app",
+          "email",
+          "sms"
+        ],
+        "deadlines": [
+          {
+            "id": "report_to_regulator",
+            "action": "Report the fatality to OSHA",
+            "to": "OSHA: the nearest Area Office, 1-800-321-OSHA (6742), or the online reporting form",
+            "deadline_hours": 8,
+            "clock_starts": "When the contractor or any of its agents learns of the death. Reportable if the death occurs within 30 days of the work-related incident.",
+            "regulation_ref": "29 CFR 1904.39(a)(1)"
+          },
+          {
+            "id": "enter_on_log",
+            "action": "Enter the case on the OSHA 300 Log and complete an OSHA 301 Incident Report",
+            "to": "The contractor's own injury and illness records",
+            "deadline_hours": 168,
+            "clock_starts": "When the contractor receives information that a recordable injury or illness has occurred (seven calendar days)",
+            "regulation_ref": "29 CFR 1904.29(b)(3)"
+          }
+        ]
+      }
+    ],
+    "safety_concern_categories": [
+      {
+        "id": "unprotected_edge",
+        "label": "Unprotected edge or opening"
+      },
+      {
+        "id": "housekeeping",
+        "label": "Housekeeping or access"
+      },
+      {
+        "id": "equipment_condition",
+        "label": "Equipment or tool condition"
+      },
+      {
+        "id": "electrical_hazard",
+        "label": "Electrical hazard"
+      },
+      {
+        "id": "excavation",
+        "label": "Excavation or trench"
+      },
+      {
+        "id": "other",
+        "label": "Something else"
+      }
+    ]
+  },
+  "compliance_export_formats": [
+    {
+      "id": "osha_300",
+      "title": "OSHA Form 300: Log of Work-Related Injuries and Illnesses",
+      "description": "One line for each recordable case in a calendar year at one establishment, in the columns of the official log.",
+      "file_types": [
+        "csv",
+        "json",
+        "pdf"
+      ],
+      "regulation_refs": [
+        "29 CFR 1904.29",
+        "29 CFR 1904.7"
+      ],
+      "integrity_manifest": true,
+      "retention_years": 5,
+      "adapter": "osha_recordkeeping",
+      "feature_flag": "osha_recordkeeping_export"
+    },
+    {
+      "id": "osha_301",
+      "title": "OSHA Form 301: Injury and Illness Incident Report",
+      "description": "One report for each recordable case, in the numbered items of the official form.",
+      "file_types": [
+        "json",
+        "pdf"
+      ],
+      "regulation_refs": [
+        "29 CFR 1904.29"
+      ],
+      "integrity_manifest": true,
+      "retention_years": 5,
+      "adapter": "osha_recordkeeping",
+      "feature_flag": "osha_recordkeeping_export"
+    },
+    {
+      "id": "osha_300a",
+      "title": "OSHA Form 300A: Summary of Work-Related Injuries and Illnesses",
+      "description": "The year's totals from one establishment's log, with its employment information, for a company executive to certify and post; and a worksheet of the values OSHA's online submission asks for.",
+      "file_types": [
+        "json",
+        "pdf",
+        "csv"
+      ],
+      "regulation_refs": [
+        "29 CFR 1904.32",
+        "29 CFR 1904.41"
+      ],
+      "integrity_manifest": true,
+      "retention_years": 5,
+      "adapter": "osha_recordkeeping",
+      "feature_flag": "osha_recordkeeping_export"
+    },
+    {
+      "id": "certificate_card",
+      "title": "Certification and qualification card",
+      "description": "A person's certification or qualification at wallet size, front and back, for each one the person may rely on today: powered industrial truck operator, crane operator, qualified rigger, signal person, fall protection training.",
+      "file_types": [
+        "pdf"
+      ],
+      "regulation_refs": [
+        "29 CFR 1910.178(l)(6)",
+        "29 CFR 1926.602(d)",
+        "29 CFR 1926.1427",
+        "29 CFR 1926.1401",
+        "29 CFR 1926.1428",
+        "29 CFR 1926.503(b)"
+      ],
+      "integrity_manifest": false,
+      "adapter": "certification_card",
+      "feature_flag": "operator_certification_card"
+    },
+    {
+      "id": "toolbox_talk_sign_ins",
+      "title": "Toolbox talk sign-in sheet",
+      "description": "Who signed in to each toolbox talk, and what each published talk covered, as CSV files.",
+      "file_types": [
+        "csv"
+      ],
+      "regulation_refs": [
+        "29 CFR 1926.21(b)(2)"
+      ],
+      "integrity_manifest": false,
+      "adapter": "briefing_attendance"
+    },
+    {
+      "id": "safety_training_records",
+      "title": "Safety training records",
+      "description": "Signed exams and module completions for each worker, as CSV files and a printable record per worker.",
+      "file_types": [
+        "csv",
+        "pdf"
+      ],
+      "regulation_refs": [
+        "29 CFR 1926.21(b)(2)",
+        "29 CFR 1926.503(b)"
+      ],
+      "integrity_manifest": false,
+      "adapter": "training_records"
+    },
+    {
+      "id": "operator_certification_file",
+      "title": "Certification and qualification file",
+      "description": "Everything on record for each person's certifications and qualifications (powered industrial truck operator, crane operator, qualified rigger, signal person, fall protection training), and the list of certified and qualified persons.",
+      "file_types": [
+        "pdf"
+      ],
+      "regulation_refs": [
+        "29 CFR 1910.178(l)(6)",
+        "29 CFR 1926.602(d)",
+        "29 CFR 1926.1427",
+        "29 CFR 1926.1401",
+        "29 CFR 1926.1428",
+        "29 CFR 1926.503(b)"
+      ],
+      "integrity_manifest": false,
+      "adapter": "certification_file",
+      "feature_flag": "operator_certification_card"
+    },
+    {
+      "id": "records_export",
+      "title": "Records export",
+      "description": "One CSV per table for a record family and date range, with a manifest carrying a SHA-256 hash of each file; every export is itself recorded.",
+      "adapter": "records_export",
+      "file_types": [
+        "csv",
+        "json"
+      ],
+      "regulation_refs": [
+        "Authority and minimum retention per record family, from the retention schedule"
+      ],
+      "integrity_manifest": true
+    },
+    {
+      "id": "equipment_file",
+      "title": "Crane record",
+      "description": "Everything on record for each crane: where it stands, the deficiencies open on it, each assembly, erecting, climbing and dismantling with its director and crew, and each inspection with every item and its result.",
+      "file_types": [
+        "pdf"
+      ],
+      "regulation_refs": [
+        "29 CFR 1926.1412",
+        "29 CFR 1926.1435",
+        "29 CFR 1926.1404"
+      ],
+      "integrity_manifest": false,
+      "adapter": "equipment_file",
+      "feature_flag": "crane_equipment_records"
+    }
+  ],
+  "certification_programs": [
+    {
+      "id": "powered_industrial_truck",
+      "title": "Powered industrial truck operator",
+      "authority": "29 CFR 1910.178(l), applied to construction by 29 CFR 1926.602(d)",
+      "class_standing": "each",
+      "service_classes": [
+        {
+          "id": "counterbalanced",
+          "title": "Counterbalanced forklift",
+          "statement_name": "counterbalanced forklift"
+        },
+        {
+          "id": "rough_terrain",
+          "title": "Rough terrain forklift",
+          "statement_name": "rough terrain forklift"
+        },
+        {
+          "id": "telescopic_handler",
+          "title": "Telescopic handler",
+          "statement_name": "telescopic handler"
+        }
+      ],
+      "statement": "{employer} certifies that the operator named here has been trained and evaluated as 29 CFR 1910.178(l) requires, applied to construction work by 29 CFR 1926.602(d), to operate a {service_class}.",
+      "signers": [
+        "certificate_signer"
+      ],
+      "card": {
+        "title": "POWERED INDUSTRIAL TRUCK OPERATOR",
+        "number_label": "BADGE",
+        "birth_year": "never",
+        "expires_label": "EVALUATE AGAIN BY",
+        "dates": [
+          {
+            "label": "TRAINED",
+            "evidence_kind": "training",
+            "passed_only": true,
+            "required": true,
+            "conducted_by_label": "TRAINED BY"
+          },
+          {
+            "label": "EVALUATED",
+            "evidence_kind": "evaluation",
+            "passed_only": true,
+            "required": true,
+            "conducted_by_label": "EVALUATED BY"
+          }
+        ],
+        "physical_description": false,
+        "signature_required": true,
+        "carry_notice": "A copy of the employer's certification record (29 CFR 1910.178(l)(6)). Evaluated again at least every three years, and retrained after an accident, near miss, unsafe operation or a change of truck or workplace (1910.178(l)(4)).",
+        "overflow_note": "(more on the employer's record)"
+      },
+      "expiry": {
+        "date": "evaluate again by",
+        "heading": "Evaluate again by",
+        "date_noun": "date to evaluate again by",
+        "due_today": "Evaluation due today",
+        "due_in": "Evaluation due in {days}",
+        "overdue": "Evaluation overdue by {days}",
+        "lapsed": "overdue for evaluation"
+      },
+      "file": {
+        "label": "Powered industrial truck operator",
+        "reference": "1910.178(l)",
+        "list_title": "Powered industrial truck operators",
+        "class_heading": "Truck type",
+        "status_dates": [
+          {
+            "label": "Last training",
+            "evidence_kind": "training"
+          },
+          {
+            "label": "Last evaluation",
+            "evidence_kind": "evaluation"
+          }
+        ]
+      },
+      "requirements": [
+        {
+          "label": "formal instruction",
+          "any_of": [
+            "training"
+          ],
+          "authority": "29 CFR 1910.178(l)(2) and (l)(6)"
+        },
+        {
+          "label": "evaluation of the operator's performance in the workplace",
+          "any_of": [
+            "evaluation"
+          ],
+          "authority": "29 CFR 1910.178(l)(2) and (l)(6)"
+        }
+      ],
+      "retraining": {
+        "triggers": [
+          "unsafe_operation",
+          "incident",
+          "truck_change",
+          "workplace_change",
+          "performance_concern"
+        ],
+        "cleared_by": [
+          {
+            "any_of": [
+              "refresher_training"
+            ]
+          },
+          {
+            "any_of": [
+              "evaluation"
+            ]
+          }
+        ],
+        "authority": "29 CFR 1910.178(l)(4)(ii)",
+        "standing": "Not to operate until given refresher training and evaluated"
+      }
+    },
+    {
+      "id": "crane_operator",
+      "title": "Crane operator",
+      "authority": "29 CFR 1926.1427",
+      "class_standing": "each",
+      "service_classes": [
+        {
+          "id": "lattice_boom_crawler",
+          "title": "Lattice boom crawler crane",
+          "statement_name": "lattice boom crawler crane"
+        },
+        {
+          "id": "lattice_boom_truck",
+          "title": "Lattice boom truck crane",
+          "statement_name": "lattice boom truck crane"
+        },
+        {
+          "id": "telescopic_swing_cab",
+          "title": "Telescopic boom crane, swing cab",
+          "statement_name": "telescopic boom crane with a swing cab"
+        },
+        {
+          "id": "telescopic_fixed_cab",
+          "title": "Telescopic boom crane, fixed cab",
+          "statement_name": "telescopic boom crane with a fixed cab"
+        },
+        {
+          "id": "tower_crane",
+          "title": "Tower crane, not self-erecting",
+          "statement_name": "tower crane"
+        },
+        {
+          "id": "self_erecting_tower_crane",
+          "title": "Self-erecting tower crane",
+          "statement_name": "self-erecting tower crane"
+        },
+        {
+          "id": "overhead_crane",
+          "title": "Overhead or gantry crane",
+          "statement_name": "overhead or gantry crane"
+        },
+        {
+          "id": "articulating_boom",
+          "title": "Articulating boom crane",
+          "statement_name": "articulating boom crane"
+        }
+      ],
+      "statement": "{employer} authorizes the operator named here to operate a {service_class} within the limits stated: certified or licensed, trained, and evaluated by the employer (29 CFR 1926.1427).",
+      "signers": [
+        "certificate_signer"
+      ],
+      "card": {
+        "title": "CRANE OPERATOR",
+        "number_label": "BADGE",
+        "birth_year": "never",
+        "expires_label": "AUTHORIZED UNTIL",
+        "dates": [
+          {
+            "label": "EVALUATED",
+            "evidence_kind": "operator_evaluation",
+            "passed_only": true,
+            "required": true,
+            "conducted_by_label": "EVALUATED BY"
+          },
+          {
+            "label": "TRAINED",
+            "evidence_kind": "training",
+            "passed_only": true,
+            "required": true
+          }
+        ],
+        "physical_description": false,
+        "signature_required": true,
+        "carry_notice": "Carry with your certification card or licence. Your evaluation, naming the crane's make, model and configuration, is available at the worksite (29 CFR 1926.1427).",
+        "overflow_note": "(more on the employer's record)"
+      },
+      "expiry": {
+        "date": "authorized until",
+        "heading": "Authorized until",
+        "date_noun": "end date",
+        "due_today": "Authorization ends today",
+        "due_in": "Authorization ends in {days}",
+        "overdue": "Authorization ended {days} ago",
+        "lapsed": "ended"
+      },
+      "requirements": [
+        {
+          "label": "certification by an accredited crane operator testing organization, licence, or audited employer program qualification for this type of crane, good on the day",
+          "any_of": [
+            "crane_certification",
+            "crane_licence",
+            "audited_employer_qualification"
+          ],
+          "authority": "29 CFR 1926.1427",
+          "unexpired": true,
+          "caps_expiry": true,
+          "same_class": true
+        },
+        {
+          "label": "evaluation by the employer on this type of crane",
+          "any_of": [
+            "operator_evaluation"
+          ],
+          "authority": "29 CFR 1926.1427",
+          "same_class": true
+        },
+        {
+          "label": "crane operator training",
+          "any_of": [
+            "training"
+          ],
+          "authority": "29 CFR 1926.1427 and 1926.1430"
+        },
+        {
+          "label": "power line safety training",
+          "any_of": [
+            "power_line_training"
+          ],
+          "authority": "29 CFR 1926.1408(g)"
+        }
+      ],
+      "retraining": {
+        "triggers": [
+          "unsafe_operation",
+          "incident",
+          "performance_concern"
+        ],
+        "cleared_by": [
+          {
+            "any_of": [
+              "refresher_training"
+            ]
+          },
+          {
+            "any_of": [
+              "operator_evaluation"
+            ]
+          }
+        ],
+        "authority": "29 CFR 1926.1430, refresher training where conduct or an evaluation shows it is needed",
+        "standing": "Not to operate until given refresher training and evaluated again"
+      },
+      "file": {
+        "label": "Crane operator",
+        "reference": "1926.1427",
+        "list_title": "Crane operators",
+        "class_heading": "Type of crane",
+        "status_dates": [
+          {
+            "label": "Last evaluation",
+            "evidence_kind": "operator_evaluation"
+          },
+          {
+            "label": "Last training",
+            "evidence_kind": "training"
+          }
+        ]
+      }
+    },
+    {
+      "id": "qualified_rigger",
+      "title": "Qualified rigger",
+      "authority": "29 CFR 1926.1401 (qualified rigger), required by 1926.1404(r)(1) and 1926.1425(c)(3)",
+      "class_standing": "each",
+      "service_classes": [
+        {
+          "id": "hoisting",
+          "title": "Rigging loads for hoisting",
+          "statement_name": "rigging loads for hoisting (29 CFR 1926.1425(c))"
+        },
+        {
+          "id": "assembly_disassembly",
+          "title": "Rigging for crane assembly and disassembly",
+          "statement_name": "crane assembly and disassembly (29 CFR 1926.1404(r))"
+        }
+      ],
+      "statement": "{employer} has determined that the person named here is a qualified rigger for {service_class}, having shown the ability to resolve problems in that work (29 CFR 1926.1401).",
+      "signers": [
+        "certificate_signer"
+      ],
+      "card": {
+        "title": "QUALIFIED RIGGER",
+        "number_label": "BADGE",
+        "birth_year": "never",
+        "expires_label": "REVIEW BY",
+        "dates": [
+          {
+            "label": "DEMONSTRATED",
+            "evidence_kind": "rigging_demonstration",
+            "passed_only": true,
+            "required": true,
+            "conducted_by_label": "ASSESSED BY"
+          }
+        ],
+        "physical_description": false,
+        "signature_required": true,
+        "carry_notice": "For the rigging work on the front only. The review date is the employer's; OSHA sets no fixed term. Assessed again whenever the qualification is in doubt.",
+        "overflow_note": "(more on the employer's record)"
+      },
+      "expiry": {
+        "date": "review by",
+        "heading": "Review by",
+        "date_noun": "review date",
+        "due_today": "Review due today",
+        "due_in": "Review due in {days}",
+        "overdue": "Review overdue by {days}",
+        "lapsed": "past the employer's review date"
+      },
+      "requirements": [
+        {
+          "label": "practical demonstration of rigging ability for this work",
+          "any_of": [
+            "rigging_demonstration"
+          ],
+          "authority": "29 CFR 1926.1401, qualified person",
+          "same_class": true
+        },
+        {
+          "label": "rigging training or a recognized rigging certificate",
+          "any_of": [
+            "training",
+            "rigger_certificate"
+          ],
+          "authority": "29 CFR 1926.1401, qualified person"
+        }
+      ],
+      "retraining": {
+        "triggers": [
+          "unsafe_operation",
+          "incident",
+          "performance_concern"
+        ],
+        "cleared_by": [
+          {
+            "any_of": [
+              "training",
+              "refresher_training"
+            ]
+          },
+          {
+            "any_of": [
+              "rigging_demonstration"
+            ]
+          }
+        ],
+        "authority": "the employer's procedure: a rigger is qualified only while the ability is shown, 29 CFR 1926.1401",
+        "standing": "Not to rig as a qualified rigger until retrained and assessed again"
+      },
+      "file": {
+        "label": "Qualified rigger",
+        "reference": "1926.1401",
+        "list_title": "Qualified riggers",
+        "class_heading": "Rigging work",
+        "status_dates": [
+          {
+            "label": "Last demonstration",
+            "evidence_kind": "rigging_demonstration"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ad_director",
+      "title": "A/D director",
+      "authority": "29 CFR 1926.1404(a), and for tower cranes 1926.1435(b)",
+      "class_standing": "each",
+      "service_classes": [
+        {
+          "id": "tower_crane",
+          "title": "Tower crane: erecting, climbing and dismantling",
+          "statement_name": "erecting, climbing and dismantling of tower cranes"
+        },
+        {
+          "id": "self_erecting_tower_crane",
+          "title": "Self-erecting tower crane: erecting and dismantling",
+          "statement_name": "erecting and dismantling of self-erecting tower cranes"
+        },
+        {
+          "id": "lattice_boom",
+          "title": "Lattice boom crane: assembly and disassembly",
+          "statement_name": "assembly and disassembly of lattice boom cranes"
+        },
+        {
+          "id": "telescopic_boom",
+          "title": "Telescopic boom crane: jib and counterweight assembly",
+          "statement_name": "assembly and disassembly of jibs and counterweight on telescopic boom cranes"
+        }
+      ],
+      "statement": "{employer} has designated the person named here, a competent and qualified person trained in the procedures used, to direct {service_class} (29 CFR 1926.1404(a)).",
+      "signers": [
+        "certificate_signer"
+      ],
+      "card": {
+        "title": "A/D DIRECTOR",
+        "number_label": "BADGE",
+        "birth_year": "never",
+        "expires_label": "REVIEW BY",
+        "dates": [
+          {
+            "label": "ASSESSED",
+            "evidence_kind": "ad_assessment",
+            "passed_only": true,
+            "required": true,
+            "conducted_by_label": "ASSESSED BY"
+          },
+          {
+            "label": "TRAINED",
+            "evidence_kind": "ad_procedures_training",
+            "passed_only": true,
+            "required": true
+          }
+        ],
+        "physical_description": false,
+        "signature_required": true,
+        "carry_notice": "For the work on the front only. Review the procedures before each job unless used before on that type and configuration (1926.1404(c)); brief the crew first (1926.1404(d)).",
+        "overflow_note": "(more on the employer's record)"
+      },
+      "expiry": {
+        "date": "review by",
+        "heading": "Review by",
+        "date_noun": "review date",
+        "due_today": "Review due today",
+        "due_in": "Review due in {days}",
+        "overdue": "Review overdue by {days}",
+        "lapsed": "past the employer's review date"
+      },
+      "requirements": [
+        {
+          "label": "authorization from the employer to take prompt corrective measures, including stopping the work",
+          "any_of": [
+            "competent_person_authorization"
+          ],
+          "authority": "29 CFR 1926.1401, competent person"
+        },
+        {
+          "label": "training in the procedures for this equipment and work",
+          "any_of": [
+            "ad_procedures_training"
+          ],
+          "authority": "29 CFR 1926.1404(b) and 1926.1403",
+          "same_class": true
+        },
+        {
+          "label": "a recognized degree, certificate or professional standing, or extensive experience in this work",
+          "any_of": [
+            "professional_credential",
+            "ad_experience"
+          ],
+          "authority": "29 CFR 1926.1401, qualified person"
+        },
+        {
+          "label": "assessment of the ability to identify the hazards and direct this work",
+          "any_of": [
+            "ad_assessment"
+          ],
+          "authority": "29 CFR 1926.1401, competent person and qualified person",
+          "same_class": true
+        }
+      ],
+      "retraining": {
+        "triggers": [
+          "unsafe_operation",
+          "incident",
+          "performance_concern"
+        ],
+        "cleared_by": [
+          {
+            "any_of": [
+              "ad_procedures_training"
+            ]
+          },
+          {
+            "any_of": [
+              "ad_assessment"
+            ]
+          }
+        ],
+        "authority": "the employer's procedure: the director must be a competent and qualified person, 29 CFR 1926.1404(a)",
+        "standing": "Not to direct assembly, erecting or dismantling until retrained and assessed again"
+      },
+      "file": {
+        "label": "A/D director",
+        "reference": "1926.1404",
+        "list_title": "A/D directors",
+        "class_heading": "Equipment and work",
+        "status_dates": [
+          {
+            "label": "Last assessment",
+            "evidence_kind": "ad_assessment"
+          },
+          {
+            "label": "Last procedures training",
+            "evidence_kind": "ad_procedures_training"
+          }
+        ]
+      }
+    },
+    {
+      "id": "signal_person",
+      "title": "Signal person",
+      "authority": "29 CFR 1926.1428",
+      "class_standing": "each",
+      "service_classes": [
+        {
+          "id": "hand_signals",
+          "title": "Hand signals (Standard Method)",
+          "statement_name": "hand signals by the Standard Method"
+        },
+        {
+          "id": "voice_signals",
+          "title": "Voice signals, including by radio",
+          "statement_name": "voice signals, including by radio"
+        }
+      ],
+      "statement": "{employer} has had the person named here qualified as a signal person for {service_class} by a qualified evaluator, on a written or oral test and a practical test (29 CFR 1926.1428).",
+      "signers": [
+        "certificate_signer"
+      ],
+      "card": {
+        "title": "SIGNAL PERSON",
+        "number_label": "BADGE",
+        "birth_year": "never",
+        "expires_label": "REVIEW BY",
+        "dates": [
+          {
+            "label": "PRACTICAL TEST",
+            "evidence_kind": "signal_test_practical",
+            "passed_only": true,
+            "required": true,
+            "conducted_by_label": "EVALUATED BY"
+          },
+          {
+            "label": "WRITTEN/ORAL TEST",
+            "evidence_kind": "signal_test_written",
+            "passed_only": true,
+            "required": true
+          }
+        ],
+        "physical_description": false,
+        "signature_required": true,
+        "carry_notice": "Documentation is available at the site (29 CFR 1926.1428(a)). With any indication you do not meet the qualification, you do not signal until retrained and reassessed (1926.1428(b)).",
+        "overflow_note": "(more on the employer's record)"
+      },
+      "expiry": {
+        "date": "review by",
+        "heading": "Review by",
+        "date_noun": "review date",
+        "due_today": "Review due today",
+        "due_in": "Review due in {days}",
+        "overdue": "Review overdue by {days}",
+        "lapsed": "past the employer's review date"
+      },
+      "requirements": [
+        {
+          "label": "oral or written test for these signals, passed before a qualified evaluator",
+          "any_of": [
+            "signal_test_written"
+          ],
+          "authority": "29 CFR 1926.1428(a) and (c)",
+          "same_class": true
+        },
+        {
+          "label": "practical test for these signals, passed before a qualified evaluator",
+          "any_of": [
+            "signal_test_practical"
+          ],
+          "authority": "29 CFR 1926.1428(a) and (c)",
+          "same_class": true
+        }
+      ],
+      "retraining": {
+        "triggers": [
+          "performance_concern",
+          "incident",
+          "unsafe_operation"
+        ],
+        "cleared_by": [
+          {
+            "any_of": [
+              "training",
+              "refresher_training"
+            ]
+          },
+          {
+            "any_of": [
+              "signal_test_written"
+            ]
+          },
+          {
+            "any_of": [
+              "signal_test_practical"
+            ]
+          }
+        ],
+        "authority": "29 CFR 1926.1428(b)",
+        "standing": "Not to signal until retrained and reassessed"
+      },
+      "file": {
+        "label": "Signal person",
+        "reference": "1926.1428",
+        "list_title": "Qualified signal persons",
+        "class_heading": "Signals",
+        "status_dates": [
+          {
+            "label": "Last practical test",
+            "evidence_kind": "signal_test_practical"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fall_protection",
+      "title": "Fall protection training",
+      "authority": "29 CFR 1926.503, and 1926.1423(k) for work on cranes",
+      "class_standing": "each",
+      "service_classes": [
+        {
+          "id": "exposed_worker",
+          "title": "Fall hazards and fall protection systems",
+          "statement_name": "fall hazards and fall protection (29 CFR 1926.503(a))"
+        },
+        {
+          "id": "on_cranes",
+          "title": "Work on, or hoisted by, cranes and derricks",
+          "statement_name": "fall protection on, or hoisted by, cranes (29 CFR 1926.1423(k))"
+        }
+      ],
+      "statement": "{employer} certifies that the employee named here was trained by a competent person in {service_class} on the date and by the trainer shown (29 CFR 1926.503(b)).",
+      "signers": [
+        "fall_protection_trainer",
+        "certificate_signer"
+      ],
+      "card": {
+        "title": "FALL PROTECTION TRAINING",
+        "number_label": "BADGE",
+        "birth_year": "never",
+        "expires_label": "REVIEW BY",
+        "dates": [
+          {
+            "label": "TRAINED",
+            "evidence_kind": "fall_protection_training",
+            "passed_only": true,
+            "required": true,
+            "conducted_by_label": "TRAINED BY"
+          }
+        ],
+        "physical_description": false,
+        "signature_required": true,
+        "carry_notice": "Certification of training: employee, date, and the trainer's or employer's signature (29 CFR 1926.503(b)). Retrained when the workplace, the equipment or the employee's knowledge calls for it (1926.503(c)).",
+        "overflow_note": "(more on the employer's record)"
+      },
+      "expiry": {
+        "date": "review by",
+        "heading": "Review by",
+        "date_noun": "review date",
+        "due_today": "Review due today",
+        "due_in": "Review due in {days}",
+        "overdue": "Review overdue by {days}",
+        "lapsed": "past the employer's review date"
+      },
+      "requirements": [
+        {
+          "label": "fall protection training for this, given by a competent person",
+          "any_of": [
+            "fall_protection_training"
+          ],
+          "authority": "29 CFR 1926.503(a)(2)",
+          "same_class": true,
+          "conducted_by_designation": "fall_protection_trainer"
+        }
+      ],
+      "retraining": {
+        "triggers": [
+          "workplace_change",
+          "equipment_change",
+          "performance_concern"
+        ],
+        "cleared_by": [
+          {
+            "any_of": [
+              "fall_protection_training"
+            ]
+          }
+        ],
+        "authority": "29 CFR 1926.503(c)",
+        "standing": "To be retrained before working where fall protection is required"
+      },
+      "file": {
+        "label": "Fall protection",
+        "reference": "1926.503",
+        "list_title": "Trained in fall protection",
+        "class_heading": "Training",
+        "status_dates": [
+          {
+            "label": "Last training",
+            "evidence_kind": "fall_protection_training"
+          }
+        ]
+      }
+    }
+  ],
+  "sign_in_sheet": {
+    "briefing": {
+      "singular": "toolbox talk",
+      "plural": "toolbox talks"
+    },
+    "signins_file": "toolbox_talk_signins.csv",
+    "briefings_file": "toolbox_talks.csv",
+    "columns": [
+      {
+        "field": "briefing_date",
+        "heading": "date"
+      },
+      {
+        "field": "worker_name",
+        "heading": "worker"
+      },
+      {
+        "field": "worker_number",
+        "heading": "badge_number"
+      },
+      {
+        "field": "job",
+        "heading": "job"
+      },
+      {
+        "field": "worksite",
+        "heading": "job_site"
+      },
+      {
+        "field": "crew",
+        "heading": "crew"
+      },
+      {
+        "field": "submitted_at",
+        "heading": "signed_in"
+      }
+    ]
+  },
+  "training_records_export": {
+    "regulation_line": "29 CFR Part 1926 - records of safety training",
+    "file_stem": "safety-training-records"
+  },
+  "certification_file": {
+    "employer_word": "employer",
+    "person_number": {
+      "word": "badge",
+      "heading": "Badge number"
+    },
+    "class_word": "type or scope",
+    "evidence_summary": "Training, evaluations, tests, credentials, observations and notices.",
+    "warning_days": 60,
+    "evidence_kinds": {
+      "training": "Formal instruction",
+      "practical_training": "Practical training",
+      "evaluation": "Evaluation of performance in the workplace",
+      "refresher_training": "Refresher training",
+      "incident": "Accident or near-miss",
+      "unsafe_operation": "Observed working unsafely",
+      "truck_change": "Assigned a different type of truck",
+      "workplace_change": "Change in the workplace",
+      "notice": "Notice given to the operator",
+      "service_stopped": "Stopped operating",
+      "service_returned": "Returned to operating",
+      "performance_concern": "Indication the person does not meet the qualification",
+      "crane_certification": "Crane operator certification by an accredited testing organization",
+      "crane_licence": "Crane operator licence from a government entity",
+      "audited_employer_qualification": "Qualification under an audited employer program",
+      "operator_evaluation": "Employer's evaluation of a crane operator",
+      "power_line_training": "Power line safety training",
+      "rigger_certificate": "Rigging certificate",
+      "rigging_demonstration": "Practical demonstration of rigging ability",
+      "signal_test_written": "Signal person oral or written test",
+      "signal_test_practical": "Signal person practical test",
+      "fall_protection_training": "Fall protection training",
+      "equipment_change": "Change in the fall protection systems or equipment used",
+      "competent_person_authorization": "Authorization to take prompt corrective measures, including stopping the work",
+      "ad_procedures_training": "Training in assembly, erecting and dismantling procedures",
+      "ad_experience": "Experience in assembly, erecting and dismantling work",
+      "professional_credential": "Recognized degree, certificate or professional standing",
+      "ad_assessment": "Assessment of the ability to direct assembly, erecting and dismantling",
+      "other": "Other"
+    },
+    "notes": {
+      "other_employer": "Relies on training, an evaluation or a qualification from another employer."
+    },
+    "medical_examinations": false,
+    "designation_kinds": [
+      "certificate_signer",
+      "fall_protection_trainer",
+      "records_representative",
+      "competent_crane_inspector",
+      "qualified_crane_inspector"
+    ],
+    "list": {
+      "title": "CERTIFIED AND QUALIFIED PERSONS",
+      "designations": [
+        {
+          "kind": "certificate_signer",
+          "title": "Who signs certifications and qualifications"
+        },
+        {
+          "kind": "fall_protection_trainer",
+          "title": "Competent persons who give fall protection training"
+        },
+        {
+          "kind": "competent_crane_inspector",
+          "title": "Competent persons who make shift and monthly crane inspections",
+          "feature_flag": "crane_equipment_records"
+        },
+        {
+          "kind": "qualified_crane_inspector",
+          "title": "Qualified persons who make crane inspections",
+          "feature_flag": "crane_equipment_records"
+        }
+      ],
+      "programs": "programs_in_use"
+    },
+    "evidence_details": {
+      "crane_certification": {
+        "fields": [
+          {
+            "id": "issuer",
+            "label": "Testing organization"
+          },
+          {
+            "id": "number",
+            "label": "Certificate number"
+          },
+          {
+            "id": "type",
+            "label": "Type of crane",
+            "service_class": true
+          },
+          {
+            "id": "capacity",
+            "label": "Capacity covered",
+            "required": false,
+            "limit": true
+          }
+        ],
+        "valid_until": "required",
+        "valid_until_label": "Expires"
+      },
+      "crane_licence": {
+        "fields": [
+          {
+            "id": "issuer",
+            "label": "Licensing authority"
+          },
+          {
+            "id": "number",
+            "label": "Licence number"
+          },
+          {
+            "id": "type",
+            "label": "Type of crane",
+            "service_class": true
+          },
+          {
+            "id": "capacity",
+            "label": "Capacity covered",
+            "required": false,
+            "limit": true
+          }
+        ],
+        "valid_until": "required",
+        "valid_until_label": "Expires"
+      },
+      "audited_employer_qualification": {
+        "fields": [
+          {
+            "id": "issuer",
+            "label": "Program and its auditor"
+          },
+          {
+            "id": "type",
+            "label": "Type of crane",
+            "service_class": true
+          },
+          {
+            "id": "capacity",
+            "label": "Capacity covered",
+            "required": false,
+            "limit": true
+          }
+        ],
+        "valid_until": "required",
+        "valid_until_label": "Expires"
+      },
+      "operator_evaluation": {
+        "fields": [
+          {
+            "id": "type",
+            "label": "Type of crane",
+            "service_class": true
+          },
+          {
+            "id": "make",
+            "label": "Make"
+          },
+          {
+            "id": "model",
+            "label": "Model"
+          },
+          {
+            "id": "configuration",
+            "label": "Configuration"
+          }
+        ],
+        "conducted_by": "required"
+      },
+      "rigger_certificate": {
+        "fields": [
+          {
+            "id": "issuer",
+            "label": "Issued by"
+          },
+          {
+            "id": "number",
+            "label": "Certificate number"
+          },
+          {
+            "id": "scope",
+            "label": "Level or scope",
+            "required": false
+          }
+        ],
+        "valid_until": "optional",
+        "valid_until_label": "Expires"
+      },
+      "rigging_demonstration": {
+        "fields": [
+          {
+            "id": "type",
+            "label": "Rigging work",
+            "service_class": true
+          },
+          {
+            "id": "tasks",
+            "label": "What was demonstrated"
+          }
+        ],
+        "conducted_by": "required"
+      },
+      "signal_test_written": {
+        "fields": [
+          {
+            "id": "type",
+            "label": "Signals",
+            "service_class": true
+          },
+          {
+            "id": "evaluator",
+            "label": "Evaluator",
+            "values": {
+              "third_party": "A third-party qualified evaluator",
+              "employer": "The employer's own qualified evaluator, a qualification not portable to another employer"
+            }
+          }
+        ],
+        "conducted_by": "required"
+      },
+      "signal_test_practical": {
+        "fields": [
+          {
+            "id": "type",
+            "label": "Signals",
+            "service_class": true
+          },
+          {
+            "id": "evaluator",
+            "label": "Evaluator",
+            "values": {
+              "third_party": "A third-party qualified evaluator",
+              "employer": "The employer's own qualified evaluator, a qualification not portable to another employer"
+            }
+          }
+        ],
+        "conducted_by": "required"
+      },
+      "fall_protection_training": {
+        "fields": [
+          {
+            "id": "type",
+            "label": "Training for",
+            "service_class": true
+          }
+        ],
+        "conducted_by": "required"
+      },
+      "competent_person_authorization": {
+        "fields": [
+          {
+            "id": "scope",
+            "label": "What it authorizes"
+          }
+        ],
+        "conducted_by": "required"
+      },
+      "ad_procedures_training": {
+        "fields": [
+          {
+            "id": "type",
+            "label": "Equipment and work",
+            "service_class": true
+          },
+          {
+            "id": "equipment",
+            "label": "Make and model"
+          },
+          {
+            "id": "procedures",
+            "label": "Procedures",
+            "values": {
+              "manufacturer": "The manufacturer's procedures",
+              "employer": "The employer's own procedures, developed by a qualified person (1926.1406)"
+            }
+          }
+        ],
+        "conducted_by": "required"
+      },
+      "ad_experience": {
+        "fields": [
+          {
+            "id": "type",
+            "label": "Equipment and work",
+            "service_class": true
+          },
+          {
+            "id": "jobs",
+            "label": "Jobs and roles"
+          }
+        ]
+      },
+      "professional_credential": {
+        "fields": [
+          {
+            "id": "issuer",
+            "label": "Issued by"
+          },
+          {
+            "id": "credential",
+            "label": "Degree, certificate or standing"
+          },
+          {
+            "id": "number",
+            "label": "Number",
+            "required": false
+          }
+        ],
+        "valid_until": "optional",
+        "valid_until_label": "Expires"
+      },
+      "ad_assessment": {
+        "fields": [
+          {
+            "id": "type",
+            "label": "Equipment and work",
+            "service_class": true
+          },
+          {
+            "id": "equipment",
+            "label": "Make and model"
+          },
+          {
+            "id": "tasks",
+            "label": "What was assessed"
+          }
+        ],
+        "conducted_by": "required"
+      }
+    }
+  },
+  "record_retention": [
+    {
+      "family": "injury_illness",
+      "title": "Injuries and illnesses: the OSHA 300 log, 300A summary and 301 reports, and the incidents behind them",
+      "tables": [
+        "incident_record",
+        "incident_classification",
+        "incident_link",
+        "incident_statement",
+        "incident_evidence",
+        "corrective_action"
+      ],
+      "authority": "29 CFR 1904.33; 1904.29, 1904.32",
+      "minimum": "Five years following the end of the calendar year the records cover (1904.33(a)). During those five years the 300 log is updated for newly discovered recordable cases and for changes to a case (1904.33(b)(1)). An incident that is not a recordable case has no federal minimum: it is kept by company procedure.",
+      "keep_for": "5 years after the end of the calendar year",
+      "not_held": "The signed and posted 300A summary, and any state-plan forms. Some employers are partially exempt from keeping the log (1904.1, 1904.2): the schedule assumes the employer is not.",
+      "note": "Privacy concern cases are entered without the name (1904.29(b)(6)-(9)). Employees and their representatives may see these records (1904.35). Verify against the current edition and any state plan."
+    },
+    {
+      "family": "training",
+      "title": "Safety training: modules, signed exams and completions",
+      "tables": [
+        "worker",
+        "training_module",
+        "completion_record",
+        "completion_record_module",
+        "audit_event"
+      ],
+      "authority": "Company procedure; 29 CFR 1926.21(b)(2) requires the instruction, not a record of it",
+      "minimum": "Part 1926 sets no general period for training records. Some standards set their own: the latest fall protection training certification is kept (1926.503(b)(2)); asbestos training records are kept one year beyond the last date of employment (1926.1101(n)(5)). Where a standard applies, its period is the floor.",
+      "note": "Set how long the employer keeps these in the tenant’s retention overrides. Verify the standards that apply to the work against the current edition."
+    },
+    {
+      "family": "operator_certification",
+      "title": "Certifications and qualifications: powered industrial truck and crane operators, A/D directors, qualified riggers, signal persons, fall protection training",
+      "tables": [
+        "certification_holder",
+        "certification_evidence",
+        "certification_evidence_detail",
+        "certification_decision",
+        "certificate",
+        "certification_amendment",
+        "certification_attachment",
+        "designation",
+        "record_seal"
+      ],
+      "authority": "29 CFR 1910.178(l)(6) applied by 1926.602(d); 1926.1427; 1926.1428; 1926.1404; 1926.1401; 1926.503(b)",
+      "minimum": "No rule here states a period. A powered industrial truck operator is evaluated at least every three years (1910.178(l)(4)(iii)), so the last training and evaluation are kept at least until the next. A crane operator's evaluation is documented and kept available at the worksite (1926.1427), and a signal person's qualification likewise at the site (1926.1428(a)), for as long as the person works under it. The latest fall protection training certification is kept (1926.503(b)(2)).",
+      "not_held": "The files kept with a record: each is listed with its name, its size and the hash it was stored under, and the file itself stays where the employer stores it.",
+      "note": "Verify against the current edition."
+    },
+    {
+      "family": "toolbox_talks",
+      "title": "Toolbox talks and their sign-in sheets",
+      "tables": [
+        "briefing",
+        "briefing_attendance"
+      ],
+      "authority": "Company procedure; 29 CFR 1926.21(b)(2)",
+      "minimum": "No federal minimum. The sign-in sheet is the employer’s evidence that the instruction was given.",
+      "note": "Set how long the employer keeps these in the tenant’s retention overrides."
+    },
+    {
+      "family": "exposure_medical",
+      "title": "Employee exposure and medical records",
+      "tables": [],
+      "authority": "29 CFR 1910.1020, applied to construction by 29 CFR 1926.33",
+      "minimum": "Exposure records: thirty years. Medical records: the duration of employment plus thirty years (1910.1020(d)(1)).",
+      "keep_for": "30 years",
+      "not_held": "All of it. The platform holds no exposure monitoring or medical record for construction. This line is here so that nobody takes the schedule for the whole of what the employer keeps.",
+      "note": "Verify against the current edition and any standard that sets its own period."
+    },
+    {
+      "family": "crane_equipment",
+      "title": "Crane inspections, and assembly, erecting, climbing and dismantling",
+      "tables": [
+        "equipment",
+        "equipment_inspection",
+        "equipment_assembly",
+        "record_seal"
+      ],
+      "authority": "29 CFR 1926.1412(e)(3) and (f)(7); 1926.1435(f)(2)(iii)",
+      "minimum": "A monthly inspection record is kept at least three months (1926.1412(e)(3)); an annual/comprehensive inspection record at least 12 months (1926.1412(f)(7)). A tower crane component found to need watching before erection is documented and available to each monthly inspector (1926.1435(f)(2)(iii)). No period is set for the other records.",
+      "not_held": "The manufacturer's procedures and load charts, and the engineers' designs and verifications, are named in the records and kept where the employer keeps them.",
+      "note": "Set how long the employer keeps these in the tenant's retention overrides. Verify the standards against the current edition."
+    }
+  ],
+  "equipment_records": {
+    "word": {
+      "singular": "crane",
+      "plural": "cranes"
+    },
+    "number_heading": "Crane number",
+    "citation": "29 CFR 1926 Subpart CC",
+    "types": [
+      {
+        "id": "lattice_boom_crawler",
+        "title": "Lattice boom crawler crane",
+        "erected": true
+      },
+      {
+        "id": "lattice_boom_truck",
+        "title": "Lattice boom truck crane",
+        "erected": true
+      },
+      {
+        "id": "telescopic_swing_cab",
+        "title": "Telescopic boom crane, swing cab"
+      },
+      {
+        "id": "telescopic_fixed_cab",
+        "title": "Telescopic boom crane, fixed cab"
+      },
+      {
+        "id": "tower_crane",
+        "title": "Tower crane, not self-erecting",
+        "erected": true
+      },
+      {
+        "id": "self_erecting_tower_crane",
+        "title": "Self-erecting tower crane",
+        "erected": true
+      },
+      {
+        "id": "articulating_boom",
+        "title": "Articulating boom crane"
+      }
+    ],
+    "inspections": [
+      {
+        "id": "shift",
+        "title": "Shift inspection",
+        "authority": "29 CFR 1926.1412(d)",
+        "by": [
+          "competent_crane_inspector",
+          "qualified_crane_inspector"
+        ],
+        "keep": "as the employer's procedure says; 1926.1412(d) asks for no record of it",
+        "items": [
+          {
+            "id": "controls",
+            "label": "Control mechanisms, for maladjustments interfering with proper operation"
+          },
+          {
+            "id": "drives",
+            "label": "Control and drive mechanisms, for excessive wear and contamination"
+          },
+          {
+            "id": "pressure_lines",
+            "label": "Air, hydraulic and other pressurized lines, for deterioration or leakage"
+          },
+          {
+            "id": "hydraulic_level",
+            "label": "Hydraulic system, for proper fluid level"
+          },
+          {
+            "id": "hooks",
+            "label": "Hooks and latches, for deformation, cracks, excessive wear or damage"
+          },
+          {
+            "id": "reeving",
+            "label": "Wire rope reeving, as the manufacturer specifies"
+          },
+          {
+            "id": "wire_rope",
+            "label": "Wire rope, for damage and deterioration (1926.1413(a))"
+          },
+          {
+            "id": "electrical",
+            "label": "Electrical apparatus, for malfunctioning, deterioration, dirt or moisture"
+          },
+          {
+            "id": "tires",
+            "label": "Tires, for inflation and condition",
+            "applies_to": [
+              "lattice_boom_crawler",
+              "lattice_boom_truck",
+              "telescopic_swing_cab",
+              "telescopic_fixed_cab",
+              "articulating_boom"
+            ]
+          },
+          {
+            "id": "ground",
+            "label": "Ground conditions around the equipment, for proper support (1926.1402)"
+          },
+          {
+            "id": "level",
+            "label": "The equipment, for level position within the manufacturer's tolerances"
+          },
+          {
+            "id": "cab_windows",
+            "label": "Operator cab windows, for cracks, breaks or other deficiencies that would hamper the view"
+          },
+          {
+            "id": "travel_rails",
+            "label": "Travel rails, rail stops, rail clamps and supporting surfaces, where the equipment travels on them"
+          },
+          {
+            "id": "safety_devices",
+            "label": "Safety devices and operational aids, for proper operation (1926.1415, 1926.1416)"
+          }
+        ],
+        "dispositions": [
+          "not_a_hazard",
+          "hazard"
+        ]
+      },
+      {
+        "id": "monthly",
+        "title": "Monthly inspection",
+        "authority": "29 CFR 1926.1412(e), and for tower cranes also 1926.1435(f)(4)",
+        "by": [
+          "competent_crane_inspector",
+          "qualified_crane_inspector"
+        ],
+        "every": {
+          "months": 1,
+          "words": "at least monthly"
+        },
+        "keep": "three months (1926.1412(e)(3))",
+        "items": [
+          {
+            "id": "controls",
+            "label": "Control mechanisms, for maladjustments interfering with proper operation"
+          },
+          {
+            "id": "drives",
+            "label": "Control and drive mechanisms, for excessive wear and contamination"
+          },
+          {
+            "id": "pressure_lines",
+            "label": "Air, hydraulic and other pressurized lines, for deterioration or leakage"
+          },
+          {
+            "id": "hydraulic_level",
+            "label": "Hydraulic system, for proper fluid level"
+          },
+          {
+            "id": "hooks",
+            "label": "Hooks and latches, for deformation, cracks, excessive wear or damage"
+          },
+          {
+            "id": "reeving",
+            "label": "Wire rope reeving, as the manufacturer specifies"
+          },
+          {
+            "id": "wire_rope",
+            "label": "Wire rope, for damage and deterioration (1926.1413(a))"
+          },
+          {
+            "id": "electrical",
+            "label": "Electrical apparatus, for malfunctioning, deterioration, dirt or moisture"
+          },
+          {
+            "id": "tires",
+            "label": "Tires, for inflation and condition",
+            "applies_to": [
+              "lattice_boom_crawler",
+              "lattice_boom_truck",
+              "telescopic_swing_cab",
+              "telescopic_fixed_cab",
+              "articulating_boom"
+            ]
+          },
+          {
+            "id": "ground",
+            "label": "Ground conditions around the equipment, for proper support (1926.1402)"
+          },
+          {
+            "id": "level",
+            "label": "The equipment, for level position within the manufacturer's tolerances"
+          },
+          {
+            "id": "cab_windows",
+            "label": "Operator cab windows, for cracks, breaks or other deficiencies that would hamper the view"
+          },
+          {
+            "id": "travel_rails",
+            "label": "Travel rails, rail stops, rail clamps and supporting surfaces, where the equipment travels on them"
+          },
+          {
+            "id": "safety_devices",
+            "label": "Safety devices and operational aids, for proper operation (1926.1415, 1926.1416)"
+          },
+          {
+            "id": "mast_bolts",
+            "label": "Tower (mast) bolts and other structural bolts, for loose or dislodged condition, from the base up or above the uppermost brace (1926.1435(f)(4)(i))",
+            "applies_to": [
+              "tower_crane",
+              "self_erecting_tower_crane"
+            ]
+          },
+          {
+            "id": "tie_ins",
+            "label": "Uppermost tie-in, braces, floor supports and floor wedges where the crane is supported by the structure (1926.1435(f)(4)(ii))",
+            "applies_to": [
+              "tower_crane"
+            ]
+          }
+        ],
+        "dispositions": [
+          "not_a_hazard",
+          "hazard"
+        ],
+        "checks_monitored": true
+      },
+      {
+        "id": "annual",
+        "title": "Annual comprehensive inspection",
+        "authority": "29 CFR 1926.1412(f), and for tower cranes also 1926.1435(f)(5)",
+        "by": [
+          "qualified_crane_inspector"
+        ],
+        "every": {
+          "months": 12,
+          "words": "at least every 12 months"
+        },
+        "keep": "12 months (1926.1412(f)(7))",
+        "items": [
+          {
+            "id": "structure",
+            "label": "Equipment structure, including the boom and any jib: deformed, cracked or significantly corroded members"
+          },
+          {
+            "id": "fasteners",
+            "label": "Loose or missing bolts, rivets and other fasteners"
+          },
+          {
+            "id": "sheaves_drums",
+            "label": "Cracked or worn sheaves and drums"
+          },
+          {
+            "id": "wear_parts",
+            "label": "Worn, cracked or distorted parts such as pins, bearings, gears, shafts, rollers and locking devices"
+          },
+          {
+            "id": "brakes_clutches",
+            "label": "Excessive wear on brake and clutch parts and linings"
+          },
+          {
+            "id": "safety_devices",
+            "label": "Safety devices and operational aids, for significant inaccuracies"
+          },
+          {
+            "id": "power_plant",
+            "label": "Power plant, for safety-related problems"
+          },
+          {
+            "id": "chain_drives",
+            "label": "Chain drive sprockets and chain stretch, where fitted"
+          },
+          {
+            "id": "travel",
+            "label": "Travel steering, brakes and locking devices",
+            "applies_to": [
+              "lattice_boom_crawler",
+              "lattice_boom_truck",
+              "telescopic_swing_cab",
+              "telescopic_fixed_cab",
+              "articulating_boom"
+            ]
+          },
+          {
+            "id": "tires",
+            "label": "Tires, for damage or excessive wear",
+            "applies_to": [
+              "lattice_boom_crawler",
+              "lattice_boom_truck",
+              "telescopic_swing_cab",
+              "telescopic_fixed_cab",
+              "articulating_boom"
+            ]
+          },
+          {
+            "id": "outriggers",
+            "label": "Outriggers or stabilizers",
+            "applies_to": [
+              "lattice_boom_truck",
+              "telescopic_swing_cab",
+              "telescopic_fixed_cab",
+              "articulating_boom"
+            ]
+          },
+          {
+            "id": "hydraulics",
+            "label": "Hydraulic and pneumatic hoses, fittings, tubing, pumps, motors, valves and cylinders"
+          },
+          {
+            "id": "electrical",
+            "label": "Electrical components and wiring"
+          },
+          {
+            "id": "labels",
+            "label": "Warning labels and decals originally supplied with the equipment"
+          },
+          {
+            "id": "access",
+            "label": "Steps, ladders, handrails and guards originally fitted"
+          },
+          {
+            "id": "operator_seat",
+            "label": "Operator seat"
+          },
+          {
+            "id": "wire_rope",
+            "label": "Wire rope, the annual/comprehensive inspection (1926.1413(c))"
+          },
+          {
+            "id": "slew_tower_bolts",
+            "label": "Turntable and tower bolts, for proper condition and torque (1926.1435(f)(5))",
+            "applies_to": [
+              "tower_crane",
+              "self_erecting_tower_crane"
+            ]
+          }
+        ],
+        "dispositions": [
+          "not_a_hazard",
+          "monitor",
+          "hazard"
+        ],
+        "checks_monitored": true
+      },
+      {
+        "id": "pre_erection",
+        "title": "Pre-erection inspection of components",
+        "authority": "29 CFR 1926.1435(f)(2)",
+        "by": [
+          "qualified_crane_inspector"
+        ],
+        "applies_to": [
+          "tower_crane",
+          "self_erecting_tower_crane"
+        ],
+        "keep": "while the crane is up at the site: a component to be watched is documented, and the record is available to each monthly inspector (1926.1435(f)(2)(iii))",
+        "items": [
+          {
+            "id": "mast_sections",
+            "label": "Tower (mast) sections, and their connections"
+          },
+          {
+            "id": "jib_sections",
+            "label": "Jib and counter-jib sections, pendants and tie bars"
+          },
+          {
+            "id": "slewing",
+            "label": "Slewing ring, turntable and their bolts"
+          },
+          {
+            "id": "tower_head",
+            "label": "Tower head or cathead"
+          },
+          {
+            "id": "climbing_frame",
+            "label": "Climbing frame and its equipment",
+            "applies_to": [
+              "tower_crane"
+            ]
+          },
+          {
+            "id": "counterweight",
+            "label": "Counterweight and ballast blocks"
+          },
+          {
+            "id": "base",
+            "label": "Foundation anchors, base sections or undercarriage"
+          },
+          {
+            "id": "pins_bolts",
+            "label": "Pins, bolts and connecting hardware"
+          },
+          {
+            "id": "mechanisms",
+            "label": "Hoist, trolley and slewing mechanisms"
+          },
+          {
+            "id": "electrical",
+            "label": "Electrical components and wiring"
+          }
+        ],
+        "dispositions": [
+          "not_a_hazard",
+          "monitor",
+          "hazard"
+        ],
+        "before_work": [
+          "erecting"
+        ]
+      },
+      {
+        "id": "post_erection",
+        "title": "Post-erection inspection and load test",
+        "authority": "29 CFR 1926.1412(c) and 1926.1435(f)(3)",
+        "by": [
+          "qualified_crane_inspector"
+        ],
+        "applies_to": [
+          "tower_crane",
+          "self_erecting_tower_crane"
+        ],
+        "keep": "as the employer's procedure says; no period is set",
+        "items": [
+          {
+            "id": "configuration",
+            "label": "Configured as the manufacturer's equipment criteria specify, or a registered professional engineer's where the manufacturer's are unavailable (1926.1412(c))"
+          },
+          {
+            "id": "plumb",
+            "label": "Tower plumb within the manufacturer's tolerance, or 1:500 where none is given (1926.1435(b)(5))"
+          },
+          {
+            "id": "counterweight",
+            "label": "Counterweight and ballast in the amount and position specified (1926.1435(b)(8))"
+          },
+          {
+            "id": "safety_devices",
+            "label": "Safety devices and operational aids working (1926.1415, 1926.1416)"
+          }
+        ],
+        "dispositions": [
+          "not_a_hazard",
+          "hazard"
+        ],
+        "load_test": true,
+        "after_work": [
+          "erecting"
+        ]
+      },
+      {
+        "id": "post_assembly",
+        "title": "Post-assembly inspection",
+        "authority": "29 CFR 1926.1412(c)",
+        "by": [
+          "qualified_crane_inspector"
+        ],
+        "applies_to": [
+          "lattice_boom_crawler",
+          "lattice_boom_truck",
+          "telescopic_swing_cab",
+          "telescopic_fixed_cab"
+        ],
+        "keep": "as the employer's procedure says; no period is set",
+        "items": [
+          {
+            "id": "configuration",
+            "label": "Configured as the manufacturer's equipment criteria specify, or a registered professional engineer's where the manufacturer's are unavailable (1926.1412(c))"
+          },
+          {
+            "id": "safety_devices",
+            "label": "Safety devices and operational aids working (1926.1415, 1926.1416)"
+          }
+        ],
+        "dispositions": [
+          "not_a_hazard",
+          "hazard"
+        ],
+        "after_work": [
+          "assembly",
+          "jib_counterweight"
+        ]
+      },
+      {
+        "id": "repair",
+        "title": "Inspection after repair or adjustment",
+        "authority": "29 CFR 1926.1412(b)",
+        "by": [
+          "qualified_crane_inspector"
+        ],
+        "keep": "as the employer's procedure says; no period is set",
+        "items": [
+          {
+            "id": "meets_criteria",
+            "label": "The repair or adjustment meets the manufacturer's equipment criteria, or a registered professional engineer's where the manufacturer's are unavailable"
+          },
+          {
+            "id": "functions",
+            "label": "The functions affected by the repair or adjustment work as they should"
+          }
+        ],
+        "dispositions": [
+          "not_a_hazard",
+          "hazard"
+        ],
+        "returns_to_service": true
+      }
+    ],
+    "assembly": {
+      "title": "Assembly, erecting and dismantling",
+      "authority": "29 CFR 1926.1403 to 1926.1406, and for tower cranes 1926.1435(b)",
+      "kinds": [
+        {
+          "id": "erecting",
+          "title": "Erecting",
+          "puts_up": true,
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "climbing",
+          "title": "Climbing",
+          "applies_to": [
+            "tower_crane"
+          ]
+        },
+        {
+          "id": "dismantling",
+          "title": "Dismantling",
+          "takes_down": true,
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ]
+        },
+        {
+          "id": "assembly",
+          "title": "Assembly",
+          "puts_up": true,
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
+          "id": "disassembly",
+          "title": "Disassembly",
+          "takes_down": true,
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
+          "id": "jib_counterweight",
+          "title": "Jib or counterweight assembly or removal",
+          "applies_to": [
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab"
+          ]
+        }
+      ],
+      "director": {
+        "program": "ad_director",
+        "title": "A/D director",
+        "classes": {
+          "tower_crane": "tower_crane",
+          "self_erecting_tower_crane": "self_erecting_tower_crane",
+          "lattice_boom_crawler": "lattice_boom",
+          "lattice_boom_truck": "lattice_boom",
+          "telescopic_swing_cab": "telescopic_boom",
+          "telescopic_fixed_cab": "telescopic_boom"
+        }
+      },
+      "procedures": {
+        "manufacturer": "The manufacturer's procedures",
+        "employer": "The employer's own procedures, developed by a qualified person (1926.1406)"
+      },
+      "review": {
+        "authority": "29 CFR 1926.1404(c)",
+        "instead": "the director understands them and has used them before on this type and configuration of equipment"
+      },
+      "briefing": {
+        "authority": "29 CFR 1926.1404(d)"
+      },
+      "crew_roles": [
+        {
+          "id": "rigger",
+          "title": "Rigger",
+          "program": "qualified_rigger",
+          "service_class": "assembly_disassembly"
+        },
+        {
+          "id": "signal_person",
+          "title": "Signal person",
+          "program": "signal_person"
+        },
+        {
+          "id": "assist_operator",
+          "title": "Assist crane operator",
+          "program": "crane_operator"
+        },
+        {
+          "id": "crew",
+          "title": "Crew member"
+        }
+      ],
+      "checks": [
+        {
+          "id": "ground",
+          "label": "Site and ground conditions adequate to support the equipment, and the hazards the controlling entity knows of given to the employer",
+          "authority": "29 CFR 1926.1402 and 1926.1404(h)(1)",
+          "note_required": true,
+          "may_be_not_applicable": false
+        },
+        {
+          "id": "power_lines",
+          "label": "Whether any part of the equipment, load line or load could come within 20 feet of a power line during the work, and the measures taken",
+          "authority": "29 CFR 1926.1407",
+          "note_required": true,
+          "may_be_not_applicable": false
+        },
+        {
+          "id": "wind_weather",
+          "label": "Wind speed and weather within the manufacturer's limits: the maximum allowed and the speed measured",
+          "authority": "29 CFR 1926.1404(h)(10), and for tower cranes 1926.1435(b)(4)(iii)",
+          "note_required": true,
+          "may_be_not_applicable": false
+        },
+        {
+          "id": "weights",
+          "label": "Weights of the components readily available to the crew",
+          "authority": "29 CFR 1926.1404(k)",
+          "may_be_not_applicable": false
+        },
+        {
+          "id": "components",
+          "label": "Components and configuration as the manufacturer specifies, or as a registered professional engineer approves",
+          "authority": "29 CFR 1926.1404(m)",
+          "may_be_not_applicable": false
+        },
+        {
+          "id": "blocking",
+          "label": "Blocking material adequate, and placed where the procedures call for it",
+          "authority": "29 CFR 1926.1404(h)(2)-(3)"
+        },
+        {
+          "id": "assist_crane",
+          "label": "Loads on an assist crane verified within its rated capacity",
+          "authority": "29 CFR 1926.1404(h)(4)"
+        },
+        {
+          "id": "pick_points",
+          "label": "Boom and jib pick points, and the centre of gravity of the loads",
+          "authority": "29 CFR 1926.1404(h)(5)-(6)"
+        },
+        {
+          "id": "pin_removal",
+          "label": "Stability on removing pins, and nobody under the boom, jib or other component while pins are removed unless the procedures provide for it",
+          "authority": "29 CFR 1926.1404(f) and (h)(7)"
+        },
+        {
+          "id": "backward_stability",
+          "label": "Backward stability before swinging the upperworks, travelling, or attaching or removing components",
+          "authority": "29 CFR 1926.1404(h)(9), and for tower cranes 1926.1435(b)(4)(ii)"
+        },
+        {
+          "id": "out_of_view",
+          "label": "Crew members out of the operator's view: the operator is told before one goes there, and does not move the equipment until told the person is clear",
+          "authority": "29 CFR 1926.1404(e)"
+        },
+        {
+          "id": "outriggers",
+          "label": "Outriggers and stabilizers extended or deployed as the load chart requires",
+          "authority": "29 CFR 1926.1404(q)",
+          "applies_to": [
+            "lattice_boom_truck",
+            "telescopic_swing_cab",
+            "telescopic_fixed_cab"
+          ]
+        },
+        {
+          "id": "foundation",
+          "label": "Foundation and structural supports designed by the manufacturer or a registered professional engineer, and verified as built: name the design and who verified it",
+          "authority": "29 CFR 1926.1435(b)(3) and (b)(4)(i)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ],
+          "work": [
+            "erecting"
+          ],
+          "note_required": true,
+          "may_be_not_applicable": false
+        },
+        {
+          "id": "plumb",
+          "label": "Tower erected plumb within the manufacturer's tolerance, or 1:500 where none is given, verified by a qualified person: give the reading and who took it",
+          "authority": "29 CFR 1926.1435(b)(5)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ],
+          "work": [
+            "erecting",
+            "climbing"
+          ],
+          "note_required": true,
+          "may_be_not_applicable": false
+        },
+        {
+          "id": "counterweight",
+          "label": "Counterweight and ballast in the amount and position the manufacturer or a registered professional engineer specifies, and never over the maximum",
+          "authority": "29 CFR 1926.1435(b)(8)",
+          "applies_to": [
+            "tower_crane",
+            "self_erecting_tower_crane"
+          ],
+          "note_required": true,
+          "may_be_not_applicable": false
+        },
+        {
+          "id": "other_cranes",
+          "label": "Where more than one fixed-jib tower crane is on the site, none can come in contact with the structure of another",
+          "authority": "29 CFR 1926.1435(b)(6)",
+          "applies_to": [
+            "tower_crane"
+          ],
+          "work": [
+            "erecting",
+            "climbing"
+          ]
+        },
+        {
+          "id": "host_structure",
+          "label": "Host structure verified by a registered professional engineer as strong enough for the forces through the braces, brace anchorages and supporting floors, and every manufacturer prohibition complied with: name the engineer and the verification",
+          "authority": "29 CFR 1926.1435(b)(7)",
+          "applies_to": [
+            "tower_crane"
+          ],
+          "work": [
+            "climbing"
+          ],
+          "note_required": true,
+          "may_be_not_applicable": false
+        },
+        {
+          "id": "dangerous_areas",
+          "label": "Nobody in or under the tower, jib or rotating portion during the work, except as the procedures allow",
+          "authority": "29 CFR 1926.1435(b)(2)",
+          "applies_to": [
+            "self_erecting_tower_crane"
+          ],
+          "may_be_not_applicable": false
+        }
+      ]
+    }
+  }
+}

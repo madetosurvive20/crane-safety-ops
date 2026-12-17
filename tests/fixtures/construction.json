@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "identity": {
+    "vertical_id": "construction",
+    "industry_name": "Commercial construction (sample used only by tests)",
+    "regulatory_framework": "29 CFR Part 1926 (construction safety and health)",
+    "primary_regulator": "Occupational Safety and Health Administration (OSHA)",
+    "regulatory_sources": [
+      {
+        "id": "construction_safety",
+        "authority": "29 CFR",
+        "title": "Safety and health regulations for construction",
+        "parts": [
+          {
+            "from": 1926,
+            "to": 1926
+          }
+        ]
+      },
+      {
+        "id": "general_industry",
+        "authority": "29 CFR",
+        "title": "Occupational safety and health standards",
+        "parts": [
+          {
+            "from": 1910,
+            "to": 1910
+          }
+        ]
+      },
+      {
+        "id": "recordkeeping",
+        "authority": "29 CFR",
+        "title": "Recording and reporting occupational injuries and illnesses",
+        "parts": [
+          {
+            "from": 1904,
+            "to": 1904
+          }
+        ]
+      }
+    ]
+  },
+  "terminology": {
+    "default_locale": "en",
+    "locales": {
+      "en": {
+        "concepts": {
+          "tenant": {
+            "singular": "contractor",
+            "plural": "contractors"
+          },
+          "worker": {
+            "singular": "worker",
+            "plural": "workers"
+          },
+          "supervisor": {
+            "singular": "foreman",
+            "plural": "foremen"
+          },
+          "worksite": {
+            "singular": "jobsite",
+            "plural": "jobsites"
+          },
+          "rulebook": {
+            "singular": "safety manual",
+            "plural": "safety manuals"
+          },
+          "incident": {
+            "singular": "incident",
+            "plural": "incidents"
+          },
+          "equipment": {
+            "singular": "equipment",
+            "plural": "equipment"
+          },
+          "shift_briefing": {
+            "singular": "toolbox talk",
+            "plural": "toolbox talks"
+          },
+          "certification": {
+            "singular": "competency card",
+            "plural": "competency cards"
+          }
+        },
+        "labels": {
+          "role.foreman": "{@supervisor|sentence}",
+          "role.worker": "{@worker|sentence}"
+        }
+      }
+    }
+  },
+  "prompt_context": {
+    "industry_context_summary": "The users run commercial construction jobsites: crews work under a foreman, and the office tracks incidents, toolbox talks and competency cards.",
+    "tone_profile": {
+      "summary": "Plain and practical.",
+      "do": [
+        "Lead with what to do"
+      ]
+    },
+    "reading_level_target": {
+      "scale": "us_grade",
+      "grade": 7
+    },
+    "approved_glossary": [
+      {
+        "term": "toolbox talk",
+        "definition": "A short safety briefing before work starts."
+      }
+    ],
+    "forbidden_terms": [
+      {
+        "term": "OSHA-approved",
+        "reason": "The regulator does not approve this software"
+      }
+    ],
+    "example_scenarios": [
+      {
+        "id": "near_miss",
+        "title": "A near miss",
+        "situation": "A load swung close to a worker.",
+        "expected_handling": "Record it and notify the foreman."
+      }
+    ],
+    "task_examples": {
+      "shift_briefing_draft": [
+        "Topic tags look like LADDERS or TRENCHING."
+      ]
+    }
+  },
+  "roles": [
+    {
+      "id": "foreman",
+      "label_key": "role.foreman",
+      "is_administrator": true
+    },
+    {
+      "id": "worker",
+      "label_key": "role.worker"
+    }
+  ],
+  "incidents": {
+    "incident_categories": [
+      {
+        "id": "fall",
+        "label": "Fall"
+      },
+      {
+        "id": "struck_by",
+        "label": "Struck by object"
+      }
+    ],
+    "incident_statuses": [
+      {
+        "id": "open",
+        "label": "Open"
+      },
+      {
+        "id": "closed",
+        "label": "Closed"
+      }
+    ],
+    "severity_tiers": [
+      {
+        "id": "first_aid",
+        "label": "First aid",
+        "rank": 1,
+        "color": "gray"
+      },
+      {
+        "id": "recordable",
+        "label": "Recordable",
+        "rank": 2,
+        "color": "amber"
+      },
+      {
+        "id": "lost_time",
+        "label": "Lost time",
+        "rank": 3,
+        "color": "red"
+      }
+    ],
+    "default_severity": "first_aid",
+    "required_intake_fields": [
+      {
+        "id": "title",
+        "label": "Title",
+        "type": "text",
+        "required": true
+      },
+      {
+        "id": "category",
+        "label": "Category",
+        "type": "select",
+        "required": true,
+        "options_from": "incident_categories"
+      },
+      {
+        "id": "jobsite",
+        "label": "Jobsite",
+        "type": "reference",
+        "required": true,
+        "references_term": "worksite"
+      }
+    ],
+    "notification_rules": [
+      {
+        "id": "serious",
+        "when": {
+          "severities": [
+            "recordable",
+            "lost_time"
+          ]
+        },
+        "notify_roles": [
+          "foreman"
+        ],
+        "channels": [
+          "in_app",
+          "email"
+        ]
+      },
+      {
+        "id": "falls",
+        "when": {
+          "severities": [
+            "first_aid"
+          ],
+          "categories": [
+            "fall"
+          ]
+        },
+        "notify_roles": [
+          "foreman"
+        ],
+        "channels": [
+          "in_app"
+        ]
+      }
+    ]
+  },
+  "compliance_export_formats": [
+    {
+      "id": "osha_300",
+      "title": "Injury and illness log",
+      "description": "Log of work-related injuries and illnesses.",
+      "file_types": [
+        "csv",
+        "pdf"
+      ],
+      "regulation_refs": [
+        "29 CFR Part 1904"
+      ],
+      "integrity_manifest": false,
+      "retention_years": 5
+    }
+  ]
+}

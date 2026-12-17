@@ -1,0 +1,15 @@
+drop table content_draft;
+drop function content_draft_rules();
+drop table audit_event;
+drop table section_progress;
+drop table training_attempt;
+drop table completion_record_module;
+drop table completion_record;
+drop table instructor_credential;
+drop table worker;
+drop function training_module_content(uuid);
+drop table training_module_version;
+drop table knowledge_check;
+drop table content_block;
+drop table training_section;
+drop table training_module;

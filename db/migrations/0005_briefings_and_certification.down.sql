@@ -1,0 +1,19 @@
+-- Removes the tables of 0005 and everything in them. This does not ask.
+drop function sealed_record_hashes();
+drop table medical_examination_result;
+drop table certification_attachment;
+drop table certification_amendment;
+drop function keeps_medical_records(text);
+drop table certificate;
+drop table certification_decision;
+drop table certification_evidence;
+drop table medical_examination;
+drop table certification_holder;
+drop table designation;
+drop table briefing_attendance;
+drop table briefing;
+drop table record_seal;
+drop function seal_is_kept();
+drop function written_once();
+drop function seal_record();
+drop function record_hash(jsonb);

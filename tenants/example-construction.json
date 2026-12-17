@@ -1,0 +1,7 @@
+{
+  "tenant_id": "example_contractor",
+  "vertical_id": "construction",
+  "display_name": "Example Crane Service",
+  "product_name": "Crane Safety Ops",
+  "time_zone": "America/Chicago"
+}

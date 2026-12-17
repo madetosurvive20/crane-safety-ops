@@ -1,0 +1,65 @@
+import { mkdtempSync, readFileSync, writeFileSync, cpSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { memoryDb } from '../src/db/client.ts'
+import { MigrationError, migrateDown, migrateUp, migrationStatus, readMigrations } from '../src/db/migrate.ts'
+import { MIGRATIONS, count, objects, platformDb } from './db-support.ts'
+
+describe('schema migrations are reversible', () => {
+  it('has an undo file for every migration', () => {
+    expect(readMigrations(MIGRATIONS).map((m) => `${m.version}_${m.name}`)).toEqual(['0001_tenants_and_verticals', '0002_training', '0003_incidents', '0004_tenant_isolation', '0005_briefings_and_certification', '0006_certification_evidence_detail', '0007_equipment_records'])
+    const dir = mkdtempSync(join(tmpdir(), 'mig-'))
+    writeFileSync(join(dir, '0001_only_forward.up.sql'), 'create table x (id int);')
+    expect(() => readMigrations(dir)).toThrow(/has no undo file/)
+  })
+  it('goes up, all the way back down to an empty database, and up again', async () => {
+    const db = await memoryDb()
+    const empty = await objects(db)
+    expect(await migrateUp(db, MIGRATIONS)).toHaveLength(7)
+    const full = await objects(db)
+    expect(full.length).toBeGreaterThan(25)
+    expect(await migrateUp(db, MIGRATIONS)).toEqual([])
+    expect(await migrateDown(db, MIGRATIONS, 7)).toEqual(['0007_equipment_records', '0006_certification_evidence_detail', '0005_briefings_and_certification', '0004_tenant_isolation', '0003_incidents', '0002_training', '0001_tenants_and_verticals'])
+    expect(await objects(db)).toEqual(empty)
+    expect((await migrationStatus(db, MIGRATIONS)).every((m) => !m.applied)).toBe(true)
+    await migrateUp(db, MIGRATIONS)
+    expect(await objects(db)).toEqual(full)
+  })
+  it('undoes one step at a time, leaving the earlier tables and their rows alone', async () => {
+    const db = await platformDb()
+    await db.exec("insert into vertical (vertical_id, industry_name) values ('v', 'V'); insert into tenant (tenant_id, vertical_id, display_name) values ('t', 'v', 'T')")
+    // The newest first, and on its own: the tables it added go, with their rules, and nothing older is touched.
+    const newest = await objects(db)
+    expect(await migrateDown(db, MIGRATIONS, 1)).toEqual(['0007_equipment_records'])
+    const all = await objects(db)
+    expect(newest.filter((o) => !all.includes(o))).toEqual(['table public.equipment', 'table public.equipment_assembly', 'table public.equipment_inspection'])
+    expect(all.filter((o) => !newest.includes(o))).toEqual([])
+    expect(await migrateDown(db, MIGRATIONS, 1)).toEqual(['0006_certification_evidence_detail'])
+    const before = await objects(db)
+    expect(all.filter((o) => !before.includes(o))).toEqual(['table public.certification_evidence_detail'])
+    expect(await migrateDown(db, MIGRATIONS, 1)).toEqual(['0005_briefings_and_certification'])
+    const without = await objects(db)
+    expect(before.filter((o) => !without.includes(o))).toEqual([
+      'function keeps_medical_records', 'function record_hash', 'function seal_is_kept', 'function seal_record', 'function sealed_record_hashes', 'function written_once',
+      'table public.briefing', 'table public.briefing_attendance', 'table public.certificate', 'table public.certification_amendment', 'table public.certification_attachment',
+      'table public.certification_decision', 'table public.certification_evidence', 'table public.certification_holder', 'table public.designation',
+      'table public.medical_examination', 'table public.medical_examination_result', 'table public.record_seal',
+    ])
+    expect(without.filter((o) => !before.includes(o))).toEqual([])
+    expect(await migrateDown(db, MIGRATIONS, 2)).toEqual(['0004_tenant_isolation', '0003_incidents'])
+    expect(await count(db, 'tenant')).toBe(1)
+    expect((await objects(db)).some((o) => o.includes('incident_record'))).toBe(false)
+    expect((await objects(db)).some((o) => o.includes('training_module'))).toBe(true)
+  })
+  it('refuses to continue when a migration was edited after it ran', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mig-'))
+    cpSync(MIGRATIONS, dir, { recursive: true })
+    const db = await memoryDb()
+    await migrateUp(db, dir)
+    const file = join(dir, '0003_incidents.up.sql')
+    writeFileSync(file, readFileSync(file, 'utf8') + '\n-- a later edit')
+    await expect(migrateUp(db, dir)).rejects.toThrow(MigrationError)
+    await expect(migrateDown(db, dir)).rejects.toThrow(/was changed after it was applied/)
+  })
+})

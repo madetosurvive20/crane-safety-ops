@@ -1,0 +1,71 @@
+{
+  "tenant_id": "pilot_builders",
+  "vertical_id": "construction",
+  "display_name": "Pilot Builders Inc.",
+  "product_name": "Crane Safety Ops",
+  "rulebook_name": "Pilot Builders Site Safety Plan",
+  "enabled_features": [
+    "osha_recordkeeping_export"
+  ],
+  "establishments": [
+    {
+      "id": "harbor_street",
+      "name": "Pilot Builders Inc., Harbor Street project",
+      "street": "400 Harbor Street",
+      "city": "Springfield",
+      "state": "IL",
+      "zip": "62701",
+      "naics_code": "236220",
+      "industry_description": "Commercial and institutional building construction",
+      "ein": "00-0000000",
+      "log": "own",
+      "job_sites": [
+        {
+          "name": "Harbor Street Medical Office Building",
+          "expected": "year_or_longer",
+          "started_on": "2025-09-02"
+        }
+      ]
+    },
+    {
+      "id": "short_term_central",
+      "name": "Pilot Builders Inc., short-term sites, central Illinois",
+      "street": "12 Yard Road",
+      "city": "Springfield",
+      "state": "IL",
+      "zip": "62702",
+      "naics_code": "236220",
+      "industry_description": "Commercial and institutional building construction",
+      "log": "short_term_sites",
+      "job_sites": [
+        {
+          "name": "Elm Street Clinic Renovation",
+          "expected": "under_a_year",
+          "started_on": "2026-02-02"
+        },
+        {
+          "name": "Lakeview School Roof",
+          "expected": "under_a_year",
+          "started_on": "2026-06-15"
+        }
+      ]
+    },
+    {
+      "id": "main_office",
+      "name": "Pilot Builders Inc., main office and yard",
+      "street": "12 Yard Road",
+      "city": "Springfield",
+      "state": "IL",
+      "zip": "62702",
+      "naics_code": "236220",
+      "industry_description": "Commercial and institutional building construction",
+      "log": "own",
+      "job_sites": [
+        {
+          "name": "Springfield Yard",
+          "expected": "year_or_longer"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "tenant_id": "pilot_lift",
+  "vertical_id": "construction",
+  "display_name": "Pilot Lift & Rigging Co.",
+  "product_name": "Crane Safety Ops",
+  "rulebook_name": "Pilot Lift & Rigging Lift Planning and Safety Manual",
+  "time_zone": "America/Chicago",
+  "enabled_features": [
+    "osha_recordkeeping_export",
+    "operator_certification_card",
+    "crane_equipment_records"
+  ],
+  "establishments": [
+    {
+      "id": "yard",
+      "name": "Pilot Lift & Rigging Co., crane yard and office",
+      "street": "80 Boom Road",
+      "city": "Springfield",
+      "state": "IL",
+      "zip": "62703",
+      "naics_code": "238990",
+      "industry_description": "Crane rental with operator, and rigging",
+      "ein": "00-0000001",
+      "log": "own",
+      "job_sites": [
+        {
+          "name": "Boom Road Yard",
+          "expected": "year_or_longer"
+        }
+      ]
+    },
+    {
+      "id": "short_term_sites",
+      "name": "Pilot Lift & Rigging Co., short-term lift sites",
+      "street": "80 Boom Road",
+      "city": "Springfield",
+      "state": "IL",
+      "zip": "62703",
+      "naics_code": "238990",
+      "industry_description": "Crane rental with operator, and rigging",
+      "log": "short_term_sites",
+      "job_sites": [
+        {
+          "name": "Harbor Street Steel Erection",
+          "expected": "under_a_year",
+          "started_on": "2026-08-03"
+        },
+        {
+          "name": "Riverside Rooftop Unit Lift",
+          "expected": "under_a_year",
+          "started_on": "2026-11-09"
+        }
+      ]
+    }
+  ]
+}
