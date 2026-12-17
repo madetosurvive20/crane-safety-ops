@@ -52,7 +52,7 @@ function plannedFor(o: SetupFormView): string {
     return `<tr><td><a href="/lifts/${esc(p.id)}">${esc(p.description)}</a><br><span class="muted">${esc(p.site)}</span></td><td>${esc(support(i.setup_support))}</td><td>${typeof i.counterweight_lb === 'number' ? esc(lb(i.counterweight_lb)) : 'not in the plan'}</td><td>${esc(mats)}</td></tr>`
   }
   return `<section class="card"><h2>Lifts planned on ${esc(o.crane.number)} today</h2>
-<p>Set it up as the plan was worked out: the load chart holds only for that set-up. A different support, counterweight or site, or smaller mats, and the lift is not made on this set-up.</p>
+<p>Set it up as the plan was worked out: the load chart holds only for that set-up. A different support or counterweight, or smaller mats, and the lift is not made on this set-up. A site written differently from the plan is checked before the lift.</p>
 <table><thead><tr><th>Lift</th><th>Set up</th><th>Counterweight</th><th>Mats</th></tr></thead><tbody>${plans.map(row).join('')}</tbody></table></section>`
 }
 

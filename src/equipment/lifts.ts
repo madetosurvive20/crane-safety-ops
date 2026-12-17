@@ -396,7 +396,7 @@ export function liftWorking(lp: LiftPlanning, chart: LoadChart | undefined, d: L
     if (!(typeof cw === 'number' && Number.isInteger(cw) && cw >= 0 && cw <= LIMITS.load_lb)) problems.push('a plan for a crane set up at each site gives the counterweight the load chart is read for, a whole number of pounds (0 where it carries none)')
     else u.push(`Counterweight: ${lb(cw)}, as the load chart for this configuration says.`)
     if (positive(d.mat_length_ft) && positive(d.mat_width_ft)) u.push(`Mats under the most loaded support: ${ft(d.mat_length_ft!)} × ${ft(d.mat_width_ft!)}, or larger.`)
-    u.push('On the day of the lift, the set-up recorded at the site is held to these; another site, support or counterweight, or smaller mats, and the lift is not made on it.')
+    u.push('On the day of the lift, the set-up recorded at the site is held to these: another support or counterweight, or smaller mats, and the lift is not made on it; a set-up recorded under another site name is confirmed to be the same place before the lift.')
     working.push({ heading: 'Set-up the chart is read for', lines: u })
   }
 

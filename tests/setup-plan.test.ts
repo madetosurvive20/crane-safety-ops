@@ -180,7 +180,7 @@ describe('a plan for a crane set up at each site', () => {
       'Set up: On outriggers, fully extended.',
       'Counterweight: 13,200 lb, as the load chart for this configuration says.',
       'Mats under the most loaded support: 4 ft × 4 ft, or larger.',
-      'On the day of the lift, the set-up recorded at the site is held to these; another site, support or counterweight, or smaller mats, and the lift is not made on it.',
+      'On the day of the lift, the set-up recorded at the site is held to these: another support or counterweight, or smaller mats, and the lift is not made on it; a set-up recorded under another site name is confirmed to be the same place before the lift.',
     ])
   })
 
@@ -301,7 +301,7 @@ describe('set-up from a plan, on the demo', () => {
         `The load chart, and the plan's capacity and ground figures, hold only for the set-up the plan was worked out on; set the crane up as planned, or plan the lift again for this set-up (${AUTH}).`,
     ])
     const t = (await page(`/lifts/${(await rooftop()).id}`, lou)).text
-    expect(t).toContain('Set-up at the site Record the set-up lift "Rooftop air handling unit 1, set on its curb" at Riverside Rooftop Unit Lift is not made on the set-up in place')
+    expect(t).toContain('Set-up at the site Record the set-up Lift "Rooftop air handling unit 1, set on its curb" at Riverside Rooftop Unit Lift is not made on the set-up in place')
   }, SLOW)
 
   it('keeps the figures written once and sealed with the set-up', async () => {

@@ -206,7 +206,7 @@ ${o.preview ? workingBlock(o.preview) : ''}
   ${
     o.supports?.length
       ? `<section class="card stack"><h2>Set-up the chart is read for</h2>
-    <p class="muted">For a crane set up at each site (a mobile crane). On the day of the lift, the set-up recorded at the site is held to these and to the mat above, and to the site named as the set-up names it.</p>
+    <p class="muted">For a crane set up at each site (a mobile crane). On the day of the lift, the set-up recorded at the site is compared with these and with the mat above. A different support or counterweight, or a smaller mat, stops the lift. If the set-up gives the site a different name from the plan, someone confirms it is the same place before the lift.</p>
     <label>Set up<select name="setup_support"><option value="">Choose one</option>${o.supports.map((s) => `<option value="${esc(s.id)}"${o.values?.setup_support === s.id ? ' selected' : ''}>${esc(s.title)}</option>`).join('')}</select></label>
     ${num(o, 'counterweight_lb', 'Counterweight the chart is read for, lb (0 if none)')}
   </section>`
@@ -230,12 +230,14 @@ ${o.preview ? workingBlock(o.preview) : ''}
 }
 
 /** The set-up in place on the day of the lift, held to the plan. */
+const upFirst = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
 function setupMatchCard(p: LiftPlan, m: SetupMatch, canSetUp: boolean): string {
   const body =
     m.level === 'stop'
-      ? `<p class="alert stop">${esc(m.text)}</p>`
+      ? `<p class="alert stop">${esc(upFirst(m.text))}</p>`
       : m.level === 'todo'
-        ? `<p class="alert warn">${esc(m.text)}</p>`
+        ? `<p class="alert warn">${esc(upFirst(m.text))}</p>`
         : `<p class="ok-text">Set up as planned.</p>`
   const same = m.same.length ? `<ul>${m.same.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''
   const link = canSetUp && m.level ? `<a class="link-button" href="/cranes/${encodeURIComponent(p.equipment_number)}/setup">Record the set-up</a>` : ''
