@@ -3046,6 +3046,51 @@
           "may_be_not_applicable": false
         }
       ]
+    },
+    "assignments": {
+      "authority": "29 CFR 1926.1427 (operators), 1926.1425(c) and 1926.1404(r) (riggers), 1926.1428 (signal persons), 1926.1404(a) (A/D directors), 1926.1412 (inspections)",
+      "roles": [
+        {
+          "id": "operator",
+          "title": "Operator",
+          "program": "crane_operator",
+          "classes": {
+            "lattice_boom_crawler": "lattice_boom_crawler",
+            "lattice_boom_truck": "lattice_boom_truck",
+            "telescopic_swing_cab": "telescopic_swing_cab",
+            "telescopic_fixed_cab": "telescopic_fixed_cab",
+            "tower_crane": "tower_crane",
+            "self_erecting_tower_crane": "self_erecting_tower_crane",
+            "articulating_boom": "articulating_boom"
+          }
+        },
+        {
+          "id": "rigger",
+          "title": "Rigger",
+          "program": "qualified_rigger",
+          "service_class": "hoisting"
+        },
+        {
+          "id": "signal_person",
+          "title": "Signal person",
+          "program": "signal_person"
+        },
+        {
+          "id": "ad_director",
+          "title": "A/D director",
+          "program": "ad_director",
+          "classes": {
+            "tower_crane": "tower_crane",
+            "self_erecting_tower_crane": "self_erecting_tower_crane",
+            "lattice_boom_crawler": "lattice_boom",
+            "lattice_boom_truck": "lattice_boom",
+            "telescopic_swing_cab": "telescopic_boom",
+            "telescopic_fixed_cab": "telescopic_boom"
+          }
+        }
+      ],
+      "expiring_within_days": 30,
+      "shift_inspection": "shift"
     }
   }
 }

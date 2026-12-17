@@ -8,6 +8,11 @@ export interface Db {
   /** Any number of statements, no parameters. */
   exec(sql: string): Promise<void>
   close(): Promise<void>
+  /**
+   * The account each company-scoped transaction acts as (see asTenant), where
+   * it is set: one that owns no table, so the row rules apply to it.
+   */
+  actingRole?: string
 }
 
 export async function connect(url: string): Promise<Db> {
@@ -25,6 +30,17 @@ export async function connect(url: string): Promise<Db> {
 export async function memoryDb(): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite')
   const db = new PGlite()
+  return {
+    query: async (sql, params = []) => (await db.query(sql, params as unknown[])).rows as never,
+    exec: async (sql) => void (await db.exec(sql)),
+    close: () => db.close(),
+  }
+}
+
+/** PostgreSQL in-process, kept in a folder on disk: for running the app on one machine without a database server. */
+export async function fileDb(dir: string): Promise<Db> {
+  const { PGlite } = await import('@electric-sql/pglite')
+  const db = new PGlite(dir)
   return {
     query: async (sql, params = []) => (await db.query(sql, params as unknown[])).rows as never,
     exec: async (sql) => void (await db.exec(sql)),

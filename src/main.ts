@@ -3,19 +3,26 @@ import { ConfigError } from './config/errors.ts'
 import { initPlatform } from './startup.ts'
 
 /**
- * Entry point. `npm start` boots with the tenant file named by TENANT_FILE;
- * `npm run validate` does the same checks and exits. A malformed file prints
- * every problem and exits non-zero, so a deploy or a container start fails.
+ * Entry point.
+ *
+ *   npm start                 checks the configuration, then serves the app
+ *   npm run validate          checks the configuration and exits
+ *
+ * The company is the tenant file named by TENANT_FILE (default: the fictional
+ * Pilot Lift & Rigging Co.). A malformed file prints every problem and exits
+ * non-zero, so a deploy or a container start fails before anyone signs in.
  */
 const verticalsDir = resolve(process.env.VERTICALS_DIR ?? 'verticals')
-const tenantFile = resolve(process.env.TENANT_FILE ?? 'tenants/example-rail.json')
+const tenantFile = resolve(process.env.TENANT_FILE ?? 'tenants/pilot-crane.json')
+const checkOnly = process.argv.includes('--check')
 
 try {
   const platform = initPlatform({ verticalsDir, tenantFile })
-  const { identity } = platform.vertical
-  console.log(`Loaded ${platform.verticals.size} vertical(s): ${[...platform.verticals.keys()].join(', ')}`)
-  console.log(`Tenant "${platform.tenant.display_name}" runs vertical "${identity.vertical_id}" (${identity.industry_name}; ${identity.primary_regulator}).`)
-  console.log(`${platform.terminology.term('worker', { article: true, casing: 'sentence' })} reports ${platform.terminology.term('incident', { article: true })} to the ${platform.terminology.term('supervisor')}.`)
+  console.log(`Configuration checked: "${platform.tenant.display_name}" (${platform.vertical.identity.industry_name}; ${platform.vertical.identity.primary_regulator}).`)
+  if (!checkOnly) {
+    const { startServer } = await import('./web/server.ts')
+    await startServer(platform)
+  }
 } catch (e) {
   if (e instanceof ConfigError) {
     console.error(e.message)

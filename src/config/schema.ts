@@ -573,6 +573,23 @@ const AssemblyWork = z.strictObject({
     )
     .min(1),
 })
+/**
+ * The day's assignments: who operates, rigs, signals or directs on which piece
+ * of equipment. Each role is filled only by a person certified under its
+ * program, for the class the role names (`service_class`), the class matching
+ * the type of equipment (`classes`), or, with neither, any class.
+ */
+const Assignments = z.strictObject({
+  roles: z
+    .array(z.strictObject({ id, title: text, program: id, service_class: id.optional(), classes: z.record(id, id).optional() }))
+    .min(1),
+  /** A certification that expires within this many days is shown on the board. */
+  expiring_within_days: z.number().int().min(1).max(365).default(30),
+  /** The inspection made each shift before the equipment is used: equipment assigned for a day without one that day is to be inspected first. */
+  shift_inspection: id.optional(),
+  /** Under the board's title: the rules the assignments are checked against. */
+  authority: text,
+})
 const EquipmentRecords = z.strictObject({
   /** What the records call a piece of equipment. */
   word: z.strictObject({ singular: text, plural: text }),
@@ -580,6 +597,8 @@ const EquipmentRecords = z.strictObject({
   types: z.array(EquipmentType).min(1),
   inspections: z.array(InspectionKind).min(1),
   assembly: AssemblyWork.optional(),
+  /** Who works each piece of equipment on a day, and what the morning board checks of them. */
+  assignments: Assignments.optional(),
   /** Under the title of each equipment file, e.g. the rules it is kept under. */
   citation: text.optional(),
 })
@@ -803,6 +822,22 @@ export const VerticalConfig = z
         })
       } else if (eq.inspections.some((k) => k.before_work.length || k.after_work.length)) {
         issue(['equipment_records'], 'an inspection is tied to assembly work, and there is no equipment_records.assembly')
+      }
+      const asg = eq.assignments
+      if (asg) {
+        for (const d of duplicates(asg.roles.map((r) => r.id))) issue(['equipment_records', 'assignments', 'roles'], `duplicate id "${d}"`)
+        asg.roles.forEach((r, i) => {
+          const at = ['equipment_records', 'assignments', 'roles', i]
+          const program = cfg.certification_programs.find((p) => p.id === r.program)
+          if (!program) return issue([...at, 'program'], `"${r.program}" is not one of certification_programs`)
+          if (r.service_class && r.classes) issue(at, 'names one class for every type and a class for each type; it names one or the other')
+          if (r.service_class && !program.service_classes.some((c) => c.id === r.service_class)) issue([...at, 'service_class'], `"${r.service_class}" is not a class of ${program.id}`)
+          for (const [type, cls] of Object.entries(r.classes ?? {})) {
+            if (!types.has(type)) issue([...at, 'classes', type], `"${type}" is not one of equipment_records.types`)
+            if (!program.service_classes.some((c) => c.id === cls)) issue([...at, 'classes', type], `"${cls}" is not a class of ${program.id}`)
+          }
+        })
+        if (asg.shift_inspection && !eq.inspections.some((k) => k.id === asg.shift_inspection)) issue(['equipment_records', 'assignments', 'shift_inspection'], `"${asg.shift_inspection}" is not one of equipment_records.inspections`)
       }
     }
 

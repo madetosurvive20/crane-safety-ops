@@ -25,8 +25,14 @@ export type Actor = { tenant_id: string; user_id?: string }
 export async function asTenant<T>(db: Db, who: Actor, work: () => Promise<T>): Promise<T> {
   return transaction(db, async () => {
     await db.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [who.tenant_id, who.user_id ?? ''])
+    await actAs(db)
     return work()
   })
+}
+
+/** Takes on the connection's acting account, if it has one, for the rest of the transaction. */
+async function actAs(db: Db): Promise<void> {
+  if (db.actingRole) await db.exec(`set local role "${db.actingRole.replaceAll('"', '""')}"`)
 }
 
 /** The same, for reading: one snapshot, nothing written, and times in UTC so that a time reads the same whoever asks. */
@@ -35,6 +41,7 @@ export async function reading<T>(db: Db, who: Actor, work: () => Promise<T>): Pr
   try {
     await db.query("select set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true)", [who.tenant_id, who.user_id ?? ''])
     await db.exec("set local time zone 'UTC'")
+    await actAs(db)
     return await work()
   } finally {
     await db.exec('rollback')

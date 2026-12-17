@@ -4,7 +4,9 @@
   "description": "Safety records, daily checks and AI assistance for crane companies: inspectors and managers",
   "scripts": {
     "start": "tsx src/main.ts",
+    "demo": "DEMO=1 tsx src/main.ts",
     "validate": "tsx src/main.ts --check",
+    "account": "tsx src/web/account-cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:live": "vitest run --config vitest.live.config.ts",

@@ -1,0 +1,221 @@
+import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
+import type { Db } from '../db/client.ts'
+import { assignCrane, cancelAssignment } from '../db/assignments.ts'
+import { recordAssembly, recordInspection, registerEquipment } from '../db/equipment.ts'
+import * as held from '../db/held.ts'
+import { syncTenant, syncVertical } from '../db/sync.ts'
+import { addDays } from '../export/dates.ts'
+
+/**
+ * A fictional crane company's records, written through the same functions and
+ * checks as real ones, with every date counted from `day` so that the morning
+ * board for `day` shows one of each thing it can show:
+ *
+ *   TC-1   tower crane, Harbor Street: in order; its shift inspection made today;
+ *          a counterweight deficiency being watched; its signal person's
+ *          certification expires in 12 days
+ *   TC-2   tower crane, South Pier: monthly inspection overdue; not assigned
+ *   MC-204 telescopic crane, Riverside: monthly inspection due in 3 days; no
+ *          shift inspection yet today; one rigger stopped from rigging work
+ *          yesterday, after being assigned
+ *   MC-310 telescopic crane: a hydraulic leak found 2 days ago is a hazard, and
+ *          the crane is assigned today
+ *   LC-150 lattice boom crawler in the yard: not up, not assigned (an
+ *          assignment for it today was cancelled)
+ *
+ * Every name, number and company is made up.
+ */
+
+type Scope = { tenant: TenantConfig; vertical: VerticalConfig }
+
+export const DEMO_PEOPLE: [string, string][] = [
+  ['E-201', 'Avery Director'],
+  ['E-202', 'Blake Rigger'],
+  ['E-203', 'Drew Signal'],
+  ['E-205', 'Sky Hoister'],
+  ['E-206', 'Morgan Operator'],
+  ['E-207', 'Riley Operator'],
+  ['E-208', 'Casey Rigger'],
+  ['E-209', 'Jesse Operator'],
+]
+
+const SUPERVISOR = 'Sam Supervisor'
+const signed = { attestation: 'I certify that this entry is true and that I made it.', recorded_by: SUPERVISOR }
+const PAT = { inspected_by: 'Pat Inspector', inspector_title: 'Crane Inspector' }
+const LOU = { inspected_by: 'Lou Competent', inspector_title: 'Lift Supervisor' }
+
+export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
+  const d = (n: number) => addDays(day, n)
+  const cfg = p.vertical.equipment_records!
+  const tenantId = p.tenant.tenant_id
+
+  await syncVertical(db, p.vertical)
+  await syncTenant(db, p.tenant)
+  for (const [number, name] of DEMO_PEOPLE) {
+    await held.asTenant(db, { tenant_id: tenantId }, () =>
+      db.query('insert into worker (tenant_id, vertical_id, worker_number, display_name) values ($1, $2, $3, $4)', [tenantId, p.vertical.identity.vertical_id, number, name]),
+    )
+    await held.enrolCertificationHolder(db, p, { worker_number: number, recorded_by: SUPERVISOR })
+  }
+  await held.designate(db, p, { kind: 'certificate_signer', person_name: SUPERVISOR, title: 'Safety Director', designated_on: d(-400), recorded_by: SUPERVISOR })
+  await held.designate(db, p, { kind: 'qualified_crane_inspector', person_name: 'Pat Inspector', title: 'Crane Inspector', designated_on: d(-400), recorded_by: SUPERVISOR })
+  await held.designate(db, p, { kind: 'competent_crane_inspector', person_name: 'Lou Competent', title: 'Lift Supervisor', designated_on: d(-400), recorded_by: SUPERVISOR })
+
+  // ── people ────────────────────────────────────────────────────────────────
+  const evidence = (e: Record<string, unknown>) => held.recordEvidence(db, p, { ...signed, result: 'pass', summary: 'On the record.', ...e } as Parameters<typeof held.recordEvidence>[2])
+  const decide = (x: Record<string, unknown>) => held.recordDecision(db, p, { ...signed, decision: 'certified', ...x } as Parameters<typeof held.recordDecision>[2])
+
+  const operator = async (number: string, type: string, make: string, model: string, configuration: string, until: string) => {
+    const o = { worker_number: number, program: 'crane_operator' }
+    await evidence({ ...o, kind: 'training', event_date: d(-220), conducted_by: 'Sam Trainer', summary: 'Classroom and seat time.' })
+    await evidence({ ...o, kind: 'power_line_training', event_date: d(-219), conducted_by: 'Sam Trainer', summary: 'Power line safety.' })
+    await evidence({ ...o, kind: 'crane_certification', event_date: d(-215), valid_until: until, details: { issuer: 'Example Crane Certification Board', number: `ECCB-${number.slice(2)}0`, type } })
+    await evidence({ ...o, kind: 'operator_evaluation', event_date: d(-212), conducted_by: 'Lee Evaluator', details: { type, make, model, configuration } })
+    await decide({ ...o, service_class: type, decision_date: d(-210), expires_on: until })
+  }
+  await operator('E-201', 'tower_crane', 'Example Towers', 'HT-180', '60 m jib, free-standing', d(1500))
+  await operator('E-206', 'telescopic_swing_cab', 'Example Cranes', 'TS-40', '110 ft main boom, full counterweight', d(1400))
+  await operator('E-207', 'telescopic_swing_cab', 'Example Cranes', 'TS-60', '127 ft main boom, full counterweight', d(1300))
+  await operator('E-209', 'lattice_boom_crawler', 'Example Cranes', 'LC-150', '160 ft boom, no jib', d(21))
+
+  // The A/D director, certified for tower cranes.
+  const director = { worker_number: 'E-201', program: 'ad_director' }
+  const tower = { type: 'tower_crane', equipment: 'Example Towers HT-180, hammerhead' }
+  await evidence({ ...director, kind: 'ad_procedures_training', event_date: d(-208), conducted_by: 'Sam Trainer', details: { ...tower, procedures: 'manufacturer' } })
+  await evidence({ ...director, kind: 'ad_experience', event_date: d(-207), details: { type: 'tower_crane', jobs: 'Eight tower crane erections and three climbs.' } })
+  await evidence({ ...director, kind: 'ad_assessment', event_date: d(-206), conducted_by: 'Lee Evaluator', details: { ...tower, tasks: 'Directed an erection: briefing, blocking, counterweight sequence.' } })
+  await evidence({ ...director, kind: 'competent_person_authorization', event_date: d(-206), conducted_by: SUPERVISOR, details: { scope: 'Stop any erecting, climbing or dismantling work.' } })
+  await decide({ ...director, service_class: 'tower_crane', decision_date: d(-205), expires_on: d(500) })
+
+  // Riggers.
+  for (const [number, work] of [['E-202', 'assembly_disassembly'], ['E-202', 'hoisting'], ['E-205', 'hoisting'], ['E-208', 'hoisting']] as const) {
+    await evidence({ worker_number: number, program: 'qualified_rigger', kind: 'training', event_date: d(-204), conducted_by: 'Sam Trainer' })
+    await evidence({ worker_number: number, program: 'qualified_rigger', kind: 'rigging_demonstration', event_date: d(-203), conducted_by: 'Lee Evaluator', details: { type: work, tasks: 'Rigged and hoisted a test load.' } })
+    await decide({ worker_number: number, program: 'qualified_rigger', service_class: work, decision_date: d(-202), expires_on: d(900) })
+  }
+  // A signal person whose qualification runs out in 12 days.
+  for (const kind of ['signal_test_written', 'signal_test_practical']) {
+    await evidence({ worker_number: 'E-203', program: 'signal_person', kind, event_date: d(-201), conducted_by: 'Lee Evaluator', details: { type: 'hand_signals', evaluator: 'third_party' } })
+  }
+  await decide({ worker_number: 'E-203', program: 'signal_person', service_class: 'hand_signals', decision_date: d(-200), expires_on: d(12) })
+
+  // ── cranes ────────────────────────────────────────────────────────────────
+  const answers = (kind: string, type: string, instead: Record<string, Record<string, unknown>> = {}) =>
+    cfg.inspections.find((k) => k.id === kind)!.items
+      .filter((i) => !i.applies_to || i.applies_to.includes(type))
+      .map((i) => ({ item: i.id, result: 'ok', ...instead[i.id] }))
+  const inspect = (number: string, x: Record<string, unknown>) => recordInspection(db, p, { ...signed, equipment_number: number, ...x } as Parameters<typeof recordInspection>[2])
+  const checks = (work: string, type: string) =>
+    cfg.assembly!.checks
+      .filter((c) => (!c.applies_to || c.applies_to.includes(type)) && (!c.work || c.work.includes(work)))
+      .map((c) => ({ check: c.id, result: 'done', ...(c.note_required ? { note: 'Checked and recorded on the job sheet.' } : {}) }))
+  const crew = [
+    { name: 'Blake Rigger', worker_number: 'E-202', role: 'rigger', briefed: true },
+    { name: 'Drew Signal', worker_number: 'E-203', role: 'signal_person', briefed: true },
+  ]
+  const loadTest = { weights: 'Certified test weights, 12.5 t total.', test_load: '110% of rated load at 40 m radius', procedure: "Manufacturer's load test procedure, section 7.", result: 'pass' }
+
+  const towerCrane = async (number: string, site: string, serial: string, up: number, watched: boolean) => {
+    await registerEquipment(db, p, { ...signed, equipment_number: number, equipment_type: 'tower_crane', make: 'Example Towers', model: 'HT-180', serial_number: serial, description: `Hammerhead tower crane, ${site}` })
+    const rust = { counterweight: { result: 'deficiency', note: 'Surface rust on counterweight slab 3, no section loss.', disposition: 'monitor' } }
+    const pre = await inspect(number, { kind: 'pre_erection', inspected_on: d(up - 5), ...PAT, site, items: answers('pre_erection', 'tower_crane', watched ? rust : {}), summary: 'Components inspected in the yard before shipping.' })
+    await recordAssembly(db, p, {
+      ...signed,
+      equipment_number: number,
+      work: 'erecting',
+      site,
+      started_on: d(up - 2),
+      completed_on: d(up),
+      director_number: 'E-201',
+      procedures: 'manufacturer',
+      procedures_reviewed: true,
+      configuration: '8 mast sections, 60 m jib, 4 counterweight slabs, free-standing at 42 m.',
+      crew,
+      checks: checks('erecting', 'tower_crane'),
+      summary: 'Erected with the assist crane.',
+    } as Parameters<typeof recordAssembly>[2])
+    await inspect(number, { kind: 'post_erection', inspected_on: d(up + 1), ...PAT, site, items: answers('post_erection', 'tower_crane'), load_test: loadTest, summary: 'Plumb within tolerance.' })
+    return pre
+  }
+  // TC-1: up 60 days, monthly 10 days ago, shift inspection this morning.
+  const pre1 = await towerCrane('TC-1', 'Harbor Street Steel Erection', 'ET-18-0441', -60, true)
+  await inspect('TC-1', {
+    kind: 'monthly',
+    inspected_on: d(-10),
+    ...LOU,
+    site: 'Harbor Street Steel Erection',
+    items: answers('monthly', 'tower_crane'),
+    monitored: [{ inspection_id: pre1, item: 'counterweight', note: 'Rust unchanged.', disposition: 'monitor' }],
+  })
+  await inspect('TC-1', { kind: 'shift', inspected_on: day, ...LOU, site: 'Harbor Street Steel Erection', items: answers('shift', 'tower_crane') })
+  // TC-2: up 98 days, last monthly 66 days ago.
+  await towerCrane('TC-2', 'South Pier Tower', 'ET-18-0502', -98, false)
+  await inspect('TC-2', { kind: 'monthly', inspected_on: d(-66), ...LOU, site: 'South Pier Tower', items: answers('monthly', 'tower_crane') })
+
+  const mobile = async (number: string, type: string, model: string, serial: string, description: string) => {
+    await registerEquipment(db, p, { ...signed, equipment_number: number, equipment_type: type, make: 'Example Cranes', model, serial_number: serial, description })
+  }
+  // MC-204: monthly due in 3 days.
+  await mobile('MC-204', 'telescopic_swing_cab', 'TS-40', 'EC-40-1187', '40-ton telescopic crane')
+  await inspect('MC-204', { kind: 'annual', inspected_on: d(-200), ...PAT, items: answers('annual', 'telescopic_swing_cab') })
+  await inspect('MC-204', { kind: 'monthly', inspected_on: addMonthsBack(d(3), 1), ...LOU, items: answers('monthly', 'telescopic_swing_cab') })
+  // MC-310: a hydraulic leak found 2 days ago.
+  await mobile('MC-310', 'telescopic_swing_cab', 'TS-60', 'EC-60-0218', '60-ton telescopic crane')
+  await inspect('MC-310', { kind: 'annual', inspected_on: d(-150), ...PAT, items: answers('annual', 'telescopic_swing_cab') })
+  await inspect('MC-310', {
+    kind: 'monthly',
+    inspected_on: d(-2),
+    ...LOU,
+    items: answers('monthly', 'telescopic_swing_cab', { pressure_lines: { result: 'deficiency', note: 'Hydraulic hose weeping at the boom hoist cylinder fitting.', disposition: 'hazard' } }),
+    summary: 'Tagged out at the yard.',
+  })
+  // LC-150: in the yard.
+  await mobile('LC-150', 'lattice_boom_crawler', 'LC-150', 'EC-150-0033', '150-ton lattice boom crawler')
+
+  // ── today's assignments ───────────────────────────────────────────────────
+  const assign = (equipment_number: string, worker_number: string, role: string, site?: string) =>
+    assignCrane(db, p, { work_date: day, equipment_number, worker_number, role, site, recorded_by: SUPERVISOR })
+  await assign('TC-1', 'E-201', 'operator', 'Harbor Street Steel Erection')
+  await assign('TC-1', 'E-202', 'rigger', 'Harbor Street Steel Erection')
+  await assign('TC-1', 'E-203', 'signal_person', 'Harbor Street Steel Erection')
+  await assign('MC-204', 'E-206', 'operator', 'Riverside Rooftop Unit Lift')
+  await assign('MC-204', 'E-205', 'rigger', 'Riverside Rooftop Unit Lift')
+  await assign('MC-204', 'E-208', 'rigger', 'Riverside Rooftop Unit Lift')
+  await assign('MC-310', 'E-207', 'operator', 'North Yard')
+  const lc = await assign('LC-150', 'E-209', 'operator', 'Harbor Street Steel Erection')
+  await cancelAssignment(db, p, { assignment_id: lc, reason: 'Crane stays in the yard; the pick moved to next week.', recorded_by: SUPERVISOR })
+  // Stopped from rigging work yesterday, after the assignment was made.
+  await evidence({ worker_number: 'E-208', program: 'qualified_rigger', kind: 'service_stopped', event_date: d(-1), summary: 'Taken off rigging work pending review of a dropped-load near miss.' })
+}
+
+/** The same day of the month, `n` months earlier (or the month's last day). */
+function addMonthsBack(day: string, n: number): string {
+  const [y, m, dd] = day.split('-').map(Number) as [number, number, number]
+  const first = new Date(Date.UTC(y, m - 1 - n, 1))
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(dd, last))).toISOString().slice(0, 10)
+}
+
+/**
+ * A second, smaller made-up company in the same database: one crane and one
+ * operator. It is there to show that each company sees only its own records.
+ */
+export async function seedSecondCompany(db: Db, p: Scope, day: string): Promise<void> {
+  const d = (n: number) => addDays(day, n)
+  const cfg = p.vertical.equipment_records!
+  const tenantId = p.tenant.tenant_id
+  await syncVertical(db, p.vertical)
+  await syncTenant(db, p.tenant)
+  await held.asTenant(db, { tenant_id: tenantId }, () =>
+    db.query('insert into worker (tenant_id, vertical_id, worker_number, display_name) values ($1, $2, $3, $4)', [tenantId, p.vertical.identity.vertical_id, 'K-1', 'Kai Operator']),
+  )
+  await held.enrolCertificationHolder(db, p, { worker_number: 'K-1', recorded_by: 'Kim Owner' })
+  await held.designate(db, p, { kind: 'qualified_crane_inspector', person_name: 'Kim Owner', title: 'Owner', designated_on: d(-400), recorded_by: 'Kim Owner' })
+  const s = { attestation: 'I certify that this entry is true and that I made it.', recorded_by: 'Kim Owner' }
+  await registerEquipment(db, p, { ...s, equipment_number: 'MC-11', equipment_type: 'telescopic_fixed_cab', make: 'Example Cranes', model: 'TF-30', description: '30-ton boom truck' })
+  const answers = (kind: string) =>
+    cfg.inspections.find((k) => k.id === kind)!.items.filter((i) => !i.applies_to || i.applies_to.includes('telescopic_fixed_cab')).map((i) => ({ item: i.id, result: 'ok' }))
+  for (const [kind, on] of [['annual', d(-90)], ['monthly', d(-5)]] as const) {
+    await recordInspection(db, p, { ...s, equipment_number: 'MC-11', kind, inspected_on: on, inspected_by: 'Kim Owner', items: answers(kind) } as Parameters<typeof recordInspection>[2])
+  }
+}

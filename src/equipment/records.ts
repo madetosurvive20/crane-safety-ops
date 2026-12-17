@@ -105,8 +105,12 @@ export interface EquipmentStanding {
   up: boolean | null
   /** Why it is not to be used, each with its authority. Empty when usable. */
   reasons: string[]
+  /** The same reasons, each with what kind of reason it is. */
+  blocks: { kind: 'not_up' | 'hazard' | 'after_work' | 'no_record' | 'overdue'; text: string }[]
   /** What is coming due. */
   notes: string[]
+  /** The same notes, each with what kind of note it is. */
+  notices: { kind: 'due_soon' | 'watched'; text: string }[]
   open: Deficiency[]
   periodic: Periodic[]
 }
@@ -119,8 +123,9 @@ const lastOf = (file: EquipmentFile, kind: string, asOf: string) =>
 /** Where the equipment stands at the end of `asOf`. `soonDays`: an inspection due within this many days is noted. */
 export function equipmentStanding(cfg: EquipmentRecords, file: EquipmentFile, asOf: string, soonDays = 7): EquipmentStanding {
   const type = typeOf(cfg, file.equipment.type)
-  const reasons: string[] = []
-  const notes: string[] = []
+  const blocks: EquipmentStanding['blocks'] = []
+  const notices: EquipmentStanding['notices'] = []
+  const block = (kind: EquipmentStanding['blocks'][number]['kind'], text: string) => blocks.push({ kind, text })
   const word = cfg.word.singular
   let up: boolean | null = null
   let since: string | null = null
@@ -128,13 +133,13 @@ export function equipmentStanding(cfg: EquipmentRecords, file: EquipmentFile, as
     const state = upState(cfg, file, asOf)
     up = state.up
     if (state.up) since = state.by!.completed_on
-    else reasons.push(state.by ? `Not up: ${workOf(cfg, state.by.work)!.title.toLowerCase()} completed ${state.by.completed_on}.` : `Not up: no ${(cfg.assembly?.kinds ?? []).filter((k) => k.puts_up && appliesTo(k.applies_to, file.equipment.type)).map((k) => k.title.toLowerCase()).join(' or ') || 'work'} on record puts it up.`)
+    else block('not_up', state.by ? `Not up: ${workOf(cfg, state.by.work)!.title.toLowerCase()} completed ${state.by.completed_on}.` : `Not up: no ${(cfg.assembly?.kinds ?? []).filter((k) => k.puts_up && appliesTo(k.applies_to, file.equipment.type)).map((k) => k.title.toLowerCase()).join(' or ') || 'work'} on record puts it up.`)
   }
 
   const open = openDeficiencies(cfg, file, asOf)
   for (const d of open.filter((x) => x.status === 'hazard')) {
     const corrected = cfg.inspections.filter((k) => k.returns_to_service).map((k) => k.title.toLowerCase())
-    reasons.push(`Out of service: ${d.label} (found ${d.found_on}, ${d.found_in.toLowerCase()}) is a hazard until corrected and recorded in ${an(corrected.join(' or '))}.`)
+    block('hazard', `Out of service: ${d.label} (found ${d.found_on}, ${d.found_in.toLowerCase()}) is a hazard until corrected and recorded in ${an(corrected.join(' or '))}.`)
   }
 
   // Each inspection required after assembly work, for the work since the equipment was last taken down.
@@ -144,8 +149,8 @@ export function equipmentStanding(cfg: EquipmentRecords, file: EquipmentFile, as
     for (const k of cfg.inspections.filter((x) => x.after_work.includes(a.work) && appliesTo(x.applies_to, file.equipment.type))) {
       const after = file.inspections.filter((i) => i.kind === k.id && i.inspected_on >= a.completed_on && i.inspected_on <= asOf)
       const work = workOf(cfg, a.work)?.title.toLowerCase() ?? a.work
-      if (!after.length) reasons.push(`Not to be used until the ${k.title.toLowerCase()} after the ${work} completed ${a.completed_on} (${k.authority}).`)
-      else if (k.load_test && !after.some((i) => i.load_test?.result === 'pass')) reasons.push(`Not to be used: the load test after the ${work} completed ${a.completed_on} has not been passed (${k.authority}).`)
+      if (!after.length) block('after_work', `Not to be used until the ${k.title.toLowerCase()} after the ${work} completed ${a.completed_on} (${k.authority}).`)
+      else if (k.load_test && !after.some((i) => i.load_test?.result === 'pass')) block('after_work', `Not to be used: the load test after the ${work} completed ${a.completed_on} has not been passed (${k.authority}).`)
     }
   }
 
@@ -157,13 +162,15 @@ export function equipmentStanding(cfg: EquipmentRecords, file: EquipmentFile, as
       const due_on = base ? addMonths(base, k.every!.months) : null
       const overdue = due_on === null || due_on < asOf
       periodic.push({ kind: k, last, due_on, overdue })
-      if (!base) reasons.push(`No ${k.title.toLowerCase()} on record (${k.authority}).`)
-      else if (overdue) reasons.push(`${k.title} overdue since ${due_on} (${k.authority}).`)
-      else if (daysBetween(asOf, due_on!) <= soonDays) notes.push(`${k.title} due by ${due_on}.`)
+      if (!base) block('no_record', `No ${k.title.toLowerCase()} on record (${k.authority}).`)
+      else if (overdue) block('overdue', `${k.title} overdue since ${due_on} (${k.authority}).`)
+      else if (daysBetween(asOf, due_on!) <= soonDays) notices.push({ kind: 'due_soon', text: `${k.title} due by ${due_on}.` })
     }
   }
-  if (open.some((d) => d.status === 'monitor')) notes.push(`${open.filter((d) => d.status === 'monitor').length} deficienc${open.filter((d) => d.status === 'monitor').length === 1 ? 'y is' : 'ies are'} being watched on this ${word}.`)
-  return { usable: reasons.length === 0, up, reasons, notes, open, periodic }
+  if (open.some((d) => d.status === 'monitor')) notices.push({ kind: 'watched', text: `${open.filter((d) => d.status === 'monitor').length} deficienc${open.filter((d) => d.status === 'monitor').length === 1 ? 'y is' : 'ies are'} being watched on this ${word}.` })
+  const reasons = blocks.map((b) => b.text)
+  const notes = notices.map((n) => n.text)
+  return { usable: reasons.length === 0, up, reasons, blocks, notes, notices, open, periodic }
 }
 
 // ── what a record must answer before it is written ──────────────────────────
