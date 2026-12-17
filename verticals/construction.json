@@ -3091,6 +3091,17 @@
       ],
       "expiring_within_days": 30,
       "shift_inspection": "shift"
+    },
+    "tags": {
+      "authority": "29 CFR 1926.1417(f)",
+      "cleared_by": [
+        "qualified_crane_inspector",
+        "competent_crane_inspector"
+      ]
+    },
+    "wind": {
+      "authority": "the manufacturer's limit; 29 CFR 1926.1417(n) and, for tower cranes, 1926.1435(b)(4)(iii)",
+      "caution_at": 0.8
     }
   }
 }

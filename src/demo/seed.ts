@@ -2,9 +2,10 @@ import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
 import type { Db } from '../db/client.ts'
 import { assignCrane, cancelAssignment } from '../db/assignments.ts'
 import { recordAssembly, recordInspection, registerEquipment } from '../db/equipment.ts'
+import { clearTag, logWind, setWindLimit, tagOut } from '../db/field.ts'
 import * as held from '../db/held.ts'
 import { syncTenant, syncVertical } from '../db/sync.ts'
-import { addDays } from '../export/dates.ts'
+import { addDays, startOfDay } from '../export/dates.ts'
 
 /**
  * A fictional crane company's records, written through the same functions and
@@ -20,8 +21,14 @@ import { addDays } from '../export/dates.ts'
  *          yesterday, after being assigned
  *   MC-310 telescopic crane: a hydraulic leak found 2 days ago is a hazard, and
  *          the crane is assigned today
- *   LC-150 lattice boom crawler in the yard: not up, not assigned (an
- *          assignment for it today was cancelled)
+ *   LC-150 lattice boom crawler in the yard: not assigned (an assignment for
+ *          it today was cancelled); tagged out of service yesterday afternoon
+ *          for broken wires in the boom hoist rope
+ *
+ * Every crane has a wind limit on record. This morning TC-1 read well under
+ * its limit, and MC-204 read 87% of its limit, which the board shows as a
+ * caution. TC-1 also has a tag from 20 days ago, taken off the next day by the
+ * qualified inspector.
  *
  * Every name, number and company is made up.
  */
@@ -186,6 +193,25 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
   await cancelAssignment(db, p, { assignment_id: lc, reason: 'Crane stays in the yard; the pick moved to next week.', recorded_by: SUPERVISOR })
   // Stopped from rigging work yesterday, after the assignment was made.
   await evidence({ worker_number: 'E-208', program: 'qualified_rigger', kind: 'service_stopped', event_date: d(-1), summary: 'Taken off rigging work pending review of a dropped-load near miss.' })
+
+  // ── tags and wind ─────────────────────────────────────────────────────────
+  const zone = p.tenant.time_zone ?? 'UTC'
+  const clock = (n: number, hours: number) => new Date(startOfDay(zone, d(n)).getTime() + hours * 3_600_000)
+  const now = clock(0, 9)
+  for (const [number, max_mph, source] of [
+    ['TC-1', 45, 'Example Towers HT-180 operator manual, section 4.2 (in service)'],
+    ['TC-2', 45, 'Example Towers HT-180 operator manual, section 4.2 (in service)'],
+    ['MC-204', 30, 'Example Cranes TS-40 load chart, wind notes, page 2'],
+    ['MC-310', 30, 'Example Cranes TS-60 load chart, wind notes, page 2'],
+    ['LC-150', 35, 'Example Cranes LC-150 operator manual, section 3.7'],
+  ] as const) {
+    await setWindLimit(db, p, { equipment_number: number, max_mph, source, recorded_by: SUPERVISOR })
+  }
+  await logWind(db, p, { equipment_number: 'TC-1', read_at: clock(0, 6.75), speed_mph: 18, gust_mph: 24, source: 'crane_anemometer', recorded_by: 'Lou Competent', now })
+  await logWind(db, p, { equipment_number: 'MC-204', read_at: clock(0, 7.1), speed_mph: 22, gust_mph: 26, source: 'handheld', note: 'Read at the setup, roof level.', recorded_by: 'Morgan Operator', now })
+  const old = await tagOut(db, p, { equipment_number: 'TC-1', tagged_at: clock(-20, 7.5), reason: 'Anti-two-block alarm does not sound when tested.', tag_location: 'Cab controls', tagged_by: 'Avery Director', recorded_by: 'Avery Director', now })
+  await clearTag(db, p, { tag_id: old, what_was_done: 'Replaced the anti-two-block limit switch; tested three times, alarm and lockout work.', cleared_by: 'Pat Inspector', cleared_by_title: 'Crane Inspector', recorded_by: 'Pat Inspector', now: clock(-19, 10) })
+  await tagOut(db, p, { equipment_number: 'LC-150', tagged_at: clock(-1, 15.5), reason: 'Boom hoist rope: broken wires at the drum end.', tag_location: 'Cab door and boom hoist drum', tagged_by: 'Jesse Operator', recorded_by: 'Jesse Operator', now })
 }
 
 /** The same day of the month, `n` months earlier (or the month's last day). */

@@ -14,6 +14,8 @@ import { typeOf } from '../equipment/records.ts'
 import { dateIn } from '../export/dates.ts'
 import { initPlatform, type Platform } from '../startup.ts'
 import { type Session, createAccount, sameSecret, sessionFor, signIn, signOut } from './accounts.ts'
+import { fieldRoute } from './field-routes.ts'
+import { HttpError, type Posted, cookies, readForm, redirect, send } from './http.ts'
 import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage } from './pages.ts'
 
 /**
@@ -32,7 +34,8 @@ import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPa
 
 const COOKIE_NAME = 'cso_session'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const MAX_BODY = 16 * 1024
+/** The forms that carry photos. */
+const UPLOADS = new Set(['/inspect', '/tag'])
 const LOCK_AFTER = 5
 const LOCK_MINUTES = 15
 
@@ -41,52 +44,6 @@ export interface AppOptions {
   /** Mark the session cookie Secure (behind HTTPS). */
   secureCookies?: boolean
 }
-
-class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message)
-  }
-}
-
-function cookies(req: IncomingMessage): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const part of (req.headers.cookie ?? '').split(';')) {
-    const i = part.indexOf('=')
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim())
-  }
-  return out
-}
-
-async function form(req: IncomingMessage): Promise<Record<string, string>> {
-  const type = req.headers['content-type'] ?? ''
-  if (!type.startsWith('application/x-www-form-urlencoded')) throw new HttpError(415, 'Forms are sent as application/x-www-form-urlencoded.')
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length
-    if (size > MAX_BODY) throw new HttpError(413, 'The form is too large.')
-    chunks.push(chunk as Buffer)
-  }
-  return Object.fromEntries(new URLSearchParams(Buffer.concat(chunks).toString('utf8')))
-}
-
-function send(res: ServerResponse, status: number, body: string, type = 'text/html; charset=utf-8', extra: Record<string, string | string[]> = {}): void {
-  res.writeHead(status, {
-    'Content-Type': type,
-    'Content-Security-Policy': "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'no-referrer',
-    'Cache-Control': type.startsWith('text/css') ? 'public, max-age=3600' : 'no-store',
-    ...extra,
-  })
-  res.end(body)
-}
-
-const redirect = (res: ServerResponse, to: string, extra: Record<string, string | string[]> = {}) => send(res, 303, '', 'text/plain; charset=utf-8', { Location: to, ...extra })
 
 export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) {
   const byTenant = new Map(platforms.map((p) => [p.tenant.tenant_id, p]))
@@ -101,6 +58,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     csrf: s?.csrf ?? null,
     title,
     active,
+    time_zone: p?.tenant.time_zone ?? 'UTC',
   })
   const today = (p: Platform) => dateIn(p.tenant.time_zone ?? 'UTC', now())
   const dayParam = (p: Platform, value: string | null | undefined) => (value && DAY.test(value) ? value : today(p))
@@ -128,7 +86,8 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     })
   }
 
-  async function route(req: IncomingMessage, res: ServerResponse, posted: Record<string, string>): Promise<void> {
+  async function route(req: IncomingMessage, res: ServerResponse, sent: Posted): Promise<void> {
+    const posted = sent.fields
     const url = new URL(req.url ?? '/', 'http://app.local')
     const path = url.pathname
     const method = req.method ?? 'GET'
@@ -243,6 +202,8 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
       return send(res, 200, myDayPage(frame(p, s, 'My day', 'me'), { day, board, person, standings }))
     }
 
+    if (await fieldRoute({ db, p, s, staff, now, today: today(p), frame: (title, active) => frame(p, s, title, active), url, method, path, body: sent, res })) return
+
     throw new HttpError(404, 'There is no such page.')
   }
 
@@ -252,7 +213,8 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
   let queue: Promise<unknown> = Promise.resolve()
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
-      const posted = req.method === 'POST' ? await form(req) : {}
+      const path = new URL(req.url ?? '/', 'http://app.local').pathname
+      const posted: Posted = req.method === 'POST' ? await readForm(req, UPLOADS.has(path)) : { fields: {}, files: [] }
       const turn = queue.then(() => route(req, res, posted))
       queue = turn.catch(() => undefined)
       await turn

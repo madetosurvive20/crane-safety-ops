@@ -599,6 +599,22 @@ const EquipmentRecords = z.strictObject({
   assembly: AssemblyWork.optional(),
   /** Who works each piece of equipment on a day, and what the morning board checks of them. */
   assignments: Assignments.optional(),
+  /** Tagging equipment out of service in the field, and who may take a tag off. */
+  tags: z
+    .strictObject({
+      authority: text,
+      /** The kinds of designation, one of which the person taking a tag off holds that day. */
+      cleared_by: z.array(id).min(1),
+    })
+    .optional(),
+  /** Wind readings against each piece of equipment's limit. */
+  wind: z
+    .strictObject({
+      authority: text,
+      /** A reading at or over this share of the limit is shown as a caution. */
+      caution_at: z.number().gt(0).lt(1).default(0.8),
+    })
+    .optional(),
   /** Under the title of each equipment file, e.g. the rules it is kept under. */
   citation: text.optional(),
 })
@@ -823,6 +839,7 @@ export const VerticalConfig = z
       } else if (eq.inspections.some((k) => k.before_work.length || k.after_work.length)) {
         issue(['equipment_records'], 'an inspection is tied to assembly work, and there is no equipment_records.assembly')
       }
+      for (const k of eq.tags?.cleared_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'tags', 'cleared_by'], `"${k}" is not one of certification_file.designation_kinds`)
       const asg = eq.assignments
       if (asg) {
         for (const d of duplicates(asg.roles.map((r) => r.id))) issue(['equipment_records', 'assignments', 'roles'], `duplicate id "${d}"`)

@@ -1,8 +1,10 @@
 import type { EquipmentFile } from '../compliance/records.ts'
 import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
+import { type PhotoDraft, photoProblems } from '../equipment/field.ts'
 import { type AssemblyDraft, type InspectionDraft, assemblyProblems, inspectionProblems } from '../equipment/records.ts'
 import type { Db } from './client.ts'
 import { asTenant, insert, loadCertificationFiles, loadDesignations, reading, workerId } from './held.ts'
+import { insertPhotos } from './photos.ts'
 
 /**
  * Equipment, its inspections and its assembly work, as the database holds
@@ -94,15 +96,16 @@ async function fileOf(db: Db, scope: Scope, number: string): Promise<EquipmentFi
  * item of its kind once, leaves a deficiency without a description or a
  * decision on it, is made by a person not designated for it that day, leaves
  * out a deficiency being watched that it is to check again, corrects what is
- * not open, or lacks the load test its kind includes.
+ * not open, or lacks the load test its kind includes. Photos sent with it are
+ * written with it, in the same transaction, or not at all.
  */
-export async function recordInspection(db: Db, scope: Scope, d: Signed & InspectionDraft & { equipment_number: string }): Promise<string> {
+export async function recordInspection(db: Db, scope: Scope, d: Signed & InspectionDraft & { equipment_number: string; photos?: PhotoDraft[] }): Promise<string> {
   const cfg = records(scope)
   const file = await fileOf(db, scope, d.equipment_number)
-  const problems = inspectionProblems(cfg, file, d, await loadDesignations(db, scope.tenant.tenant_id))
+  const problems = [...inspectionProblems(cfg, file, d, await loadDesignations(db, scope.tenant.tenant_id)), ...photoProblems(d.photos ?? [])]
   if (problems.length) refuse(problems)
-  return asTenant(db, { tenant_id: scope.tenant.tenant_id }, () =>
-    insert(db, 'equipment_inspection', {
+  return asTenant(db, { tenant_id: scope.tenant.tenant_id }, async () => {
+    const id = await insert(db, 'equipment_inspection', {
       ...owner(scope),
       equipment_id: file.id,
       kind: d.kind,
@@ -117,8 +120,10 @@ export async function recordInspection(db: Db, scope: Scope, d: Signed & Inspect
       summary: d.summary,
       attestation: d.attestation,
       recorded_by: d.recorded_by,
-    }),
-  )
+    })
+    await insertPhotos(db, scope, file.id, { inspection_id: id }, d.photos ?? [], d.recorded_by)
+    return id
+  })
 }
 
 /**

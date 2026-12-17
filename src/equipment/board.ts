@@ -1,6 +1,7 @@
 import { classStanding, programStandings, type ProgramStanding } from '../certification/standing.ts'
 import type { CertificationFile, EquipmentFile } from '../compliance/records.ts'
 import type { VerticalConfig } from '../config/schema.ts'
+import { type FieldRecords, type Tag, type WindStanding, noFieldRecords, withFieldRecords } from './field.ts'
 import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from './records.ts'
 
 /**
@@ -11,11 +12,13 @@ import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from 
  * and says which record and which rule:
  *
  *   stop  the crane or the person is not to work until it is put right: an open
- *         hazard, an overdue or missing periodic inspection, a crane assigned
+ *         hazard, a tag on the crane, wind at or over its limit, an overdue or
+ *         missing periodic inspection, a crane assigned
  *         today that is not to be used, a person assigned to a role they are
  *         not certified for, on that type of crane, that day;
  *   todo  to be done before or soon: the shift inspection of a crane assigned
- *         today, an inspection coming due, a certification about to expire;
+ *         today, an inspection coming due, a certification about to expire,
+ *         wind near the limit or a reading with no limit to judge it by;
  *   note  worth knowing: a deficiency being watched.
  *
  * The board advises nothing and clears nothing; it shows what the records say.
@@ -66,6 +69,9 @@ export interface CraneRow {
   type_title: string
   description: string | null
   standing: EquipmentStanding
+  /** The tags on it at the end of the day. */
+  tags: Tag[]
+  wind: WindStanding
   assigned: AssignedPerson[]
   /** Whether today's shift inspection is on record; null where none is asked (not assigned today, or not to be used). */
   shift_inspected: boolean | null
@@ -127,19 +133,20 @@ export function checkRole(vertical: VerticalConfig, roleId: string, equipmentTyp
 /** The assignments in force on `day`: on that day and not cancelled. */
 export const inForceOn = (assignments: Assignment[], day: string) => assignments.filter((a) => a.work_date === day && !a.cancelled)
 
-export function morningBoard(vertical: VerticalConfig, day: string, files: { equipment: EquipmentFile[]; people: CertificationFile[]; assignments: Assignment[] }): Board {
+export function morningBoard(vertical: VerticalConfig, day: string, files: { equipment: EquipmentFile[]; people: CertificationFile[]; assignments: Assignment[]; field?: FieldRecords }): Board {
   const cfg = vertical.equipment_records
   if (!cfg) throw new Error(`${vertical.identity.industry_name} keeps no equipment records.`)
   const asg = assignmentsOf(vertical)
   const word = cfg.word.singular
   const people = new Map(files.people.map((f) => [f.worker.number, f]))
   const today = inForceOn(files.assignments, day)
+  const field = files.field ?? noFieldRecords()
   const items: BoardItem[] = []
   const add = (level: Level, equipment_number: string | null, worker_number: string | null, text: string) => items.push({ level, equipment_number, worker_number, text })
 
   const cranes: CraneRow[] = files.equipment.map((file) => {
     const number = file.equipment.number
-    const standing = equipmentStanding(cfg, file, day)
+    const { standing, tags, wind } = withFieldRecords(cfg, equipmentStanding(cfg, file, day), field, number, day)
     const assigned: AssignedPerson[] = today
       .filter((a) => a.equipment_number === number)
       .map((a) => ({ assignment: a, role_title: asg.roles.find((r) => r.id === a.role)?.title ?? a.role, check: checkRole(vertical, a.role, file.equipment.type, people.get(a.worker_number), day) }))
@@ -150,11 +157,11 @@ export function morningBoard(vertical: VerticalConfig, day: string, files: { equ
     // The crane's own record.
     for (const b of standing.blocks) {
       if (isAssigned) add('stop', number, null, `${number} is assigned today (${who}) and is not to be used. ${b.text}`)
-      else if (b.kind === 'hazard' || b.kind === 'overdue' || b.kind === 'no_record') add('stop', number, null, `${number}: ${b.text}`)
+      else if (b.kind === 'hazard' || b.kind === 'overdue' || b.kind === 'no_record' || b.kind === 'tagged' || b.kind === 'wind') add('stop', number, null, `${number}: ${b.text}`)
       else if (b.kind === 'after_work') add('todo', number, null, `${number}: ${b.text}`)
       // A crane that is down and not assigned is in the yard: nothing to do about it today.
     }
-    for (const n of standing.notices) add(n.kind === 'due_soon' ? 'todo' : 'note', number, null, `${number}: ${n.text}`)
+    for (const n of standing.notices) add(n.kind === 'watched' ? 'note' : 'todo', number, null, `${number}: ${n.text}`)
 
     // Today's shift inspection, before a crane assigned today is used.
     let shift_inspected: boolean | null = null
@@ -176,7 +183,7 @@ export function morningBoard(vertical: VerticalConfig, day: string, files: { equ
 
     const mine = items.slice(first)
     const level: CraneRow['level'] = mine.length ? mine.map((i) => i.level).sort((x, y) => LEVEL_ORDER[x] - LEVEL_ORDER[y])[0]! : 'ok'
-    return { number, type: file.equipment.type, type_title: typeOf(cfg, file.equipment.type)?.title ?? file.equipment.type, description: file.equipment.description, standing, assigned, shift_inspected, level }
+    return { number, type: file.equipment.type, type_title: typeOf(cfg, file.equipment.type)?.title ?? file.equipment.type, description: file.equipment.description, standing, tags, wind, assigned, shift_inspected, level }
   })
 
   // An assignment to a crane that is not on record.

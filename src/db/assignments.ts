@@ -2,6 +2,7 @@ import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
 import { type Assignment, type Board, checkRole, morningBoard } from '../equipment/board.ts'
 import type { Db } from './client.ts'
 import { loadEquipmentFiles } from './equipment.ts'
+import { loadFieldRecords } from './field.ts'
 import { asTenant, insert, loadCertificationFiles, reading } from './held.ts'
 
 /**
@@ -114,5 +115,6 @@ export async function loadAssignments(db: Db, tenantId: string, range: { from: s
 export async function loadBoard(db: Db, scope: Scope, day: string): Promise<Board> {
   const tenantId = scope.tenant.tenant_id
   const [equipment, people, assignments] = [await loadEquipmentFiles(db, tenantId), await loadCertificationFiles(db, tenantId), await loadAssignments(db, tenantId, { from: day, to: day })]
-  return morningBoard(scope.vertical, day, { equipment, people, assignments })
+  const field = await loadFieldRecords(db, scope, { readings_from: day })
+  return morningBoard(scope.vertical, day, { equipment, people, assignments, field })
 }

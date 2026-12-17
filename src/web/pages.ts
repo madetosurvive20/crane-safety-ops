@@ -1,6 +1,7 @@
 import type { CertificationFile } from '../compliance/records.ts'
 import type { Assignment, Board, CraneRow, Level } from '../equipment/board.ts'
-import { printDay } from '../export/dates.ts'
+import { WIND_SOURCE_TITLES } from '../equipment/field.ts'
+import { printDay, printTime } from '../export/dates.ts'
 import type { Account } from './accounts.ts'
 
 /**
@@ -12,7 +13,7 @@ import type { Account } from './accounts.ts'
 export const esc = (v: unknown): string =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
-const day = (d: string | null | undefined) => (d ? printDay(d) : '—')
+export const day = (d: string | null | undefined) => (d ? printDay(d) : '—')
 
 export interface Frame {
   company: string
@@ -20,15 +21,20 @@ export interface Frame {
   account: Account | null
   csrf: string | null
   title: string
-  active?: 'board' | 'assign' | 'me'
+  active?: 'board' | 'assign' | 'cranes' | 'tag' | 'wind' | 'people' | 'me'
+  /** The company's time zone, for printing times. */
+  time_zone?: string
 }
 
 export function layout(f: Frame, body: string): string {
   const a = f.account
+  const link = (href: string, key: NonNullable<Frame['active']>, text: string) => `<a href="${href}"${f.active === key ? ' aria-current="page"' : ''}>${text}</a>`
   const nav = a
     ? `<nav class="nav">
-        ${a.role !== 'crew' ? `<a href="/board"${f.active === 'board' ? ' aria-current="page"' : ''}>Board</a><a href="/assign"${f.active === 'assign' ? ' aria-current="page"' : ''}>Assign</a>` : ''}
-        ${a.worker_number ? `<a href="/me"${f.active === 'me' ? ' aria-current="page"' : ''}>My day</a>` : ''}
+        ${a.role !== 'crew' ? link('/board', 'board', 'Board') + link('/assign', 'assign', 'Assign') : ''}
+        ${a.worker_number ? link('/me', 'me', 'My day') : ''}
+        ${link('/cranes', 'cranes', 'Cranes')}${link('/tag', 'tag', 'Tag out')}${link('/wind', 'wind', 'Wind')}
+        ${a.role !== 'crew' ? link('/people', 'people', 'People') : ''}
         <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="${esc(f.csrf)}"><button class="link">Sign out</button></form>
       </nav>`
     : ''
@@ -70,16 +76,38 @@ export function loginPage(f: Frame, o: { company?: string; username?: string; er
   )
 }
 
-const LABEL: Record<Level | 'ok', string> = { stop: 'Stop', todo: 'To do', note: 'Note', ok: 'OK' }
+export const LABEL: Record<Level | 'ok', string> = { stop: 'Stop', todo: 'To do', note: 'Note', ok: 'OK' }
 
 function dayPicker(action: string, value: string): string {
   return `<form method="get" action="${action}" class="day"><label>Day <input type="date" name="day" value="${esc(value)}"></label><button>Show</button></form>`
 }
 
-function craneCard(c: CraneRow): string {
+/** What the crane's records say, in two or three words. */
+export function craneStatus(c: CraneRow): { text: string; cls: string } {
   const s = c.standing
+  if (c.tags.length) return { text: 'Tagged out of service', cls: 'bad-text' }
+  if (c.wind.level === 'stop') return { text: 'Not to be used: wind', cls: 'bad-text' }
   // A crane that is down is in the yard: not to be used until it is put up and inspected, and nothing is owed on it meanwhile.
-  const status = s.up === false ? 'Down (in the yard)' : s.usable ? 'In service' : 'Not to be used'
+  if (s.up === false) return { text: 'Down (in the yard)', cls: '' }
+  return s.usable ? { text: 'In service', cls: 'ok-text' } : { text: 'Not to be used', cls: 'bad-text' }
+}
+
+/** The tags on a crane and its wind, as lines of its card. */
+export function fieldFacts(c: CraneRow, timeZone: string): string {
+  const tags = c.tags.map((t) => `<li class="bad">Tagged ${esc(printTime(t.tagged_at, timeZone))} by ${esc(t.tagged_by)}: ${esc(t.reason)}</li>`).join('')
+  const w = c.wind
+  const limit = w.limit ? `limit ${esc(w.limit.max_mph)} mph` : 'no limit on record'
+  const wind = w.latest
+    ? `<li${w.level === 'stop' ? ' class="bad"' : w.level === 'caution' ? ' class="warn"' : ''}>Wind ${esc(w.latest.speed_mph)}${w.latest.gust_mph !== null ? `, gusts ${esc(w.latest.gust_mph)}` : ''} mph at ${esc(printTime(w.latest.read_at, timeZone).replace(/^.*, (\d\d:\d\d [AP]M)/, '$1'))} (${esc(WIND_SOURCE_TITLES[w.latest.source])}); ${limit}</li>`
+    : w.limit
+      ? `<li>Wind: no reading today; ${limit}</li>`
+      : ''
+  return tags + wind
+}
+
+export function craneCard(c: CraneRow, timeZone = 'UTC', link = true): string {
+  const s = c.standing
+  const status = craneStatus(c)
   const up = s.up ? '<span class="tag">Up</span>' : ''
   const shift = c.shift_inspected === null ? '' : `<li>Shift inspection today: <strong>${c.shift_inspected ? 'on record' : 'not yet'}</strong></li>`
   const periodic = s.periodic.map((p) => `<li${p.overdue ? ' class="bad"' : ''}>${esc(p.kind.title)}: last ${esc(day(p.last))}, due ${esc(day(p.due_on))}${p.overdue ? ' — overdue' : ''}</li>`).join('')
@@ -95,10 +123,10 @@ function craneCard(c: CraneRow): string {
         .join('')}</ul>`
     : '<p class="muted">No one assigned today.</p>'
   return `<article class="crane ${c.level}">
-  <header><h3>${esc(c.number)}</h3><span class="badge ${c.level}">${LABEL[c.level]}</span></header>
+  <header><h3>${link ? `<a href="/cranes/${encodeURIComponent(c.number)}">${esc(c.number)}</a>` : esc(c.number)}</h3><span class="badge ${c.level}">${LABEL[c.level]}</span></header>
   <p class="muted">${esc(c.type_title)}${c.description ? ` · ${esc(c.description)}` : ''}</p>
-  <p><strong class="${s.up === false ? '' : s.usable ? 'ok-text' : 'bad-text'}">${status}</strong> ${up}</p>
-  <ul class="facts">${shift}${periodic}${open}</ul>
+  <p><strong class="${status.cls}">${status.text}</strong> ${up}</p>
+  <ul class="facts">${fieldFacts(c, timeZone)}${shift}${periodic}${open}</ul>
   ${people}
 </article>`
 }
@@ -123,7 +151,7 @@ ${group('stop', 'Stop: not to work until put right')}
 ${group('todo', 'To do')}
 ${group('note', 'Worth knowing')}
 <h2 class="section">Cranes</h2>
-<div class="cranes">${b.cranes.map(craneCard).join('')}</div>
+<div class="cranes">${b.cranes.map((c) => craneCard(c, f.time_zone)).join('')}</div>
 ${expiring}
 <p class="basis">Checked against the company's records and ${esc(b.authority)}. The board shows what the records say on ${esc(day(b.day))}; it does not replace the shift inspection or the operator's and the lift supervisor's judgement.</p>`,
   )
@@ -256,7 +284,24 @@ button.primary{background:var(--brand);border-color:#c99700;color:#141a22}
 .badge{font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;padding:.2rem .55rem;border-radius:6px}
 .badge.stop{background:var(--stop);color:#fff}.badge.todo{background:var(--todo-bg);color:var(--todo)}.badge.note{background:var(--note-bg);color:var(--note)}.badge.ok{background:var(--ok-bg);color:var(--ok)}
 .tag{font-size:.8rem;border:1px solid var(--line);border-radius:6px;padding:.05rem .4rem;margin-left:.3rem}
-.facts{margin:.4rem 0;padding-left:1.1rem;font-size:.95rem}.facts .bad{color:var(--stop);font-weight:600}
+.facts{margin:.4rem 0;padding-left:1.1rem;font-size:.95rem}.facts .bad{color:var(--stop);font-weight:600}.facts .warn{color:var(--todo);font-weight:600}
+.crane h3 a{color:inherit}
+.badge,td a{white-space:nowrap}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;margin:0}
+legend{font-weight:700;padding:0 .3rem}
+.item{border-bottom:1px solid var(--line);padding:.6rem 0}.item:last-child{border-bottom:0}
+.choices{display:flex;flex-wrap:wrap;gap:.4rem;margin:.35rem 0}
+.choices label{display:flex;align-items:center;gap:.4rem;border:1.5px solid #9aa4b1;border-radius:8px;padding:.45rem .7rem;min-height:44px;font-weight:600;background:#fff}
+.choices input{width:auto;min-height:0;margin:0;transform:scale(1.3)}
+.check{display:flex;gap:.6rem;align-items:flex-start;font-weight:600}.check input{width:auto;min-height:0;margin-top:.3rem;transform:scale(1.3)}
+textarea{display:block;width:100%;font:inherit;padding:.6rem .7rem;margin-top:.25rem;border:1.5px solid #9aa4b1;border-radius:8px;min-height:4.5rem}
+input[type=file]{padding:.5rem;background:#fff}
+.photos{display:flex;flex-wrap:wrap;gap:.4rem;margin:.4rem 0}.photos img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.list{list-style:none;padding:0;margin:0}.list li{padding:.55rem 0;border-bottom:1px solid var(--line)}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.actions a{display:inline-block;padding:.6rem .9rem;border-radius:8px;border:1.5px solid #9aa4b1;background:#fff;font-weight:700;color:var(--ink);text-decoration:none;min-height:44px}
+.actions a.primary{background:var(--brand);border-color:#c99700}
+button.danger{background:var(--stop);border-color:var(--stop);color:#fff}
 .people{list-style:none;padding:0;margin:.5rem 0 0;border-top:1px solid var(--line)}
 .people li{display:flex;gap:.6rem;padding:.5rem 0;border-bottom:1px solid var(--line);font-size:.95rem}
 .people .mark{font-weight:900;font-size:1.2rem;width:1.4rem;text-align:center}

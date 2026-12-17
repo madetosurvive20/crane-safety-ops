@@ -359,6 +359,7 @@ export async function issueCertificate(
   if (problems.length) return refuse(`The file cannot say which certification is in force: ${problems.join('; ')}.`)
   if (now?.certified?.id !== decision.id) return refuse('A certificate is issued on the certification in force. This one is not the latest.')
   if (now.standing !== 'current') return refuse(`A certificate is issued on the certification in force. This one is ${now.standing} on ${c.issued_on}.`)
+  if (now.out_of_service_since) return refuse(`${file.worker.name} is stopped from ${program.title} service since ${now.out_of_service_since}, so no certificate is issued until a return to service is on record.`)
   const owed = retrainingIndicated(scope.vertical, program, file, c.issued_on)
   if (owed) return refuse(`${file.worker.name} is to be retrained under ${program.title} (${program.retraining!.authority}) before going on, so no certificate is issued: ${(scope.vertical.certification_file?.evidence_kinds[owed.trigger.kind] ?? owed.trigger.kind).toLowerCase()} on ${owed.trigger.event_date}, and since then no ${missingWords(owed.missing).toLowerCase()}.`)
 

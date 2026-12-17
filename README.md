@@ -26,8 +26,8 @@ stand that morning. Lines are grouped, most serious first:
 
 | Group | What puts a line there |
 |---|---|
-| **Stop**: not to work until put right | An open hazard on a crane. A monthly or annual inspection overdue or never recorded. A crane assigned today that is not to be used. A person assigned to a role they are not certified for, on that type of crane, that day: expired, suspended, stopped from service, or owing retraining. |
-| **To do** | Today's shift inspection is not yet recorded for a crane that is assigned. An inspection is due within 7 days. An assigned person's certification expires within 30 days. |
+| **Stop**: not to work until put right | A tag on a crane. Wind at or over the crane's limit. An open hazard on a crane. A monthly or annual inspection overdue or never recorded. A crane assigned today that is not to be used. A person assigned to a role they are not certified for, on that type of crane, that day: expired, suspended, stopped from service, or owing retraining. |
+| **To do** | Today's shift inspection is not yet recorded for a crane that is assigned. An inspection is due within 7 days. An assigned person's certification expires within 30 days. Wind at 80% or more of the limit, or a reading for a crane with no limit on record. |
 | **Worth knowing** | A deficiency being watched from one inspection to the next. |
 
 Below that are cards for each crane: in service, not to be used, or down in the yard; up or
@@ -54,6 +54,50 @@ operator class for that crane's type. An A/D director needs the director class t
 
 Both records are write-once and sealed (migration `0008_crane_assignments`).
 
+### Field tools
+
+Built to be used on a phone, with gloves, outside.
+
+- **Tag out.** Anyone signed in, crew included, can tag a crane out of service. A tag needs a
+  reason; where the tag hangs and photos are optional. While the tag is on, the crane is a stop
+  on the board, whoever is assigned to it. Only a person designated that day as a qualified or
+  competent crane inspector can take the tag off, and they have to say what was done. The
+  configuration sets who that is (`equipment_records.tags.cleared_by`). The tag and the
+  clearance both stay on record.
+- **Wind log.** Each crane has the manufacturer's wind limit on record, with where the number
+  comes from. A new limit replaces the old one, and the old one stays on record. Readings come
+  from the crane's anemometer, a handheld one, or a forecast. The latest reading of the day is
+  compared to the limit, using the higher of the steady wind and the gusts:
+  - at or over the limit, the crane is a stop;
+  - at 80% or more of the limit, it is a caution (the share is set in `equipment_records.wind`);
+  - with no limit on record, the reading can't be judged, and the board says so.
+- **Inspections on the phone, with photos.** The form is built from the inspection kind's
+  configured items. Every item needs an answer (OK, deficiency, or does not apply), and none is
+  chosen in advance. Each deficiency needs a description and a decision, from the options that
+  kind of inspection allows. Watched deficiencies have to be checked again, and the inspector
+  says whether to keep watching or call it a hazard now. Corrections and load tests are asked
+  for where the kind has them. The inspector's name comes from the sign-in. If they are not
+  designated for this kind of inspection today, the form says so up front, and the record is
+  refused if they send it anyway.
+- **Photos.** Up to 6 per inspection or tag, at most 8 MB each. The type is read from the file
+  itself, not its name: JPEG, PNG, WebP or HEIC. Each photo is kept with its SHA-256, inside the
+  same transaction as its record. A refused record keeps no photos. A photo is served only to
+  accounts of its own company.
+- **Registering a crane** (managers), with its wind limit.
+- **The roster** (managers and inspectors). It shows each person's certification standing.
+  Managers add people. Managers and inspectors stop a person from service, or return them,
+  with a reason and a signed statement.
+
+**Stopped means stopped everywhere.** While a person is stopped from service:
+- assignments for them are refused;
+- no certificate is issued to them;
+- no certificate card is printed for them;
+until a return to service is on record.
+
+Tags, clearances, wind limits, readings and photos are write-once and sealed (migration
+`0010_field_records`). Rules are in `src/equipment/field.ts`, storage in `src/db/field.ts`,
+`src/db/photos.ts` and `src/db/roster.ts`.
+
 ### The app
 
 The app is a small web server with pages built on the server. It works on a phone with no
@@ -61,9 +105,9 @@ JavaScript.
 
 | Role | Can |
 |---|---|
-| manager | See the board for any day, assign and cancel |
-| inspector | The same (inspection entry is next on the roadmap) |
-| crew | See *My day*: their assignments, whether they may work them, and their own certifications |
+| manager | Everything an inspector can do, plus register cranes and add people to the roster |
+| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people |
+| crew | *My day* (their assignments, whether they may work them, their certifications), the cranes, tagging a crane out, the wind log |
 
 Security:
 
@@ -113,9 +157,15 @@ history.
 
 If the database user may not create roles, the app runs as that user and prints a warning.
 
-There are no screens yet for registering cranes and people or for entering inspections and
-certifications. Today those are entered through the record functions in `src/db/` (see
-`src/demo/seed.ts`). Screens for them come with the field tools.
+Still without screens:
+- entering certification evidence and decisions;
+- designations (who may inspect and who may take tags off);
+- A/D (assembly and disassembly) work records.
+
+Until then, enter these through the record functions in `src/db/` (see `src/demo/seed.ts`).
+The equipment file export does not yet include tags, wind or photos.
+
+The database needs PostgreSQL 15 or later (migration 0010 uses `unique nulls not distinct`).
 
 ## Checks
 
@@ -133,6 +183,7 @@ The configuration and the board cite 29 CFR 1926 Subpart CC:
 - 1926.1425 and 1926.1404: riggers and A/D directors
 - 1926.1428: signal persons
 - 1926.1435: tower cranes
+- 1926.1417(f) and (n): tagging out, and wind
 
 These citations were written from memory and have not yet been checked against the current
 eCFR text. Have them checked before you rely on them.
@@ -141,14 +192,12 @@ eCFR text. Have them checked before you rely on them.
 
 These are the approved build steps that remain:
 
-1. **Field tools.** Shift inspection on the phone, with photos. Out-of-service tags. A wind log.
-   Screens to register cranes and people.
-2. **Lift planning.** The load chart percentage, outrigger ground pressure, power line clearance,
+1. **Lift planning.** The load chart percentage, outrigger ground pressure, power line clearance,
    and the critical-lift rule (for example, over 75% of the chart). The calculations are fixed
    math with the working shown. A person checks every load chart row that the AI extracts.
-3. **Daily lift briefing sign-in.** It refuses people who aren't qualified. Plus a tracker for
+2. **Daily lift briefing sign-in.** It refuses people who aren't qualified. Plus a tracker for
    corrective actions.
-4. **AI layer.**
+3. **AI layer.**
    - Risk explanations and trends. The risk score is a published weighted formula. The AI
      explains its top three items, with links to the records.
    - Efficiency suggestions: inspection routing, qualified and available crew, renewals moved
@@ -158,4 +207,4 @@ These are the approved build steps that remain:
    - Asking questions of the records, and drafting.
    - Every AI output is recorded write-once: what it saw, what it said, and who accepted or
      dismissed it and why.
-5. **More for mobile cranes.**
+4. **More for mobile cranes.**

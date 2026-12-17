@@ -104,6 +104,8 @@ function whyNot(file: CertificationFile, program: CertificationProgram, c: Certi
   if (!now) return `there is no ${program.title} certification on record`
   if (now.standing !== 'current') return `the ${program.title} certification is ${now.standing === 'expired' ? program.expiry.lapsed : now.standing}`
   if (c.decision_id !== now.certified?.id) return 'it was issued on an earlier certification'
+  // A person stopped from service does not carry a card that says they may do the work.
+  if (now.out_of_service_since) return `the holder is stopped from ${program.title} service since ${now.out_of_service_since}, and not returned to it`
   const onDecision = file.certificates.filter((x) => x.decision_id === c.decision_id && x.issued_on <= today)
   if (c.temporary) {
     if (c.valid_until! < today) return `the temporary certificate lapsed after ${c.valid_until}`

@@ -178,6 +178,8 @@ describe('a tower crane on record (29 CFR 1926 Subpart CC)', () => {
       'A post-erection inspection and load test records the load test: the weights used, the test load, the procedure followed and the result (29 CFR 1926.1412(c) and 1926.1435(f)(3)). Nothing was recorded.',
     )
     const loadTest = { weights: 'Certified test weights, 12.5 t total, scale ticket 4471.', test_load: '110% of rated load at 40 m radius', procedure: "Manufacturer's load test procedure, section 7.", result: 'pass' }
+    // A load test with no result is not a load test on record.
+    expect(await refused(inspect({ kind: 'post_erection', inspected_on: '2026-09-11', ...PAT, items: answers('post_erection'), load_test: { ...loadTest, result: '' } }))).toMatch(/^A post-erection inspection and load test records the load test/)
     await inspect({ kind: 'post_erection', inspected_on: '2026-09-11', ...PAT, items: answers('post_erection'), load_test: loadTest, summary: 'Plumb within tolerance.' })
     const ready = await standing('2026-09-11')
     expect(ready.usable).toBe(true)
@@ -191,6 +193,10 @@ describe('a tower crane on record (29 CFR 1926 Subpart CC)', () => {
     const tieIn = { tie_ins: { result: 'deficiency', note: 'Tie-in collar bolt missing at level 12.', disposition: 'hazard' } }
     expect(await refused(inspect({ kind: 'monthly', inspected_on: '2026-10-05', ...LOU, items: answers('monthly', tieIn) }))).toBe(
       'Counterweight and ballast blocks, found 2026-09-01 in the pre-erection inspection of components and being watched, is checked again in this monthly inspection (29 CFR 1926.1412(e), and for tower cranes also 1926.1435(f)(4)). Nothing was recorded.',
+    )
+    // Checked again, it is still to be watched or is now a hazard: the record says which.
+    expect(await refused(inspect({ kind: 'monthly', inspected_on: '2026-10-05', ...LOU, items: answers('monthly', tieIn), monitored: [{ inspection_id: preErection.id, item: 'counterweight', note: 'Rust unchanged.' }] }))).toBe(
+      'Counterweight and ballast blocks (found 2026-09-01): says whether it is still to be watched or is now a hazard. Nothing was recorded.',
     )
     const monthly = await inspect({
       kind: 'monthly',

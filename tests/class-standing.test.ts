@@ -118,3 +118,22 @@ describe('within one class, the newest certification is still the one in force',
   }, SLOW)
 })
 
+
+describe('a person stopped from service', () => {
+  const recertified = async (number: string, on: string) => {
+    const decision = (await fileOf()).decisions.find((d) => d.service_class === 'telescopic_swing_cab' && d.decision === 'recertified')!
+    return held.issueCertificate(db, p, { ...signed, worker_number: 'K-1', certificate_number: number, decision_id: decision.id, issued_on: on, signed_by: 'Sam Supervisor', signer_title: 'Safety Director' })
+  }
+  it('is issued no certificate and carries no card until a return to service is on record', async () => {
+    // Stopped since 2026-12-01 (above), and recertified on 2026-12-05: the certification is current, the person still stopped.
+    expect(await refused(recertified('PLR-CO-0105', '2026-12-06'))).toBe(
+      'Kim Twotypes is stopped from Crane operator service since 2026-12-01, so no certificate is issued until a return to service is on record. Nothing was recorded.',
+    )
+    await evidence({ ...crane, kind: 'service_returned', event_date: '2026-12-10', summary: 'Drug test result negative; returned to cranes.' })
+    await recertified('PLR-CO-0105', '2026-12-10')
+    expect((await cards()).files.map((f) => f.name)).toEqual(['certificate_PLR-CO-0105.pdf'])
+    // Stopped again: the card already issued is no longer printed.
+    await evidence({ ...crane, kind: 'service_stopped', event_date: '2026-12-12', summary: 'Taken off cranes after a two-blocking incident, pending review.' })
+    expect(await refused(cards())).toContain('- PLR-CO-0105, Kim Twotypes (K-1): the holder is stopped from Crane operator service since 2026-12-12, and not returned to it')
+  }, SLOW)
+})

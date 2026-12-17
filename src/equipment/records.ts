@@ -106,11 +106,11 @@ export interface EquipmentStanding {
   /** Why it is not to be used, each with its authority. Empty when usable. */
   reasons: string[]
   /** The same reasons, each with what kind of reason it is. */
-  blocks: { kind: 'not_up' | 'hazard' | 'after_work' | 'no_record' | 'overdue'; text: string }[]
+  blocks: { kind: 'not_up' | 'hazard' | 'after_work' | 'no_record' | 'overdue' | 'tagged' | 'wind'; text: string }[]
   /** What is coming due. */
   notes: string[]
   /** The same notes, each with what kind of note it is. */
-  notices: { kind: 'due_soon' | 'watched'; text: string }[]
+  notices: { kind: 'due_soon' | 'watched' | 'wind'; text: string }[]
   open: Deficiency[]
   periodic: Periodic[]
 }
@@ -234,7 +234,10 @@ export function inspectionProblems(cfg: EquipmentRecords, file: EquipmentFile, d
     for (const m of monitored) {
       const o = isOpen(m)
       if (!o) problems.push(`${itemLabel(cfg, file.inspections.find((i) => i.id === m.inspection_id)?.kind ?? '', m.item)} (${m.inspection_id}) is not a deficiency open on ${d.inspected_on}`)
-      else if (blank(m.note)) problems.push(`${o.label} (found ${o.found_on}): says what was found on checking it again`)
+      else {
+        if (blank(m.note)) problems.push(`${o.label} (found ${o.found_on}): says what was found on checking it again`)
+        if (m.disposition !== 'monitor' && m.disposition !== 'hazard') problems.push(`${o.label} (found ${o.found_on}): says whether it is still to be watched or is now a hazard`)
+      }
     }
     for (const o of open.filter((x) => x.status === 'monitor')) {
       if (!monitored.some((m) => m.inspection_id === o.ref.inspection_id && m.item === o.ref.item)) {
@@ -252,7 +255,7 @@ export function inspectionProblems(cfg: EquipmentRecords, file: EquipmentFile, d
     if (!o) problems.push(`${itemLabel(cfg, file.inspections.find((i) => i.id === c.inspection_id)?.kind ?? '', c.item)} (${c.inspection_id}) is not a deficiency open on ${d.inspected_on}`)
     else if (blank(c.note)) problems.push(`${o.label} (found ${o.found_on}): says how it was corrected`)
   }
-  if (kind.load_test && (!d.load_test || [d.load_test.weights, d.load_test.test_load, d.load_test.procedure].some(blank))) {
+  if (kind.load_test && (!d.load_test || [d.load_test.weights, d.load_test.test_load, d.load_test.procedure].some(blank) || (d.load_test.result !== 'pass' && d.load_test.result !== 'fail'))) {
     problems.push(`${an(title)} records the load test: the weights used, the test load, the procedure followed and the result (${kind.authority})`)
   }
   if (!kind.load_test && d.load_test) problems.push(`${an(title)} has no load test`)
