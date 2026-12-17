@@ -265,10 +265,16 @@ ${setups.length ? `<ul class="list">${setups.slice(0, 6).map(setupItem).join('')
   ${s.fault.updates.length ? `<ul class="steps">${s.fault.updates.map((u) => `<li>${esc(FAULT_STEP_TITLES[u.kind])} ${esc(day(u.happened_on))} · ${esc(u.by_name)}${u.by_title ? `, ${esc(u.by_title)}` : ''}: ${esc(u.note)}</li>`).join('')}</ul>` : ''}
   ${s.open ? steps(s) : ''}
 </li>`
+  // "Working" is said only of a crane whose survey shows every required device fitted: a device
+  // that is not there has no fault open on it, and is not working either.
+  const fitted = fitmentStanding(o.cfg, o.mobile, n, o.crane.type, o.today)
+  const noFaultOpen = fitted.fitment && !fitted.lines.some((l) => l.level === 'stop')
+    ? '<p class="ok-text">Every device on record as working.</p>'
+    : '<p class="muted">No fault is open on a device. That is not a finding that it has every device it needs: see above.</p>'
   return `${setupCard}
 <section class="card" id="devices"><div class="title-row"><h2>Safety devices and operational aids</h2><a class="link-button" href="/cranes/${encodeURIComponent(n)}/fault">A device is not working</a></div>
 ${fitmentBlock(f, o)}
-${open.length ? `<ul class="list">${open.map(faultItem).join('')}</ul>` : '<p class="ok-text">Every device on record as working.</p>'}
+${open.length ? `<ul class="list">${open.map(faultItem).join('')}</ul>` : noFaultOpen}
 ${fixed.length ? `<h3>Repaired</h3><ul class="list">${fixed.slice(0, 6).map(faultItem).join('')}</ul>` : ''}
 <p class="muted">${esc(o.cfg.devices.authority)}</p></section>`
 }

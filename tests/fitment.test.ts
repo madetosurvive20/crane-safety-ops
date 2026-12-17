@@ -246,6 +246,11 @@ describe('the survey on the web', () => {
     expect(await lines('TC-2')).toContain(
       'stop: TC-2: Load indicating device (made after Nov 8, 2011) is required on this crane and is recorded as not fitted (survey of 2026-12-17 by Pat Inspector; made 2014). It is not used until it is fitted (29 CFR 1926.1435(e)(6)(vi) (Category II)).',
     )
+    // With no fault open, the page does not call a crane missing a required device "working".
+    const crane = await page('/cranes/TC-2', pat)
+    expect(crane.text).not.toContain('Every device on record as working.')
+    expect(crane.text).toContain('No fault is open on a device. That is not a finding that it has every device it needs: see above.')
+    expect((await page('/cranes/TC-1', pat)).text).toContain('Every device on record as working.')
   })
 
   it("lists the crane's own devices first when a device is reported not working, and the rest of its type only as a correction", async () => {
