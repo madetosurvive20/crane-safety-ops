@@ -243,12 +243,17 @@ does not work. The list of devices is configured for each type of crane:
 - **Operational aids (1926.1416):**
   - *Category I* (anti two-block device, boom hoist limiting device, luffing jib limiting
     device): repaired within **7 days**.
-  - *Category II* (boom angle or radius indicator, boom length indicator, load
-    weighing/rated capacity indicator, outrigger position sensor, drum rotation indicator):
-    repaired within **30 days**.
+  - *Category II* (boom angle or radius indicator, jib angle indicator on a luffing jib,
+    boom length indicator, load weighing/rated capacity indicator, and on cranes made after
+    November 8, 2011 the outrigger position sensor and, where the operator cannot see the
+    drum, the drum rotation indicator): repaired within **30 days**.
   - Recording an aid that does not work requires the **temporary alternative measures** in
     use. Within its window it is a to-do on the board, with the days left.
-  - Where parts were ordered within 7 days of the fault, the window starts when they arrive.
+  - Where parts were ordered within 7 days of the fault and have not come by the end of the
+    window, the crane is shown as **waiting on parts**, not past due. Once they arrive, the
+    repair is due by the later of the original window and **7 days after they arrive** (the
+    7 days is set in `devices.after_parts_days`). The rule does not restart the full 30 days
+    on arrival.
   - Past the window, the board shows the configured level. This company has it set to
     **stop**.
 - **Tower cranes have their own list (1926.1435(d) and (e)),** which takes the place of
@@ -533,8 +538,24 @@ corrective action are also the company's own procedure. The federal rules cited 
 a meeting before people are hoisted and when power lines are near, and for a hazard to be
 corrected before the crane is used; they do not prescribe this form.
 
-These citations were written from memory and have not yet been checked against the current
-eCFR text. Have them checked before you rely on them.
+**Checked against the eCFR.** Every citation in the construction configuration, the code and
+this file was checked against the official eCFR text of Title 29 as of December 15, 2026
+(Parts 1910 and 1926). The check found and corrected these:
+
+- The drum rotation indicator is 1926.1416(e)(5)(ii) and the outrigger position sensor is
+  (e)(5)(i); there is no (e)(6). Both apply only to equipment made after November 8, 2011,
+  and the drum indicator only where the operator cannot see the drum.
+- The jib angle indicator (1926.1416(e)(2), luffing jib) was missing. It is added.
+- The parts-ordered rule was read too generously: a repair waiting on parts restarted the
+  whole window when they arrived. 1926.1416(d)(3) and (e)(3) give 7 days after arrival,
+  and 1926.1435(e)(5) and (e)(6) word it the same way for tower cranes. Corrected as above.
+- Tower crane aids are 1926.1435(e)(5) (Category I) and (e)(6) (Category II).
+- The wind check during assembly and disassembly is 1926.1404(h)(12), and backward stability
+  is (h)(11); for tower cranes, 1926.1435(b)(4)(iii) and (ii).
+- Asbestos training records are 1926.1101(n)(4).
+
+Rules change. Check the citations again when the eCFR shows an amendment to these sections,
+and have counsel or your safety director review how the company procedure reads them.
 
 ## Roadmap
 

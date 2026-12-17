@@ -153,7 +153,7 @@ describe('a tower crane on record (29 CFR 1926 Subpart CC)', () => {
       'Quinn Helper (E-204) cannot direct this work as A/D director: no A/D director, tower crane: erecting, climbing and dismantling on record on 2026-09-08',
       'Blake Rigger is not recorded as instructed before the work began (29 CFR 1926.1404(d))',
       'Sky Hoister (E-205) cannot be on the crew as rigger: no Qualified rigger, rigging for crane assembly and disassembly on record on 2026-09-08',
-      "Wind speed and weather within the manufacturer's limits: the maximum allowed and the speed measured is not answered (29 CFR 1926.1404(h)(10), and for tower cranes 1926.1435(b)(4)(iii))",
+      "Wind speed and weather within the manufacturer's limits: the maximum allowed and the speed measured is not answered (29 CFR 1926.1404(h)(12), and for tower cranes 1926.1435(b)(4)(iii))",
       'Foundation and structural supports designed by the manufacturer or a registered professional engineer, and verified as built: name the design and who verified it is not answered (29 CFR 1926.1435(b)(3) and (b)(4)(i)). Nothing was recorded.',
     ])
     // A crane with no pre-erection inspection on record is not erected, and a director certified for a tower crane does not direct a self-erecting one.

@@ -210,13 +210,18 @@ export function faultState(cfg: EquipmentRecords, mobile: MobileRecords, fault: 
   const repaired = done('repaired')
   const base = { fault, device_title: device?.title ?? fault.device, kind, open: !repaired, repaired }
   if (kind === 'safety_device' || !device?.repair_within_days) return { ...base, repair_by: null, days_left: null, waiting_on_parts: false }
+  // The rule's own words (1926.1416(d) and (e); 1926.1435(e)(5) and (6)): repaired within the
+  // window of the fault; where the parts were ordered within 7 days of it and arrive too late
+  // to finish in the window, within 7 days of their arrival. So the later of the two, and
+  // while parts ordered in time are awaited past the window, no day yet.
   const found = dateIn(mobile.time_zone, fault.found_at)
   const ordered = done('parts_ordered')
   const inTime = ordered && daysBetween(found, ordered.happened_on) <= (cfg.devices?.parts_order_days ?? 7)
   const received = done('parts_received')
-  if (inTime && !received) return { ...base, repair_by: null, days_left: null, waiting_on_parts: true }
-  const from = inTime && received ? received.happened_on : found
-  const repair_by = addDays(from, device.repair_within_days)
+  const window = addDays(found, device.repair_within_days)
+  if (inTime && !received && day > window) return { ...base, repair_by: null, days_left: null, waiting_on_parts: true }
+  const afterParts = inTime && received ? addDays(received.happened_on, cfg.devices?.after_parts_days ?? 7) : window
+  const repair_by = afterParts > window ? afterParts : window
   return { ...base, repair_by, days_left: daysBetween(day, repair_by), waiting_on_parts: false }
 }
 
@@ -285,7 +290,7 @@ export function faultLine(cfg: EquipmentRecords, s: FaultState, timeZone: string
   if (s.kind === 'safety_device') return { level: 'stop', text: `${found}. A safety device that does not work is repaired before the crane is used (${authority}).` }
   const measures = s.fault.measures ? ` Temporary alternative measures: ${bare(s.fault.measures)}.` : ''
   const ordered = s.fault.updates.find((u) => u.kind === 'parts_ordered')
-  if (s.waiting_on_parts) return { level: 'todo', text: `${found}.${measures} Parts ordered ${ordered?.happened_on ?? ''}, not yet received; it is repaired within ${device?.repair_within_days} days of their arrival (${authority}).` }
+  if (s.waiting_on_parts) return { level: 'todo', text: `${found}.${measures} Parts ordered ${ordered?.happened_on ?? ''}, not yet received, past the ${device?.repair_within_days}-day window; it is repaired within ${cfg.devices!.after_parts_days} days of their arrival (${authority}).` }
   const left = s.days_left!
   if (left < 0) {
     const over = -left

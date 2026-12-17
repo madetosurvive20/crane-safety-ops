@@ -2285,7 +2285,7 @@
         "audit_event"
       ],
       "authority": "Company procedure; 29 CFR 1926.21(b)(2) requires the instruction, not a record of it",
-      "minimum": "Part 1926 sets no general period for training records. Some standards set their own: the latest fall protection training certification is kept (1926.503(b)(2)); asbestos training records are kept one year beyond the last date of employment (1926.1101(n)(5)). Where a standard applies, its period is the floor.",
+      "minimum": "Part 1926 sets no general period for training records. Some standards set their own: the latest fall protection training certification is kept (1926.503(b)(2)); asbestos training records are kept one year beyond the last date of employment (1926.1101(n)(4)). Where a standard applies, its period is the floor.",
       "note": "Set how long the employer keeps these in the tenant’s retention overrides. Verify the standards that apply to the work against the current edition."
     },
     {
@@ -2963,7 +2963,7 @@
         {
           "id": "wind_weather",
           "label": "Wind speed and weather within the manufacturer's limits: the maximum allowed and the speed measured",
-          "authority": "29 CFR 1926.1404(h)(10), and for tower cranes 1926.1435(b)(4)(iii)",
+          "authority": "29 CFR 1926.1404(h)(12), and for tower cranes 1926.1435(b)(4)(iii)",
           "note_required": true,
           "may_be_not_applicable": false
         },
@@ -3002,7 +3002,7 @@
         {
           "id": "backward_stability",
           "label": "Backward stability before swinging the upperworks, travelling, or attaching or removing components",
-          "authority": "29 CFR 1926.1404(h)(9), and for tower cranes 1926.1435(b)(4)(ii)"
+          "authority": "29 CFR 1926.1404(h)(11), and for tower cranes 1926.1435(b)(4)(ii)"
         },
         {
           "id": "out_of_view",
@@ -3462,6 +3462,17 @@
           ]
         },
         {
+          "id": "jib_angle",
+          "title": "Jib angle indicator (luffing jib)",
+          "kind": "operational_aid",
+          "repair_within_days": 30,
+          "authority": "29 CFR 1926.1416(e)(2) (Category II)",
+          "applies_to": [
+            "lattice_boom_crawler",
+            "lattice_boom_truck"
+          ]
+        },
+        {
           "id": "boom_length",
           "title": "Boom length indicator (telescopic boom)",
           "kind": "operational_aid",
@@ -3489,10 +3500,10 @@
         },
         {
           "id": "outrigger_position",
-          "title": "Outrigger or stabilizer position sensor",
+          "title": "Outrigger or stabilizer position sensor (made after Nov 8, 2011)",
           "kind": "operational_aid",
           "repair_within_days": 30,
-          "authority": "29 CFR 1926.1416(e)(5) (Category II)",
+          "authority": "29 CFR 1926.1416(e)(5)(i) (Category II)",
           "applies_to": [
             "lattice_boom_truck",
             "telescopic_swing_cab",
@@ -3502,10 +3513,10 @@
         },
         {
           "id": "drum_rotation",
-          "title": "Hoist drum rotation indicator (where the operator cannot see the drum)",
+          "title": "Hoist drum rotation indicator (where the operator cannot see the drum; made after Nov 8, 2011)",
           "kind": "operational_aid",
           "repair_within_days": 30,
-          "authority": "29 CFR 1926.1416(e)(6) (Category II)",
+          "authority": "29 CFR 1926.1416(e)(5)(ii) (Category II)",
           "applies_to": [
             "lattice_boom_crawler",
             "lattice_boom_truck",
@@ -3649,7 +3660,7 @@
           "title": "Trolley travel limiting device",
           "kind": "operational_aid",
           "repair_within_days": 7,
-          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "authority": "29 CFR 1926.1435(e)(5)(i) (Category I)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3660,7 +3671,7 @@
           "title": "Boom hoist limiting device (luffing boom)",
           "kind": "operational_aid",
           "repair_within_days": 7,
-          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "authority": "29 CFR 1926.1435(e)(5)(ii) (Category I)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3668,10 +3679,10 @@
         },
         {
           "id": "tc_anti_two_block",
-          "title": "Anti two-block device",
+          "title": "Anti two-blocking device",
           "kind": "operational_aid",
           "repair_within_days": 7,
-          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "authority": "29 CFR 1926.1435(e)(5)(iii) (Category I)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3679,10 +3690,10 @@
         },
         {
           "id": "tc_drum_lower_limit",
-          "title": "Hoist drum lower limiting device",
+          "title": "Hoist drum lower limiting device (made after Nov 8, 2011)",
           "kind": "operational_aid",
           "repair_within_days": 7,
-          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "authority": "29 CFR 1926.1435(e)(5)(iv) (Category I)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3693,7 +3704,7 @@
           "title": "Load moment limiting device",
           "kind": "operational_aid",
           "repair_within_days": 7,
-          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "authority": "29 CFR 1926.1435(e)(5)(v) (Category I)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3704,7 +3715,7 @@
           "title": "Hoist line pull limiting device",
           "kind": "operational_aid",
           "repair_within_days": 7,
-          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "authority": "29 CFR 1926.1435(e)(5)(vi) (Category I)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3715,7 +3726,7 @@
           "title": "Rail travel limiting device (rail-mounted)",
           "kind": "operational_aid",
           "repair_within_days": 7,
-          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "authority": "29 CFR 1926.1435(e)(5)(vii) (Category I)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3723,10 +3734,10 @@
         },
         {
           "id": "tc_boom_drum_lock",
-          "title": "Boom hoist drum positive locking device (luffing boom)",
+          "title": "Boom hoist drum positive locking device and control (luffing boom)",
           "kind": "operational_aid",
           "repair_within_days": 7,
-          "authority": "29 CFR 1926.1435(e) (Category I)",
+          "authority": "29 CFR 1926.1435(e)(5)(viii) (Category I)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3734,10 +3745,10 @@
         },
         {
           "id": "tc_angle_radius",
-          "title": "Boom angle or hook radius indicator",
+          "title": "Boom angle indicator (luffing boom) or hook radius indicator (hammerhead made after Nov 8, 2011)",
           "kind": "operational_aid",
           "repair_within_days": 30,
-          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "authority": "29 CFR 1926.1435(e)(6)(i) (Category II)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3748,7 +3759,7 @@
           "title": "Trolley travel deceleration device",
           "kind": "operational_aid",
           "repair_within_days": 30,
-          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "authority": "29 CFR 1926.1435(e)(6)(ii) (Category II)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3759,7 +3770,7 @@
           "title": "Boom hoist deceleration device (luffing boom)",
           "kind": "operational_aid",
           "repair_within_days": 30,
-          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "authority": "29 CFR 1926.1435(e)(6)(iii) (Category II)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3770,7 +3781,7 @@
           "title": "Load hoist deceleration device",
           "kind": "operational_aid",
           "repair_within_days": 30,
-          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "authority": "29 CFR 1926.1435(e)(6)(iv) (Category II)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3781,7 +3792,7 @@
           "title": "Wind speed indicator",
           "kind": "operational_aid",
           "repair_within_days": 30,
-          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "authority": "29 CFR 1926.1435(e)(6)(v) (Category II)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"
@@ -3789,10 +3800,10 @@
         },
         {
           "id": "tc_load_indicator",
-          "title": "Load indicating device",
+          "title": "Load indicating device (made after Nov 8, 2011)",
           "kind": "operational_aid",
           "repair_within_days": 30,
-          "authority": "29 CFR 1926.1435(e) (Category II)",
+          "authority": "29 CFR 1926.1435(e)(6)(vi) (Category II)",
           "applies_to": [
             "tower_crane",
             "self_erecting_tower_crane"

@@ -166,7 +166,7 @@ ${setups.length ? `<ul class="list">${setups.slice(0, 6).map(setupItem).join('')
     s.kind === 'safety_device'
       ? '<span class="bad-text">Safety device: the crane is not used until it is repaired.</span>'
       : s.waiting_on_parts
-        ? '<span class="warn-text">Waiting on parts ordered in time; the repair window starts when they arrive.</span>'
+        ? `<span class="warn-text">Waiting on parts ordered in time, past the repair window; it is repaired within ${o.cfg.devices!.after_parts_days} days of their arrival.</span>`
         : s.days_left! < 0
           ? `<span class="bad-text">Repair was due ${esc(day(s.repair_by))}, ${-s.days_left!} day${s.days_left === -1 ? '' : 's'} ago.</span>`
           : `<span class="warn-text">Repair by ${esc(day(s.repair_by))} (${s.days_left === 0 ? 'today' : `${s.days_left} day${s.days_left === 1 ? '' : 's'} left`}).</span>`

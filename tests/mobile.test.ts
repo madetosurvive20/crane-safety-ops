@@ -6,7 +6,7 @@ import type { Db } from '../src/db/client.ts'
 import * as held from '../src/db/held.ts'
 import { endSetup, faultStep, loadMobileRecords, recordSetup, reportFault } from '../src/db/mobile.ts'
 import { seedDemo } from '../src/demo/seed.ts'
-import { setupChecksFor } from '../src/equipment/mobile.ts'
+import { type DeviceFault, faultState, setupChecksFor } from '../src/equipment/mobile.ts'
 import { riskBoard } from '../src/equipment/risk.ts'
 import { addDays, startOfDay } from '../src/export/dates.ts'
 import { ADAPTERS } from '../src/compliance/registry.ts'
@@ -93,6 +93,33 @@ describe('setting up a mobile crane', () => {
   })
 })
 
+describe('the repair window of an operational aid, as 1926.1416(d) and (e) word it', () => {
+  // Found 2027-01-01 at noon UTC; the parts steps are the only thing that varies.
+  const fault = (device: string, steps: [string, string][]): DeviceFault => ({
+    id: 'f', equipment_number: 'X', device, found_at: '2027-01-01T12:00:00Z', what: 'x', measures: 'y', reported_by: 'z', recorded_at: '', recorded_by: '',
+    updates: steps.map(([kind, happened_on], i) => ({ id: `u${i}`, kind, happened_on, note: '', by_name: 'z', by_title: null, recorded_at: '', recorded_by: '' })) as DeviceFault['updates'],
+  })
+  const state = (device: string, steps: [string, string][], day: string) => {
+    const s = faultState(cfg, { setups: [], faults: [], time_zone: 'UTC' }, fault(device, steps), day)
+    return [s.repair_by, s.waiting_on_parts]
+  }
+  it('Category I: 7 days from the fault, or, with parts ordered within 7 days, 7 days from their arrival', () => {
+    expect(state('anti_two_block', [], '2027-01-02')).toEqual(['2027-01-08', false])
+    expect(state('anti_two_block', [['parts_ordered', '2027-01-03']], '2027-01-05')).toEqual(['2027-01-08', false])
+    expect(state('anti_two_block', [['parts_ordered', '2027-01-03']], '2027-01-09')).toEqual([null, true])
+    expect(state('anti_two_block', [['parts_ordered', '2027-01-03'], ['parts_received', '2027-01-20']], '2027-01-21')).toEqual(['2027-01-27', false])
+    // Ordered too late for the exception: the 7 days stand.
+    expect(state('anti_two_block', [['parts_ordered', '2027-01-09'], ['parts_received', '2027-01-20']], '2027-01-21')).toEqual(['2027-01-08', false])
+  })
+  it('Category II: 30 days from the fault; parts arriving early do not add 30 more; parts ordered in time and arriving too late give 7 days from their arrival', () => {
+    expect(state('boom_angle', [['parts_ordered', '2027-01-03'], ['parts_received', '2027-01-05']], '2027-01-06')).toEqual(['2027-01-31', false])
+    expect(state('boom_angle', [['parts_ordered', '2027-01-03']], '2027-01-31')).toEqual(['2027-01-31', false])
+    expect(state('boom_angle', [['parts_ordered', '2027-01-03']], '2027-02-01')).toEqual([null, true])
+    expect(state('boom_angle', [['parts_ordered', '2027-01-03'], ['parts_received', '2027-02-10']], '2027-02-10')).toEqual(['2027-02-17', false])
+    expect(state('tc_wind_speed', [['parts_ordered', '2027-01-03'], ['parts_received', '2027-02-10']], '2027-02-10')).toEqual(['2027-02-17', false])
+  })
+})
+
 describe('safety devices and operational aids not working', () => {
   it('reads the demo faults: an aid waiting on parts is a to-do, and a repaired one is history', async () => {
     const mobile = await loadMobileRecords(db, p)
@@ -101,7 +128,7 @@ describe('safety devices and operational aids not working', () => {
       ['MC-204', 'drum_rotation', ['parts_ordered']],
     ])
     const mc204 = (await loadBoard(db, p, DAY)).cranes.find((c) => c.number === 'MC-204')!
-    expect(mc204.faults.map((f) => [f.fault.device, f.waiting_on_parts, f.repair_by])).toEqual([['drum_rotation', true, null]])
+    expect(mc204.faults.map((f) => [f.fault.device, f.waiting_on_parts, f.repair_by])).toEqual([['drum_rotation', false, '2027-01-11']])
   })
 
   it('refuses a fault that is not one, and an aid without its temporary measures', async () => {
@@ -154,7 +181,7 @@ describe('safety devices and operational aids not working', () => {
     expect(text).toMatch(/Ended Dec 18, 2026, 05:30 AM CST by Morgan Operator/)
     expect(text).toContain('SAFETY DEVICES AND OPERATIONAL AIDS')
     expect(text).toMatch(/Parts ordered Dec 13, 2026 by Lou Competent, Lift Supervisor: Indicator sender ordered/)
-    expect(text).toContain('Not working when printed; waiting on parts ordered in time.')
+    expect(text).toContain('Not working when printed; repair due by Jan 11, 2027.')
   })
 
   it('is written once and sealed', async () => {

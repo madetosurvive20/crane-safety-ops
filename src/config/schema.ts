@@ -741,8 +741,10 @@ const EquipmentRecords = z.strictObject({
    * Safety devices and operational aids found not working. A safety device
    * that does not work keeps the crane from being used until it is repaired;
    * an operational aid allows temporary alternative measures, and is repaired
-   * within its number of days (counted from the day parts arrive, where they
-   * were ordered within `parts_order_days` of the fault).
+   * within its number of days of the fault. Where parts were ordered within
+   * `parts_order_days` of the fault and arrive too late to finish in that
+   * window, it is repaired within `after_parts_days` of their arrival
+   * (1926.1416(d) and (e); 1926.1435(e)(5) and (6)).
    */
   devices: z
     .strictObject({
@@ -751,6 +753,8 @@ const EquipmentRecords = z.strictObject({
       repaired_by: z.array(id).min(1),
       /** Parts ordered within this many days of the fault move the repair window to start when they arrive. */
       parts_order_days: z.number().int().min(0).max(60).default(7),
+      /** Parts ordered in time that arrive too late for the window: the repair is made within this many days of their arrival. */
+      after_parts_days: z.number().int().min(1).max(60).default(7),
       /** What the board shows once an operational aid's repair window has passed. */
       overdue: z.enum(['stop', 'todo']).default('stop'),
       list: z
