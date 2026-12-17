@@ -21,7 +21,7 @@ export interface Frame {
   account: Account | null
   csrf: string | null
   title: string
-  active?: 'board' | 'assign' | 'cranes' | 'lifts' | 'briefings' | 'actions' | 'tag' | 'wind' | 'people' | 'me' | 'ai'
+  active?: 'board' | 'assign' | 'cranes' | 'lifts' | 'briefings' | 'actions' | 'tag' | 'wind' | 'people' | 'designations' | 'me' | 'ai'
   /** Whether the company has the AI advisor switched on (the nav shows it to managers and inspectors). */
   ai?: boolean
   /** The company's time zone, for printing times. */
@@ -36,7 +36,7 @@ export function layout(f: Frame, body: string): string {
         ${a.role !== 'crew' ? link('/board', 'board', 'Board') + link('/assign', 'assign', 'Assign') : ''}
         ${a.worker_number ? link('/me', 'me', 'My day') : ''}
         ${link('/cranes', 'cranes', 'Cranes')}${link('/lifts', 'lifts', 'Lifts')}${link('/briefings', 'briefings', 'Briefings')}${link('/actions', 'actions', 'Actions')}${link('/tag', 'tag', 'Tag out')}${link('/wind', 'wind', 'Wind')}
-        ${a.role !== 'crew' ? link('/people', 'people', 'People') : ''}
+        ${a.role !== 'crew' ? link('/people', 'people', 'People') + link('/designations', 'designations', 'Designations') : ''}
         ${a.role !== 'crew' && f.ai ? link('/ai', 'ai', '<span class="ai-mark">AI</span> Advisor') : ''}
         <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="${esc(f.csrf)}"><button class="link">Sign out</button></form>
       </nav>`
@@ -388,6 +388,7 @@ table.checks{margin:.4rem 0;font-size:.92rem}table.checks td:first-child{white-s
 details{margin:.35rem 0}summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:32px;padding:.2rem 0}
 ul.steps{margin:.3rem 0;padding-left:1.1rem;font-size:.92rem}
 .card h3{font-size:1rem;margin:.8rem 0 .3rem}
+table.designations{font-size:.92rem}table.designations td{vertical-align:top}table.designations td:first-child{min-width:9rem}a.pill{text-decoration:none}
 button.danger{background:var(--stop);border-color:var(--stop);color:#fff}
 .people{list-style:none;padding:0;margin:.5rem 0 0;border-top:1px solid var(--line)}
 .people li{display:flex;gap:.6rem;padding:.5rem 0;border-bottom:1px solid var(--line);font-size:.95rem}

@@ -271,6 +271,56 @@ Set-ups, their ends, faults and their steps are write-once and sealed (migration
 `0014_setups_and_devices`). The rules are in `src/equipment/mobile.ts` (no database), and
 storage is in `src/db/mobile.ts`.
 
+### Designations: who may do what only a named person may do
+
+Every rule above that asks for "a person designated that day" reads one list: the
+company's designations. The **Designations** screen (managers and inspectors; managers
+write) is that list.
+
+- **Each kind on one card.** What the kind is called, who may hold it (the definition in the
+  rule, such as a *qualified person* or a *competent person* under 1926.1401, or the company's
+  own procedure), and what it lets the person do. That last list is read from the same
+  configuration the rules read, so the screen cannot say one thing while the rules do another.
+  Then who holds it today, with the basis, who recorded it and when, and the ones that ended.
+- **What nobody can do today.** Where no one holds any of the kinds a rule accepts, the screen
+  says what cannot be done in the app until someone is designated: "Approve critical lift plans:
+  needs a Lift plan approver". A rule that takes either of two kinds is counted as covered when
+  either is held. A lift briefing is never listed, since a person assigned to the crane may
+  lead it.
+- **Designating someone.** The kind, the person (an account holder, or a name typed for
+  someone without an account), their job title, the day it takes effect, and the **basis**:
+  the training, certificate, experience or authority that makes the person fit for it. The
+  basis is required. For a qualified or competent person it is the company's record of why it
+  decided the person meets the definition. The manager ticks a statement that they are
+  authorized to make the designation and that the basis is true.
+- **Refused:** no kind, no person, no date, no basis; a kind the company does not make; the
+  same person designated the same kind twice at once (names compared without regard to case
+  or spacing); an account that is not one of the company's.
+- **Ending one.** An end is a record of its own: the day and the reason, with the same kind of
+  statement ticked. The day is **today or later, never earlier**, and not before the
+  designation took effect. A designation cannot be ended twice.
+- **Written after the day it took effect.** A designation may take effect on an earlier day
+  than the day it is written, for example one made on paper before the company used this app.
+  The screen shows the gap ("Written 16 days after it took effect").
+- **No account, no action in the app.** The rules match the name a person signs in with. A
+  person designated without an account is on the record and printed on the certification list,
+  but cannot inspect, take a tag off or approve a lift here until they have one. The screen
+  marks them.
+
+Why an end can't be back-dated: what a person did under a designation was checked against it
+on the day and recorded. An end written back to an earlier day would make those records look
+unauthorized after the fact, and would let a company rewrite who was authorized once something
+had gone wrong. The reason field is where the real last day goes, if it was earlier.
+
+Designations and their ends are written once and sealed (migration
+`0015_designation_record`). Until this migration a designation's end was written into the
+designation row itself, so the row that said who was authorized could be changed afterwards.
+The migration moves any end already written into its own record, with the reason "Ended before
+end records were kept.", and seals every existing designation and end in the order they were
+recorded. The rules are in `src/certification/designations.ts` (no database), storage is in
+`src/db/designations.ts`, and the kinds' titles, definitions and citations are in the line of
+work's `certification_file.designation_guide`.
+
 ### The AI advisor
 
 For managers and inspectors, and only in a company that has switched on the `ai_advisor`
@@ -325,8 +375,8 @@ JavaScript.
 
 | Role | Can |
 |---|---|
-| manager | Everything an inspector can do, plus register cranes and add people to the roster |
-| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), recording parts and device repairs (repairs where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work), and the AI advisor where the company has it on |
+| manager | Everything an inspector can do, plus register cranes, add people to the roster, and designate people and end designations |
+| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), recording parts and device repairs (repairs where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work), reading the designations, and the AI advisor where the company has it on |
 | crew | *My day* (their assignments, whether they may work them, their certifications, today's briefing), the cranes, tagging a crane out, recording a mobile crane's set-up and its end, recording a device that does not work, the wind log, reading lift plans and load charts, signing in to a lift briefing, leading one at a crane they are assigned to and cleared for, reporting something that needs putting right, and recording progress on an action they own |
 
 Security:
@@ -387,7 +437,6 @@ If the database user may not create roles, the app runs as that user and prints 
 
 Still without screens:
 - entering certification evidence and decisions;
-- designations (who may inspect, take tags off, check load charts and approve lifts);
 - A/D (assembly and disassembly) work records.
 
 Until then, enter these through the record functions in `src/db/` (see `src/demo/seed.ts`).
@@ -407,7 +456,10 @@ npm test            # in-memory PostgreSQL; no server needed
 
 The configuration and the board cite 29 CFR 1926 Subpart CC:
 
+- 1926.1401: the definitions of a qualified person and a competent person
 - 1926.1412: inspections
+- 1926.1432(a): a lift with more than one crane is planned by a qualified person
+- 1926.503(a)(2): fall protection training is given by a competent person
 - 1926.1427: operators
 - 1926.1425 and 1926.1404: riggers and A/D directors
 - 1926.1428: signal persons
@@ -443,11 +495,13 @@ eCFR text. Have them checked before you rely on them.
 
 Not built yet, in the order I would suggest:
 
-1. **Designations on screen.** A designation (inspector, approver, who may take tags off or
-   record repairs) can only be recorded in code, through `designate` in `src/db/held.ts`, which
-   the demo seed uses. There is no screen or command for it yet, so a real company needs one
-   before going live.
-2. **Tower crane devices.** The device list covers mobile cranes only. Tower cranes carry
+1. **Tower crane devices.** The device list covers mobile cranes only. Tower cranes carry
    their own operational aids (1926.1435(e)), which are not listed yet.
-3. **Set-up from a lift plan.** A lift plan does not yet check the support and counterweight
+2. **Set-up from a lift plan.** A lift plan does not yet check the support and counterweight
    it was planned on against the set-up recorded at the site.
+3. **Designation evidence on file.** The basis of a designation is written words. The
+   certificate or training record behind it is not yet attached to it, as evidence is to a
+   certification.
+4. **A second manager to designate a manager.** Today a manager may designate themselves, and
+   the record shows they did. A company that wants a second person to approve that has no way
+   to ask for it yet.

@@ -110,25 +110,29 @@ export async function loadBriefingAttendance(db: Db, tenantId: string, range: Ra
 export async function designate(
   db: Db,
   scope: Scope,
-  d: { kind: string; person_name: string; user_id?: string; title?: string; designated_on: string; note?: string; recorded_by: string },
+  d: { kind: string; person_name: string; user_id?: string; title?: string; designated_on: string; note?: string; recorded_by: string; /** For an import or the demo: when it was first written down. */ recorded_at?: string },
 ): Promise<string> {
   const kinds = scope.vertical.certification_file?.designation_kinds
   if (kinds && !kinds.includes(d.kind)) throw new Error(`"${d.kind}" is not a kind of designation ${scope.vertical.identity.industry_name} makes (it makes: ${kinds.join(', ')}). Nothing was recorded.`)
   return asTenant(db, scope.tenant, () => insert(db, 'designation', { ...owner(scope), ...d }))
 }
 
-/** Ends a designation. It is no longer in force on the day it ends. */
-export async function endDesignation(db: Db, tenantId: string, id: string, ended: { ended_on: string; ended_by: string }): Promise<void> {
-  await asTenant(db, { tenant_id: tenantId }, async () => {
-    const rows = await db.query('update designation set ended_on = $3::date, ended_by = $4 where tenant_id = $1 and id = $2 and ended_on is null returning id', [tenantId, id, ended.ended_on, ended.ended_by])
-    if (!rows.length) throw new Error(`Designation ${id} does not exist for tenant "${tenantId}", or has already ended.`)
-  })
+/**
+ * Ends a designation: written beside it, once, with the day and the reason
+ * (migration 0015). It is no longer in force on the day it ends. The rules of
+ * when an end may be recorded are in recordDesignationEnd (src/db/designations.ts);
+ * this writes what it is handed.
+ */
+export async function endDesignation(db: Db, scope: Scope, ended: { designation_id: string; ended_on: string; reason: string; recorded_by: string; /** For an import or the demo: when it was first written down. */ recorded_at?: string }): Promise<string> {
+  return asTenant(db, scope.tenant, () => insert(db, 'designation_end', { ...owner(scope), ...ended }))
 }
 
-const DESIGNATION_COLUMNS = 'id::text as id, tenant_id, vertical_id, kind, user_id, person_name, title, designated_on::text as designated_on, ended_on::text as ended_on'
+const DESIGNATION_COLUMNS = `d.id::text as id, d.tenant_id, d.vertical_id, d.kind, d.user_id, d.person_name, d.title, d.designated_on::text as designated_on, e.ended_on::text as ended_on`
+/** A designation with its end, if it has one. */
+export const DESIGNATION_FROM = 'designation d left join designation_end e on e.tenant_id = d.tenant_id and e.designation_id = d.id'
 
 export async function loadDesignations(db: Db, tenantId: string): Promise<Designation[]> {
-  return reading(db, { tenant_id: tenantId }, async () => db.query<Designation>(`select ${DESIGNATION_COLUMNS} from designation where tenant_id = $1 order by designated_on, id`, [tenantId]))
+  return reading(db, { tenant_id: tenantId }, async () => db.query<Designation>(`select ${DESIGNATION_COLUMNS} from ${DESIGNATION_FROM} where d.tenant_id = $1 order by d.designated_on, d.id`, [tenantId]))
 }
 
 // ── Certification files ──────────────────────────────────────────────────────
@@ -409,7 +413,7 @@ export async function issueCertificate(
 
   return asTenant(db, { tenant_id: scope.tenant.tenant_id }, async () => {
     const [signer] = await db.query(
-      `select 1 from designation where tenant_id = $1 and kind = any($2::text[]) and person_name = $3 and designated_on <= $4::date and (ended_on is null or ended_on > $4::date)`,
+      `select 1 from ${DESIGNATION_FROM} where d.tenant_id = $1 and d.kind = any($2::text[]) and d.person_name = $3 and d.designated_on <= $4::date and (e.ended_on is null or e.ended_on > $4::date)`,
       [scope.tenant.tenant_id, program.signers, c.signed_by, c.issued_on],
     )
     if (!signer) refuse(`A certificate of ${program.title} is signed by a person designated, on the day of issue, as one of: ${program.signers.join(', ')}. ${c.signed_by} is not.`)

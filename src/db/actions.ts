@@ -34,7 +34,7 @@ export async function ownerNames(db: Db, tenantId: string): Promise<string[]> {
       `select w.display_name as name from worker w left join certification_holder h on h.tenant_id = w.tenant_id and h.worker_id = w.id
        where w.tenant_id = $1 and coalesce(h.active, true)
        union select display_name from app_account where tenant_id = $1 and active
-       union select person_name from designation where tenant_id = $1 and ended_on is null order by 1`,
+       union select d.person_name from designation d where d.tenant_id = $1 and not exists (select 1 from designation_end e where e.designation_id = d.id) order by 1`,
       [tenantId],
     ),
   )

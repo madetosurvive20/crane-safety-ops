@@ -1930,6 +1930,44 @@
       "qualified_crane_inspector",
       "lift_plan_approver"
     ],
+    "designation_guide": [
+      {
+        "kind": "certificate_signer",
+        "title": "Certificate signer",
+        "who": "A person the company authorizes to sign, for it, the certifications and qualifications it issues, and to return a person to service. The company answers for every one signed.",
+        "authority": "Company procedure"
+      },
+      {
+        "kind": "fall_protection_trainer",
+        "title": "Fall protection trainer",
+        "who": "A competent person qualified in the hazards of falling, the fall protection systems in use, and the procedures for them.",
+        "authority": "29 CFR 1926.503(a)(2)"
+      },
+      {
+        "kind": "records_representative",
+        "title": "Records representative",
+        "who": "A person the company authorizes to certify that a printed copy of its records is a true and accurate copy.",
+        "authority": "Company procedure"
+      },
+      {
+        "kind": "competent_crane_inspector",
+        "title": "Competent person: crane inspections",
+        "who": "One who is capable of identifying existing and predictable hazards in the surroundings or working conditions which are unsanitary, hazardous, or dangerous to employees, and who has authorization to take prompt corrective measures to eliminate them.",
+        "authority": "29 CFR 1926.1401 (definition); shift and monthly inspections, 1926.1412(d) and (e)"
+      },
+      {
+        "kind": "qualified_crane_inspector",
+        "title": "Qualified person: crane inspections",
+        "who": "A person who, by possession of a recognized degree, certificate, or professional standing, or who by extensive knowledge, training, and experience, successfully demonstrated the ability to solve/resolve problems relating to the subject matter, the work, or the project.",
+        "authority": "29 CFR 1926.1401 (definition); annual inspection, 1926.1412(f)"
+      },
+      {
+        "kind": "lift_plan_approver",
+        "title": "Lift plan approver",
+        "who": "A qualified person the company authorizes to check entered load charts against the manufacturer's and to approve critical lift plans under its procedure.",
+        "authority": "Company procedure; a lift with more than one crane is planned by a qualified person, 29 CFR 1926.1432(a)"
+      }
+    ],
     "returned_to_service_by": [
       "certificate_signer"
     ],
@@ -2262,6 +2300,7 @@
         "certification_amendment",
         "certification_attachment",
         "designation",
+        "designation_end",
         "record_seal"
       ],
       "authority": "29 CFR 1910.178(l)(6) applied by 1926.602(d); 1926.1427; 1926.1428; 1926.1404; 1926.1401; 1926.503(b)",

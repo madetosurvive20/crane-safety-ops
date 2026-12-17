@@ -39,7 +39,11 @@ export async function storeBriefings(db: Db, briefings: Row[], signIns: Row[]): 
 }
 
 export async function storeDesignations(db: Db, designations: Row[]): Promise<void> {
-  for (const d of withUuids(designations)) await put(db, 'designation', d)
+  // A designation is written once; its end is a record of its own beside it (migration 0015).
+  for (const { ended_on, ended_by, ...d } of withUuids(designations)) {
+    await put(db, 'designation', d)
+    if (ended_on) await put(db, 'designation_end', { tenant_id: d.tenant_id, vertical_id: d.vertical_id, designation_id: d.id, ended_on, reason: 'Ended.', recorded_by: ended_by ?? 'test' })
+  }
 }
 
 /** Stores certification files; `results` are the examinations themselves, by the file they belong to. */

@@ -90,10 +90,16 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
     )
     await held.enrolCertificationHolder(db, p, { worker_number: number, recorded_by: SUPERVISOR })
   }
-  await held.designate(db, p, { kind: 'certificate_signer', person_name: SUPERVISOR, title: 'Safety Director', designated_on: d(-400), recorded_by: SUPERVISOR })
-  await held.designate(db, p, { kind: 'qualified_crane_inspector', person_name: 'Pat Inspector', title: 'Crane Inspector', designated_on: d(-400), recorded_by: SUPERVISOR })
-  await held.designate(db, p, { kind: 'competent_crane_inspector', person_name: 'Lou Competent', title: 'Lift Supervisor', designated_on: d(-400), recorded_by: SUPERVISOR })
-  await held.designate(db, p, { kind: 'lift_plan_approver', person_name: SUPERVISOR, title: 'Safety Director', designated_on: d(-400), recorded_by: SUPERVISOR })
+  // Made up, like everything here. Each designation was written down the day it took effect.
+  const named = (n: number) => `${d(n)}T14:00:00Z`
+  const designated = (x: Omit<Parameters<typeof held.designate>[2], 'recorded_by' | 'recorded_at'>) => held.designate(db, p, { ...x, recorded_by: SUPERVISOR, recorded_at: named(Number((Date.parse(x.designated_on) - Date.parse(day)) / 86_400_000)) })
+  await designated({ kind: 'certificate_signer', person_name: SUPERVISOR, title: 'Safety Director', designated_on: d(-400), note: 'Safety Director, authorized by the owners to sign certifications for the company (made up).' })
+  await designated({ kind: 'qualified_crane_inspector', person_name: 'Pat Inspector', title: 'Crane Inspector', designated_on: d(-400), note: 'Crane inspector certification (made-up number CI-0000), 12 years inspecting mobile and tower cranes.' })
+  await designated({ kind: 'competent_crane_inspector', person_name: 'Lou Competent', title: 'Lift Supervisor', designated_on: d(-400), note: 'Trained in shift and monthly inspection of the cranes in use; authorized to stop a crane and have a hazard corrected.' })
+  await designated({ kind: 'lift_plan_approver', person_name: SUPERVISOR, title: 'Safety Director', designated_on: d(-400), note: 'Rigging and lift planning training; 15 years directing crane work (made up).' })
+  await designated({ kind: 'records_representative', person_name: 'Robin Records', title: 'Office Manager', designated_on: d(-400), note: 'Keeps the company files; authorized to certify copies of them.' })
+  const former = await designated({ kind: 'qualified_crane_inspector', person_name: 'Chris Former', title: 'Crane Inspector', designated_on: d(-700), note: 'Crane inspector certification (made up).' })
+  await held.endDesignation(db, p, { designation_id: former, ended_on: d(-120), reason: 'Left the company.', recorded_by: SUPERVISOR, recorded_at: named(-120) })
 
   // ── people ────────────────────────────────────────────────────────────────
   const evidence = (e: Record<string, unknown>) => held.recordEvidence(db, p, { ...signed, result: 'pass', summary: 'On the record.', ...e } as Parameters<typeof held.recordEvidence>[2])
@@ -500,7 +506,7 @@ export async function seedSecondCompany(db: Db, p: Scope, day: string): Promise<
     db.query('insert into worker (tenant_id, vertical_id, worker_number, display_name) values ($1, $2, $3, $4)', [tenantId, p.vertical.identity.vertical_id, 'K-1', 'Kai Operator']),
   )
   await held.enrolCertificationHolder(db, p, { worker_number: 'K-1', recorded_by: 'Kim Owner' })
-  await held.designate(db, p, { kind: 'qualified_crane_inspector', person_name: 'Kim Owner', title: 'Owner', designated_on: d(-400), recorded_by: 'Kim Owner' })
+  await held.designate(db, p, { kind: 'qualified_crane_inspector', person_name: 'Kim Owner', title: 'Owner', designated_on: d(-400), note: 'Owner; crane inspector certification (made up).', recorded_by: 'Kim Owner', recorded_at: `${d(-400)}T14:00:00Z` })
   const s = { attestation: 'I certify that this entry is true and that I made it.', recorded_by: 'Kim Owner' }
   await registerEquipment(db, p, { ...s, equipment_number: 'MC-11', equipment_type: 'telescopic_fixed_cab', make: 'Example Cranes', model: 'TF-30', description: '30-ton boom truck' })
   const answers = (kind: string) =>

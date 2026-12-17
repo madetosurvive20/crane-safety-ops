@@ -465,6 +465,11 @@ const CertificationFileWording = z.strictObject({
   /** Every kind of designation the customer makes for these records. */
   designation_kinds: z.array(id).min(1),
   /**
+   * How the designations screen names each kind, and who may be given it: the words of the rule or of the
+   * company's procedure, with where they come from. A kind left out is shown by its id.
+   */
+  designation_guide: z.array(z.strictObject({ kind: id, title: text, who: text, authority: text.optional() })).default([]),
+  /**
    * The kinds of designation, one of which the person returning someone to service holds on the
    * day of the return. Left out, anyone who may write the records may return a person to service.
    */
@@ -944,6 +949,10 @@ export const VerticalConfig = z
         if (!designations.has(d.kind)) issue(['certification_file', 'list', 'designations', j, 'kind'], `"${d.kind}" is not one of certification_file.designation_kinds`)
         if (d.feature_flag && !cfg.compliance_export_formats.some((f) => f.feature_flag === d.feature_flag)) issue(['certification_file', 'list', 'designations', j, 'feature_flag'], `"${d.feature_flag}" is not a feature flag of any export format`)
       })
+      wording.designation_guide.forEach((g, j) => {
+        if (!designations.has(g.kind)) issue(['certification_file', 'designation_guide', j, 'kind'], `"${g.kind}" is not one of certification_file.designation_kinds`)
+      })
+      for (const d of duplicates(wording.designation_guide.map((g) => g.kind))) issue(['certification_file', 'designation_guide'], `duplicate kind "${d}"`)
       for (const k of wording.returned_to_service_by ?? []) if (!designations.has(k)) issue(['certification_file', 'returned_to_service_by'], `"${k}" is not one of certification_file.designation_kinds`)
       if (wording.medical_examinations && !designations.has('medical_custodian')) issue(['certification_file', 'designation_kinds'], 'the program relies on medical examinations, so someone is designated medical_custodian to keep them')
     }

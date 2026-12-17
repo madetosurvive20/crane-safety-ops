@@ -69,6 +69,8 @@ export const EXPORTABLE_TABLES: Readonly<Record<string, ExportableTable>> = {
   briefing: { from: 'briefing t', tenant: 't.tenant_id', date: { column: 't.briefing_date', type: 'date' }, order: 't.briefing_date, t.id' },
   briefing_attendance: { from: 'briefing_attendance t', tenant: 't.tenant_id', date: { column: 't.briefing_date', type: 'date' }, order: 't.briefing_date, t.submitted_at, t.id' },
   designation: { from: 'designation t', tenant: 't.tenant_id', order: 't.designated_on, t.id' },
+  // The ends go with the designations, whole: who was designated when is read from both.
+  designation_end: { from: 'designation_end t', tenant: 't.tenant_id', order: 't.ended_on, t.id' },
   certification_holder: { from: 'certification_holder t', tenant: 't.tenant_id', order: 't.worker_id' },
   certification_evidence: { from: 'certification_evidence t', tenant: 't.tenant_id', date: { column: 't.event_date', type: 'date' }, order: 't.event_date, t.id' },
   certification_evidence_detail: child('certification_evidence_detail', 'certification_evidence', 'id', 'event_date', 'date', 't.id'),

@@ -1,5 +1,6 @@
 import { loadAssignments } from '../db/assignments.ts'
 import { loadEquipmentFiles } from '../db/equipment.ts'
+import { inForce } from '../compliance/records.ts'
 import { loadDesignations } from '../db/held.ts'
 import { endSetup, faultStep, loadMobileRecords, recordSetup, reportFault } from '../db/mobile.ts'
 import { devicesFor, mayRecordRepairs, setUpAtSites, setupChecksFor, setupOn } from '../equipment/mobile.ts'
@@ -136,7 +137,7 @@ export async function mobileRoute(c: FieldContext): Promise<boolean> {
     if (!c.staff) throw new HttpError(403, 'Recording parts and repairs is for managers and inspectors.')
     const found = (await loadMobileRecords(db, p, { fault_id: step[1]! })).faults[0]
     if (!found) throw new HttpError(404, 'There is no such device fault.')
-    const designation = (await loadDesignations(db, p.tenant.tenant_id)).find((d) => cfg.devices!.repaired_by.includes(d.kind) && d.person_name === me && !d.ended_on)
+    const designation = (await loadDesignations(db, p.tenant.tenant_id)).find((d) => cfg.devices!.repaired_by.includes(d.kind) && d.person_name === me && inForce(d, c.today))
     try {
       await faultStep(db, p, { fault_id: found.id, kind: f.kind ?? '', happened_on: f.happened_on ?? '', note: f.note ?? '', by_name: me, by_title: designation?.title ?? undefined, today: c.today, recorded_by: me })
     } catch (e) {
