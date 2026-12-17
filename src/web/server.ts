@@ -15,6 +15,7 @@ import { dateIn } from '../export/dates.ts'
 import { initPlatform, type Platform } from '../startup.ts'
 import { type Session, createAccount, sameSecret, sessionFor, signIn, signOut } from './accounts.ts'
 import { fieldRoute } from './field-routes.ts'
+import { liftRoute } from './lift-routes.ts'
 import { HttpError, type Posted, cookies, readForm, redirect, send } from './http.ts'
 import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage } from './pages.ts'
 
@@ -202,7 +203,9 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
       return send(res, 200, myDayPage(frame(p, s, 'My day', 'me'), { day, board, person, standings }))
     }
 
-    if (await fieldRoute({ db, p, s, staff, now, today: today(p), frame: (title, active) => frame(p, s, title, active), url, method, path, body: sent, res })) return
+    const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res }
+    if (await fieldRoute(context)) return
+    if (await liftRoute(context)) return
 
     throw new HttpError(404, 'There is no such page.')
   }
@@ -250,6 +253,7 @@ export async function startServer(platform: Platform): Promise<Server> {
     for (const [p, username, display_name, role, worker_number] of [
       [platform, 'manager', 'Sam Supervisor', 'manager', undefined],
       [platform, 'inspector', 'Pat Inspector', 'inspector', undefined],
+      [platform, 'lou', 'Lou Competent', 'inspector', undefined],
       [platform, 'casey', 'Casey Rigger', 'crew', 'E-208'],
       [second, 'manager', 'Kim Owner', 'manager', undefined],
     ] as const) {

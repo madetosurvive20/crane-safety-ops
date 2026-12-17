@@ -1927,7 +1927,8 @@
       "fall_protection_trainer",
       "records_representative",
       "competent_crane_inspector",
-      "qualified_crane_inspector"
+      "qualified_crane_inspector",
+      "lift_plan_approver"
     ],
     "returned_to_service_by": [
       "certificate_signer"
@@ -1951,6 +1952,11 @@
         {
           "kind": "qualified_crane_inspector",
           "title": "Qualified persons who make crane inspections",
+          "feature_flag": "crane_equipment_records"
+        },
+        {
+          "kind": "lift_plan_approver",
+          "title": "Qualified persons who approve critical lift plans and check load charts",
           "feature_flag": "crane_equipment_records"
         }
       ],
@@ -3105,6 +3111,35 @@
     "wind": {
       "authority": "the manufacturer's limit; 29 CFR 1926.1417(n) and, for tower cranes, 1926.1435(b)(4)(iii)",
       "caution_at": 0.8
+    },
+    "lift_planning": {
+      "authority": "the manufacturer's load chart; 29 CFR 1926.1417(o)",
+      "chart_checked_by": [
+        "lift_plan_approver",
+        "qualified_crane_inspector"
+      ],
+      "critical": {
+        "authority": "the company's critical lift procedure",
+        "at_share": 0.75,
+        "personnel": true,
+        "multi_crane": true,
+        "near_power_lines": true,
+        "approved_by": [
+          "lift_plan_approver"
+        ]
+      },
+      "personnel": {
+        "authority": "29 CFR 1926.1431",
+        "max_share": 0.5
+      },
+      "ground": {
+        "authority": "29 CFR 1926.1402",
+        "outrigger_share": 0.75,
+        "caution_at": 0.8
+      },
+      "power_lines": {
+        "authority": "29 CFR 1926.1408 and its Table A"
+      }
     }
   }
 }

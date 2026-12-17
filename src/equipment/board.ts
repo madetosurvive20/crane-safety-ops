@@ -2,6 +2,7 @@ import { classStanding, programStandings, type ProgramStanding } from '../certif
 import type { CertificationFile, EquipmentFile } from '../compliance/records.ts'
 import type { VerticalConfig } from '../config/schema.ts'
 import { type FieldRecords, type Tag, type WindStanding, noFieldRecords, withFieldRecords } from './field.ts'
+import { type LiftPlan, type LiftRecords, liftLine, liftsOn, noLiftRecords } from './lifts.ts'
 import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from './records.ts'
 
 /**
@@ -12,6 +13,7 @@ import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from 
  * and says which record and which rule:
  *
  *   stop  the crane or the person is not to work until it is put right: an open
+ *         critical lift planned today with no approval,
  *         hazard, a tag on the crane, wind at or over its limit, an overdue or
  *         missing periodic inspection, a crane assigned
  *         today that is not to be used, a person assigned to a role they are
@@ -72,6 +74,8 @@ export interface CraneRow {
   /** The tags on it at the end of the day. */
   tags: Tag[]
   wind: WindStanding
+  /** The lifts planned on it for the day. */
+  lifts: LiftPlan[]
   assigned: AssignedPerson[]
   /** Whether today's shift inspection is on record; null where none is asked (not assigned today, or not to be used). */
   shift_inspected: boolean | null
@@ -133,7 +137,7 @@ export function checkRole(vertical: VerticalConfig, roleId: string, equipmentTyp
 /** The assignments in force on `day`: on that day and not cancelled. */
 export const inForceOn = (assignments: Assignment[], day: string) => assignments.filter((a) => a.work_date === day && !a.cancelled)
 
-export function morningBoard(vertical: VerticalConfig, day: string, files: { equipment: EquipmentFile[]; people: CertificationFile[]; assignments: Assignment[]; field?: FieldRecords }): Board {
+export function morningBoard(vertical: VerticalConfig, day: string, files: { equipment: EquipmentFile[]; people: CertificationFile[]; assignments: Assignment[]; field?: FieldRecords; lifts?: LiftRecords }): Board {
   const cfg = vertical.equipment_records
   if (!cfg) throw new Error(`${vertical.identity.industry_name} keeps no equipment records.`)
   const asg = assignmentsOf(vertical)
@@ -141,6 +145,7 @@ export function morningBoard(vertical: VerticalConfig, day: string, files: { equ
   const people = new Map(files.people.map((f) => [f.worker.number, f]))
   const today = inForceOn(files.assignments, day)
   const field = files.field ?? noFieldRecords()
+  const lifts = files.lifts ?? noLiftRecords()
   const items: BoardItem[] = []
   const add = (level: Level, equipment_number: string | null, worker_number: string | null, text: string) => items.push({ level, equipment_number, worker_number, text })
 
@@ -163,6 +168,13 @@ export function morningBoard(vertical: VerticalConfig, day: string, files: { equ
     }
     for (const n of standing.notices) add(n.kind === 'watched' ? 'note' : 'todo', number, null, `${number}: ${n.text}`)
 
+    // The lifts planned on it today.
+    const planned = cfg.lift_planning ? liftsOn(lifts, number, day) : []
+    for (const plan of planned) {
+      const line = liftLine(cfg.lift_planning!, plan)
+      add(line.level, number, null, `${number}: ${line.text}`)
+    }
+
     // Today's shift inspection, before a crane assigned today is used.
     let shift_inspected: boolean | null = null
     const shift = asg.shift_inspection ? cfg.inspections.find((k) => k.id === asg.shift_inspection) : undefined
@@ -183,7 +195,7 @@ export function morningBoard(vertical: VerticalConfig, day: string, files: { equ
 
     const mine = items.slice(first)
     const level: CraneRow['level'] = mine.length ? mine.map((i) => i.level).sort((x, y) => LEVEL_ORDER[x] - LEVEL_ORDER[y])[0]! : 'ok'
-    return { number, type: file.equipment.type, type_title: typeOf(cfg, file.equipment.type)?.title ?? file.equipment.type, description: file.equipment.description, standing, tags, wind, assigned, shift_inspected, level }
+    return { number, type: file.equipment.type, type_title: typeOf(cfg, file.equipment.type)?.title ?? file.equipment.type, description: file.equipment.description, standing, tags, wind, lifts: planned, assigned, shift_inspected, level }
   })
 
   // An assignment to a crane that is not on record.

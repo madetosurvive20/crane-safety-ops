@@ -8,7 +8,7 @@ import { MIGRATIONS, count, objects, platformDb } from './db-support.ts'
 
 describe('schema migrations are reversible', () => {
   it('has an undo file for every migration', () => {
-    expect(readMigrations(MIGRATIONS).map((m) => `${m.version}_${m.name}`)).toEqual(['0001_tenants_and_verticals', '0002_training', '0003_incidents', '0004_tenant_isolation', '0005_briefings_and_certification', '0006_certification_evidence_detail', '0007_equipment_records', '0008_crane_assignments', '0009_app_accounts', '0010_field_records'])
+    expect(readMigrations(MIGRATIONS).map((m) => `${m.version}_${m.name}`)).toEqual(['0001_tenants_and_verticals', '0002_training', '0003_incidents', '0004_tenant_isolation', '0005_briefings_and_certification', '0006_certification_evidence_detail', '0007_equipment_records', '0008_crane_assignments', '0009_app_accounts', '0010_field_records', '0011_lift_planning'])
     const dir = mkdtempSync(join(tmpdir(), 'mig-'))
     writeFileSync(join(dir, '0001_only_forward.up.sql'), 'create table x (id int);')
     expect(() => readMigrations(dir)).toThrow(/has no undo file/)
@@ -16,11 +16,11 @@ describe('schema migrations are reversible', () => {
   it('goes up, all the way back down to an empty database, and up again', async () => {
     const db = await memoryDb()
     const empty = await objects(db)
-    expect(await migrateUp(db, MIGRATIONS)).toHaveLength(10)
+    expect(await migrateUp(db, MIGRATIONS)).toHaveLength(11)
     const full = await objects(db)
     expect(full.length).toBeGreaterThan(25)
     expect(await migrateUp(db, MIGRATIONS)).toEqual([])
-    expect(await migrateDown(db, MIGRATIONS, 10)).toEqual(['0010_field_records', '0009_app_accounts', '0008_crane_assignments', '0007_equipment_records', '0006_certification_evidence_detail', '0005_briefings_and_certification', '0004_tenant_isolation', '0003_incidents', '0002_training', '0001_tenants_and_verticals'])
+    expect(await migrateDown(db, MIGRATIONS, 11)).toEqual(['0011_lift_planning', '0010_field_records', '0009_app_accounts', '0008_crane_assignments', '0007_equipment_records', '0006_certification_evidence_detail', '0005_briefings_and_certification', '0004_tenant_isolation', '0003_incidents', '0002_training', '0001_tenants_and_verticals'])
     expect(await objects(db)).toEqual(empty)
     expect((await migrationStatus(db, MIGRATIONS)).every((m) => !m.applied)).toBe(true)
     await migrateUp(db, MIGRATIONS)
@@ -31,9 +31,12 @@ describe('schema migrations are reversible', () => {
     await db.exec("insert into vertical (vertical_id, industry_name) values ('v', 'V'); insert into tenant (tenant_id, vertical_id, display_name) values ('t', 'v', 'T')")
     // The newest first, and on its own: the tables it added go, with their rules, and nothing older is touched.
     const newest = await objects(db)
+    expect(await migrateDown(db, MIGRATIONS, 1)).toEqual(['0011_lift_planning'])
+    const noLifts = await objects(db)
+    expect(newest.filter((o) => !noLifts.includes(o))).toEqual(['table public.lift_plan', 'table public.lift_plan_approval', 'table public.load_chart', 'table public.load_chart_check', 'table public.load_chart_row'])
     expect(await migrateDown(db, MIGRATIONS, 1)).toEqual(['0010_field_records'])
     const noField = await objects(db)
-    expect(newest.filter((o) => !noField.includes(o))).toEqual(['table public.crane_tag', 'table public.crane_tag_clearance', 'table public.crane_wind_limit', 'table public.record_photo', 'table public.wind_reading'])
+    expect(noLifts.filter((o) => !noField.includes(o))).toEqual(['table public.crane_tag', 'table public.crane_tag_clearance', 'table public.crane_wind_limit', 'table public.record_photo', 'table public.wind_reading'])
     expect(await migrateDown(db, MIGRATIONS, 1)).toEqual(['0009_app_accounts'])
     const noAccounts = await objects(db)
     expect(noField.filter((o) => !noAccounts.includes(o))).toEqual(['table public.app_account', 'table public.app_session'])

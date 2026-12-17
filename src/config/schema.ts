@@ -620,6 +620,38 @@ const EquipmentRecords = z.strictObject({
       caution_at: z.number().gt(0).lt(1).default(0.8),
     })
     .optional(),
+  /** Load charts and lift plans: what a lift is checked against before it is made. */
+  lift_planning: z
+    .strictObject({
+      /** The rule a load is kept within the chart under. */
+      authority: text,
+      /** The kinds of designation, one of which the person checking an entered load chart against the manufacturer's holds that day. */
+      chart_checked_by: z.array(id).min(1),
+      /** What makes a lift critical, by the company's procedure. */
+      critical: z.strictObject({
+        authority: text,
+        /** A load at or over this share of the chart capacity makes the lift critical. */
+        at_share: z.number().gt(0).lt(1).default(0.75),
+        personnel: z.boolean().default(true),
+        multi_crane: z.boolean().default(true),
+        near_power_lines: z.boolean().default(true),
+        /** The kinds of designation, one of which the person approving a critical lift plan holds that day. */
+        approved_by: z.array(id).min(1),
+      }),
+      /** Hoisting people: the highest share of the chart capacity the whole load may be. */
+      personnel: z.strictObject({ authority: text, max_share: z.number().gt(0).lt(1).default(0.5) }),
+      /** The ground under the crane's supports. */
+      ground: z.strictObject({
+        authority: text,
+        /** Where the manufacturer's figure for the highest outrigger load is not given: this share of the crane's weight and the load, shown as an estimate. */
+        outrigger_share: z.number().gt(0).lte(1).default(0.75),
+        /** A bearing pressure at or over this share of what the ground allows is shown as a caution. */
+        caution_at: z.number().gt(0).lt(1).default(0.8),
+      }),
+      /** Power lines near the work. */
+      power_lines: z.strictObject({ authority: text }),
+    })
+    .optional(),
   /** Under the title of each equipment file, e.g. the rules it is kept under. */
   citation: text.optional(),
 })
@@ -846,6 +878,8 @@ export const VerticalConfig = z
         issue(['equipment_records'], 'an inspection is tied to assembly work, and there is no equipment_records.assembly')
       }
       for (const k of eq.tags?.cleared_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'tags', 'cleared_by'], `"${k}" is not one of certification_file.designation_kinds`)
+      for (const k of eq.lift_planning?.chart_checked_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'lift_planning', 'chart_checked_by'], `"${k}" is not one of certification_file.designation_kinds`)
+      for (const k of eq.lift_planning?.critical.approved_by ?? []) if (!designationKinds.has(k)) issue(['equipment_records', 'lift_planning', 'critical', 'approved_by'], `"${k}" is not one of certification_file.designation_kinds`)
       const asg = eq.assignments
       if (asg) {
         for (const d of duplicates(asg.roles.map((r) => r.id))) issue(['equipment_records', 'assignments', 'roles'], `duplicate id "${d}"`)

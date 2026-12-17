@@ -21,7 +21,7 @@ export interface Frame {
   account: Account | null
   csrf: string | null
   title: string
-  active?: 'board' | 'assign' | 'cranes' | 'tag' | 'wind' | 'people' | 'me'
+  active?: 'board' | 'assign' | 'cranes' | 'lifts' | 'tag' | 'wind' | 'people' | 'me'
   /** The company's time zone, for printing times. */
   time_zone?: string
 }
@@ -33,7 +33,7 @@ export function layout(f: Frame, body: string): string {
     ? `<nav class="nav">
         ${a.role !== 'crew' ? link('/board', 'board', 'Board') + link('/assign', 'assign', 'Assign') : ''}
         ${a.worker_number ? link('/me', 'me', 'My day') : ''}
-        ${link('/cranes', 'cranes', 'Cranes')}${link('/tag', 'tag', 'Tag out')}${link('/wind', 'wind', 'Wind')}
+        ${link('/cranes', 'cranes', 'Cranes')}${link('/lifts', 'lifts', 'Lifts')}${link('/tag', 'tag', 'Tag out')}${link('/wind', 'wind', 'Wind')}
         ${a.role !== 'crew' ? link('/people', 'people', 'People') : ''}
         <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="${esc(f.csrf)}"><button class="link">Sign out</button></form>
       </nav>`
@@ -55,7 +55,7 @@ export function layout(f: Frame, body: string): string {
 <main>
 ${body}
 </main>
-<footer class="rule">The rules decide; a person signs. Nothing here clears a crane, certifies a person or approves a lift.</footer>
+<footer class="rule">The rules decide; a person signs. The software clears no crane, certifies no person and approves no lift: the people named on each record do.</footer>
 </body>
 </html>`
 }
@@ -313,6 +313,9 @@ table{width:100%;border-collapse:collapse;font-size:.95rem}td,th{text-align:left
 .assignments li.cancelled{opacity:.7}
 .cancel{display:flex;gap:.5rem;align-items:end}.cancel label{flex:1}
 .basis{font-size:.85rem;color:var(--muted);margin-top:1.5rem}
+.working{border-bottom:1px solid var(--line);padding:.4rem 0}.working:last-child{border-bottom:0}.working h3{font-size:1rem;margin:.2rem 0}.working ul{margin:.2rem 0;padding-left:1.1rem}
+.kv td:first-child{white-space:nowrap;width:1%}.kv td a{white-space:normal}
+.scroll{overflow-x:auto}.grid td,.grid th{text-align:right;white-space:nowrap;padding:.3rem .5rem}.grid thead th{position:sticky;top:0;background:#fff}
 .rule{max-width:980px;margin:0 auto;padding:1rem;font-size:.85rem;color:var(--muted)}
 @media (min-width:700px){.nav{width:auto}}
 `

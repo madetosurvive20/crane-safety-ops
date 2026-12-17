@@ -119,6 +119,7 @@ ${alerts(o)}
   ${o.kinds.map((k) => `<a href="/inspect?crane=${encodeURIComponent(n)}&amp;kind=${encodeURIComponent(k.id)}"${k.id === 'shift' ? ' class="primary"' : ''}>${esc(k.title)}</a>`).join('')}
   <a href="/tag?crane=${encodeURIComponent(n)}">Tag out</a>
   <a href="/wind?crane=${encodeURIComponent(n)}">Log wind</a>
+  <a href="/lifts">Lifts and load charts</a>
 </div>
 <div class="cranes">${craneCard(o.row, tz, false)}</div>
 <section class="card"><h2>Tags</h2>${o.tags.length ? `<ul class="list">${[...open, ...o.tags.filter((t) => t.cleared).reverse()].map(tagItem).join('')}</ul>` : '<p class="muted">No tags on record.</p>'}

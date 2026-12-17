@@ -4,7 +4,9 @@ import { assignCrane, cancelAssignment } from '../db/assignments.ts'
 import { recordAssembly, recordInspection, registerEquipment } from '../db/equipment.ts'
 import { clearTag, logWind, setWindLimit, tagOut } from '../db/field.ts'
 import * as held from '../db/held.ts'
+import { approveLiftPlan, checkLoadChart, enterLoadChart, planLift } from '../db/lifts.ts'
 import { syncTenant, syncVertical } from '../db/sync.ts'
+import type { ChartRow, LiftInputs } from '../equipment/lifts.ts'
 import { addDays, startOfDay } from '../export/dates.ts'
 
 /**
@@ -29,6 +31,13 @@ import { addDays, startOfDay } from '../export/dates.ts'
  * its limit, and MC-204 read 87% of its limit, which the board shows as a
  * caution. TC-1 also has a tag from 20 days ago, taken off the next day by the
  * qualified inspector.
+ *
+ * MC-204 has a load chart, entered by the lift supervisor and checked by the
+ * qualified inspector. Today's rooftop unit lift on it is a critical lift
+ * (79.9% of the chart, and a power line along the street), approved
+ * yesterday; tomorrow's second unit is critical too, and not yet approved.
+ * MC-310 has a chart entered and not yet checked. The charts' figures are
+ * made up, and are no manufacturer's.
  *
  * Every name, number and company is made up.
  */
@@ -67,6 +76,7 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
   await held.designate(db, p, { kind: 'certificate_signer', person_name: SUPERVISOR, title: 'Safety Director', designated_on: d(-400), recorded_by: SUPERVISOR })
   await held.designate(db, p, { kind: 'qualified_crane_inspector', person_name: 'Pat Inspector', title: 'Crane Inspector', designated_on: d(-400), recorded_by: SUPERVISOR })
   await held.designate(db, p, { kind: 'competent_crane_inspector', person_name: 'Lou Competent', title: 'Lift Supervisor', designated_on: d(-400), recorded_by: SUPERVISOR })
+  await held.designate(db, p, { kind: 'lift_plan_approver', person_name: SUPERVISOR, title: 'Safety Director', designated_on: d(-400), recorded_by: SUPERVISOR })
 
   // ── people ────────────────────────────────────────────────────────────────
   const evidence = (e: Record<string, unknown>) => held.recordEvidence(db, p, { ...signed, result: 'pass', summary: 'On the record.', ...e } as Parameters<typeof held.recordEvidence>[2])
@@ -212,6 +222,82 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
   const old = await tagOut(db, p, { equipment_number: 'TC-1', tagged_at: clock(-20, 7.5), reason: 'Anti-two-block alarm does not sound when tested.', tag_location: 'Cab controls', tagged_by: 'Avery Director', recorded_by: 'Avery Director', now })
   await clearTag(db, p, { tag_id: old, what_was_done: 'Replaced the anti-two-block limit switch; tested three times, alarm and lockout work.', cleared_by: 'Pat Inspector', cleared_by_title: 'Crane Inspector', recorded_by: 'Pat Inspector', now: clock(-19, 10) })
   await tagOut(db, p, { equipment_number: 'LC-150', tagged_at: clock(-1, 15.5), reason: 'Boom hoist rope: broken wires at the drum end.', tag_location: 'Cab door and boom hoist drum', tagged_by: 'Jesse Operator', recorded_by: 'Jesse Operator', now })
+
+  // ── load charts and lift plans ────────────────────────────────────────────
+  const ts40 = await enterLoadChart(db, p, {
+    equipment_number: 'MC-204',
+    title: 'Main boom, full counterweight, outriggers fully extended, 360°',
+    source: 'Example Cranes TS-40 load chart, page 4 (made-up figures)',
+    entered_how: 'by_hand',
+    rows: demoChart(582_400),
+    entered_by: 'Lou Competent',
+    recorded_by: 'Lou Competent',
+    now: clock(-11, 15),
+  })
+  await checkLoadChart(db, p, { chart_id: ts40, result: 'matches', note: 'Every row read against the chart in the cab.', checked_by: 'Pat Inspector', checked_by_title: 'Crane Inspector', recorded_by: 'Pat Inspector', now: clock(-10, 10) })
+  await enterLoadChart(db, p, {
+    equipment_number: 'MC-310',
+    title: 'Main boom, full counterweight, outriggers fully extended, 360°',
+    source: 'Example Cranes TS-60 load chart, page 5 (made-up figures)',
+    entered_how: 'by_hand',
+    rows: demoChart(873_600),
+    entered_by: 'Lou Competent',
+    recorded_by: 'Lou Competent',
+    now: clock(-11, 15),
+  })
+  const rooftop: LiftInputs = {
+    equipment_number: 'MC-204',
+    chart_id: ts40,
+    lift_date: d(0),
+    site: 'Riverside, 410 River Road (made up)',
+    description: 'Rooftop air handling unit 1, set on its curb',
+    load_lb: 7200,
+    rigging_lb: 450,
+    hook_block_lb: 650,
+    boom_ft: 70,
+    radius_ft: 48,
+    personnel: false,
+    multi_crane: false,
+    support: 'outriggers',
+    support_load_lb: 41_000,
+    support_load_source: 'Example Cranes TS-40 outrigger load table, page 9 (made up)',
+    mat_length_ft: 4,
+    mat_width_ft: 4,
+    allowable_psf: 4000,
+    allowable_source: 'soils report for 410 River Road, page 6 (made up)',
+    power_lines: 'clearance',
+    line_kv: 13.8,
+    utility_confirmed_by: 'the utility dispatcher, ticket 5521 (made up)',
+    closest_ft: 28,
+    measures: 'Planning meeting at the setup; dedicated spotter on the street side; warning line on the ground at 20 ft',
+  }
+  const statement = 'I planned this lift and the figures in it are from the records named.'
+  const today = await planLift(db, p, { inputs: rooftop, planned_by: 'Lou Competent', attestation: statement, recorded_by: 'Lou Competent', now: clock(-1, 10) })
+  await approveLiftPlan(db, p, { plan_id: today.id, approved_by: SUPERVISOR, approved_by_title: 'Safety Director', note: 'Reviewed with the crew lead at the site.', recorded_by: SUPERVISOR, now: clock(-1, 14) })
+  await planLift(db, p, {
+    inputs: { ...rooftop, lift_date: d(1), description: 'Rooftop air handling unit 2, set on its curb', load_lb: 6900 },
+    planned_by: 'Lou Competent',
+    attestation: statement,
+    recorded_by: 'Lou Competent',
+    now: clock(0, 8),
+  })
+}
+
+/**
+ * A made-up load chart: capacity falling as the radius grows and the boom gets
+ * longer, out to nine tenths of the boom length. Its figures are no
+ * manufacturer's.
+ */
+function demoChart(moment: number): ChartRow[] {
+  const rows: ChartRow[] = []
+  for (const boom_ft of [38, 54, 70, 86, 102]) {
+    for (const radius_ft of [10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 70, 80, 90]) {
+      if (radius_ft > boom_ft * 0.9) continue
+      const capacity = (moment * (1 - 0.004 * (boom_ft - 70))) / (radius_ft + 6)
+      rows.push({ boom_ft, radius_ft, capacity_lb: Math.min(Math.round(capacity / 50) * 50, Math.round(moment / 7.28 / 50) * 50) })
+    }
+  }
+  return rows
 }
 
 /** The same day of the month, `n` months earlier (or the month's last day). */

@@ -194,7 +194,7 @@ describe('the operator certification file, from the store', () => {
     expect(await refused(held.recordEvidence(db, scope, { ...signed, worker_number: 'B-204', kind: 'ndr_record', event_date: '2026-10-02', summary: 'x' }))).toMatch(/^"ndr_record" is not a kind of evidence Commercial construction keeps \(it keeps: training, practical_training, evaluation,/)
     expect(await refused(held.recordEvidence(db, scope, { ...signed, worker_number: 'B-204', program: '240', kind: 'training', event_date: '2026-10-02', summary: 'x' }))).toBe('"240" is not a certification program of Commercial construction. Nothing was recorded.')
     expect(await refused(held.designate(db, scope, { kind: 'dsle', person_name: 'Pat Supervisor', designated_on: '2025-01-01', recorded_by: 'Sam Supervisor' }))).toBe(
-      '"dsle" is not a kind of designation Commercial construction makes (it makes: certificate_signer, fall_protection_trainer, records_representative, competent_crane_inspector, qualified_crane_inspector). Nothing was recorded.',
+      '"dsle" is not a kind of designation Commercial construction makes (it makes: certificate_signer, fall_protection_trainer, records_representative, competent_crane_inspector, qualified_crane_inspector, lift_plan_approver). Nothing was recorded.',
     )
     expect(
       await refused(held.recordExamination(db, scope, { ...signed, worker_number: 'B-204', exam_date: '2026-09-01', standard_met: true, examiner: 'Dr. Example', vision: 'meets', hearing: 'meets', results: 'x', user_id: 'u-1' })),
