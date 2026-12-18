@@ -6,6 +6,8 @@ import type { Advisor } from '../ai/advisor.ts'
 import type { Outside } from './server.ts'
 import type { Db } from '../db/client.ts'
 import { loadEquipmentFiles, recordInspection, registerEquipment } from '../db/equipment.ts'
+import { exportHeld } from '../db/exports.ts'
+import { ADAPTERS } from '../compliance/registry.ts'
 import { clearTag, loadFieldRecords, loadPhoto, logWind, photosOf, setWindLimit, tagOut } from '../db/field.ts'
 import { loadCertificationFiles, loadDesignations } from '../db/held.ts'
 import { addPerson, returnToService, stopFromService } from '../db/roster.ts'
@@ -164,6 +166,25 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
       return (await craneView(c, n, 422, { error: (e as Error).message })), true
     }
     redirect(res, `/cranes/${encodeURIComponent(n)}?done=limit`)
+    return true
+  }
+
+  // The crane's record, printed as it stands today: what an inspector or OSHA is handed.
+  const record = /^\/cranes\/([^/]+)\/record$/.exec(path)
+  if (method === 'GET' && record) {
+    mustBeStaff(c, 'Printing a crane record')
+    const n = segment(record[1]!)
+    const [file] = await loadEquipmentFiles(db, tenantId, { equipment_numbers: [n] })
+    if (!file) throw new HttpError(404, 'There is no such crane.')
+    let out
+    try {
+      out = await exportHeld(db, p, ADAPTERS, { format_id: 'equipment_file', exported_by: me, user_id: s.account.id, equipment_numbers: [n], options: { equipment_numbers: [n] } }, { now: c.now })
+    } catch (e) {
+      throw new HttpError(422, `The crane record is not printed: ${(e as Error).message}`)
+    }
+    const pdf = out.result.files.find((x) => x.media_type === 'application/pdf')
+    if (!pdf) throw new HttpError(422, 'The crane record is not printed: nothing could be printed.')
+    send(res, 200, pdf.content, 'application/pdf', { 'Content-Disposition': `inline; filename="${pdf.name.replace(/[^\w.-]/g, '_')}"` })
     return true
   }
 
@@ -399,6 +420,7 @@ async function craneView(c: FieldContext, n: string, status: number, o: { error?
       kinds: c.staff ? cfg.inspections.filter((k) => appliesTo(k.applies_to, file.equipment.type)).map((k) => ({ id: k.id, title: k.title })) : [],
       canClear: c.staff && mayClearTags(cfg, s.account.display_name, c.today, designations),
       canSetLimit: c.staff,
+      canPrint: c.staff,
       extra: (await mobileSectionsFor(c, n, file.equipment.type)) + assemblySectionFor(c, n, file),
       ...o,
     }),

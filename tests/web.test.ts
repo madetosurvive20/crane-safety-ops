@@ -188,6 +188,23 @@ describe('assigning a crane', () => {
   })
 })
 
+describe('the printed crane record', () => {
+  it('is printed from the crane page by a manager or inspector, logged like any export, and not by crew', async () => {
+    const cookie = await signIn('pilot_lift', 'manager')
+    expect(text(await (await get('/cranes/LC-150', cookie)).text())).toContain('Print the crane record')
+    const before = await count(db, 'regulatory_export')
+    const pdf = await get('/cranes/LC-150/record', cookie)
+    expect(pdf.status).toBe(200)
+    expect(pdf.headers.get('content-type')).toBe('application/pdf')
+    expect(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString()).toBe('%PDF-')
+    expect(await count(db, 'regulatory_export')).toBe(before + 1)
+    expect((await get('/cranes/XX-9/record', cookie)).status).toBe(404)
+    const crew = await signIn('pilot_lift', 'casey')
+    expect((await get('/cranes/LC-150/record', crew)).status).toBe(403)
+    expect(await count(db, 'regulatory_export')).toBe(before + 1)
+  })
+})
+
 describe('a crew account', () => {
   it('sees its own day, says plainly when the person cannot work, and cannot see the board or assign', async () => {
     const cookie = await signIn('pilot_lift', 'casey')

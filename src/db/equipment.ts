@@ -7,6 +7,8 @@ import type { Db } from './client.ts'
 import { asTenant, insert, loadCertificationFiles, loadDesignations, reading, workerId } from './held.ts'
 import { insertPhotos } from './photos.ts'
 
+type EquipmentAction = NonNullable<EquipmentFile['actions']>[number]
+
 /**
  * Equipment, its inspections and its assembly work, as the database holds
  * them. Each record is written once and sealed (migration 0007). What a record
@@ -107,6 +109,50 @@ export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equi
           [tenantId, faults.map((f) => f.id as string)],
         )
       : []
+    const tags = await db.query<Record<string, unknown>>(
+      `select t.id::text as id, t.equipment_id::text as equipment_id, ${at('t.tagged_at')}, t.reason, t.tag_location, t.tagged_by, ${at('t.recorded_at')}, t.recorded_by,
+              c.id::text as c_id, to_json(c.cleared_at) #>> '{}' as c_at, c.what_was_done, c.cleared_by, c.cleared_by_title, c.recorded_by as c_by
+       from crane_tag t left join crane_tag_clearance c on c.tenant_id = t.tenant_id and c.tag_id = t.id
+       where t.tenant_id = $1 and t.equipment_id = any($2::uuid[]) order by t.tagged_at, t.id`,
+      [tenantId, ids],
+    )
+    const limits = await db.query<Record<string, unknown>>(
+      `select id::text as id, equipment_id::text as equipment_id, max_mph::float8 as max_mph, source, ${at('recorded_at')}, recorded_by
+       from crane_wind_limit where tenant_id = $1 and equipment_id = any($2::uuid[]) order by recorded_at, id`,
+      [tenantId, ids],
+    )
+    const readings = await db.query<Record<string, unknown>>(
+      `select id::text as id, equipment_id::text as equipment_id, ${at('read_at')}, speed_mph::float8 as speed_mph, gust_mph::float8 as gust_mph, source, note, ${at('recorded_at')}, recorded_by
+       from wind_reading where tenant_id = $1 and equipment_id = any($2::uuid[]) order by read_at, recorded_at, id`,
+      [tenantId, ids],
+    )
+    const photos = await db.query<Record<string, unknown>>(
+      `select id::text as id, equipment_id::text as equipment_id, inspection_id::text as inspection_id, tag_id::text as tag_id, position, content_type, byte_size, sha256, caption, ${at('recorded_at')}, recorded_by
+       from record_photo where tenant_id = $1 and equipment_id = any($2::uuid[]) order by recorded_at, inspection_id, tag_id, position`,
+      [tenantId, ids],
+    )
+    const actions = await db.query<Record<string, unknown>>(
+      `select id::text as id, equipment_id::text as equipment_id, raised_on::text as raised_on, raised_by, ${at('raised_at')}, source_kind, source_id, source_note,
+              finding, action, owner, due_on::text as due_on, recorded_by
+       from action_item where tenant_id = $1 and equipment_id = any($2::uuid[]) order by raised_at, recorded_at, id`,
+      [tenantId, ids],
+    )
+    const actionIds = actions.map((x) => x.id as string)
+    const actionUpdates = actionIds.length
+      ? await db.query<Record<string, unknown>>(
+          `select id::text as id, action_id::text as action_id, kind, note, owner, due_on::text as due_on, action, by_name, by_title, ${at('at')}, recorded_by
+           from action_update where tenant_id = $1 and action_id::text = any($2::text[]) order by at, recorded_at, id`,
+          [tenantId, actionIds],
+        )
+      : []
+    const actionPhotos = actionIds.length
+      ? await db.query<Record<string, unknown>>(
+          `select id::text as id, action_id::text as action_id, update_id::text as update_id, position, content_type, byte_size, sha256, caption, ${at('recorded_at')}, recorded_by
+           from action_photo where tenant_id = $1 and action_id::text = any($2::text[]) order by recorded_at, position, id`,
+          [tenantId, actionIds],
+        )
+      : []
+    const orNull = (v: unknown) => (v as string | null) ?? null
     return equipment.map((e) => ({
       id: e.id,
       tenant_id: e.tenant_id as string,
@@ -169,6 +215,92 @@ export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equi
           const { equipment_number: _, ...rest } = fitmentRow(x, '')
           return rest
         }),
+      tags: tags
+        .filter((t) => t.equipment_id === e.id)
+        .map((t) => ({
+          id: t.id as string,
+          tagged_at: t.tagged_at as string,
+          reason: t.reason as string,
+          tag_location: orNull(t.tag_location),
+          tagged_by: t.tagged_by as string,
+          cleared: t.c_id
+            ? { id: t.c_id as string, cleared_at: t.c_at as string, what_was_done: t.what_was_done as string, cleared_by: t.cleared_by as string, cleared_by_title: orNull(t.cleared_by_title), recorded_by: t.c_by as string }
+            : null,
+          recorded_at: t.recorded_at as string,
+          recorded_by: t.recorded_by as string,
+        })),
+      wind_limits: limits
+        .filter((l) => l.equipment_id === e.id)
+        .map((l) => ({ id: l.id as string, max_mph: Number(l.max_mph), source: l.source as string, recorded_at: l.recorded_at as string, recorded_by: l.recorded_by as string })),
+      wind_readings: readings
+        .filter((r) => r.equipment_id === e.id)
+        .map((r) => ({
+          id: r.id as string,
+          read_at: r.read_at as string,
+          speed_mph: Number(r.speed_mph),
+          gust_mph: r.gust_mph === null ? null : Number(r.gust_mph),
+          source: r.source as 'crane_anemometer' | 'handheld' | 'forecast',
+          note: orNull(r.note),
+          recorded_at: r.recorded_at as string,
+          recorded_by: r.recorded_by as string,
+        })),
+      photos: photos
+        .filter((x) => x.equipment_id === e.id)
+        .map((x) => ({
+          id: x.id as string,
+          inspection_id: orNull(x.inspection_id),
+          tag_id: orNull(x.tag_id),
+          position: Number(x.position),
+          content_type: x.content_type as string,
+          byte_size: Number(x.byte_size),
+          sha256: x.sha256 as string,
+          caption: orNull(x.caption),
+          recorded_at: x.recorded_at as string,
+          recorded_by: x.recorded_by as string,
+        })),
+      actions: actions
+        .filter((a) => a.equipment_id === e.id)
+        .map((a) => ({
+          id: a.id as string,
+          raised_on: a.raised_on as string,
+          raised_by: a.raised_by as string,
+          raised_at: a.raised_at as string,
+          source_kind: a.source_kind as EquipmentAction['source_kind'],
+          source_id: orNull(a.source_id),
+          source_note: orNull(a.source_note),
+          finding: a.finding as string,
+          action: orNull(a.action),
+          owner: orNull(a.owner),
+          due_on: orNull(a.due_on),
+          recorded_by: a.recorded_by as string,
+          updates: actionUpdates
+            .filter((u) => u.action_id === a.id)
+            .map((u) => ({
+              id: u.id as string,
+              kind: u.kind as EquipmentAction['updates'][number]['kind'],
+              note: orNull(u.note),
+              owner: orNull(u.owner),
+              due_on: orNull(u.due_on),
+              action: orNull(u.action),
+              by_name: u.by_name as string,
+              by_title: orNull(u.by_title),
+              at: u.at as string,
+              recorded_by: u.recorded_by as string,
+            })),
+          photos: actionPhotos
+            .filter((x) => x.action_id === a.id)
+            .map((x) => ({
+              id: x.id as string,
+              update_id: orNull(x.update_id),
+              position: Number(x.position),
+              content_type: x.content_type as string,
+              byte_size: Number(x.byte_size),
+              sha256: x.sha256 as string,
+              caption: orNull(x.caption),
+              recorded_at: x.recorded_at as string,
+              recorded_by: x.recorded_by as string,
+            })),
+        })),
     }))
   })
 }

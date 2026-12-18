@@ -340,6 +340,97 @@ export const EquipmentFile = z.strictObject({
       }),
     )
     .optional(),
+  /** Tags put on to keep it out of service, each with its removal once taken off. */
+  tags: z
+    .array(
+      z.strictObject({
+        id,
+        tagged_at: instant,
+        reason: id,
+        tag_location: words,
+        tagged_by: id,
+        cleared: z.strictObject({ id, cleared_at: instant, what_was_done: id, cleared_by: id, cleared_by_title: words, recorded_by: id }).nullable().default(null),
+        ...recorded,
+      }),
+    )
+    .optional(),
+  /** Its wind limits, each with where it comes from, newest in force; and the readings taken at it. */
+  wind_limits: z.array(z.strictObject({ id, max_mph: z.number().positive(), source: id, ...recorded })).optional(),
+  wind_readings: z
+    .array(
+      z.strictObject({
+        id,
+        read_at: instant,
+        speed_mph: z.number().nonnegative(),
+        gust_mph: z.number().nonnegative().nullable(),
+        source: z.enum(['crane_anemometer', 'handheld', 'forecast']),
+        note: words,
+        ...recorded,
+      }),
+    )
+    .optional(),
+  /** The photos kept with its inspections and tags: what is on record of each, not the photo itself. */
+  photos: z
+    .array(
+      z.strictObject({
+        id,
+        inspection_id: words,
+        tag_id: words,
+        position: z.number().int().nonnegative(),
+        content_type: id,
+        byte_size: z.number().int().nonnegative(),
+        sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        caption: words,
+        ...recorded,
+      }),
+    )
+    .optional(),
+  /** Corrective actions raised on it, each with every update and the photos kept with them. */
+  actions: z
+    .array(
+      z.strictObject({
+        id,
+        raised_on: day,
+        raised_by: id,
+        raised_at: instant,
+        source_kind: z.enum(['deficiency', 'tag', 'briefing', 'lift_plan', 'observation']),
+        source_id: words,
+        source_note: words,
+        finding: id,
+        action: words,
+        owner: words,
+        due_on: day.nullable().default(null),
+        recorded_by: id,
+        updates: z.array(
+          z.strictObject({
+            id,
+            kind: z.enum(['assigned', 'progress', 'due_changed', 'done', 'verified', 'not_verified', 'cancelled']),
+            note: words,
+            owner: words,
+            due_on: day.nullable().default(null),
+            action: words,
+            by_name: id,
+            by_title: words,
+            at: instant,
+            recorded_by: id,
+          }),
+        ),
+        photos: z.array(
+          z.strictObject({
+            id,
+            update_id: words,
+            position: z.number().int().nonnegative(),
+            content_type: id,
+            byte_size: z.number().int().nonnegative(),
+            sha256: z.string().regex(/^[0-9a-f]{64}$/),
+            caption: words,
+            recorded_at: instant,
+            recorded_by: id,
+          }),
+        ),
+      }),
+    )
+    .optional(),
 })
 export type EquipmentFile = z.infer<typeof EquipmentFile>
 

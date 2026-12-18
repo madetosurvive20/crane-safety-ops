@@ -1,4 +1,4 @@
-import type { Designation } from '../compliance/records.ts'
+import type { Designation, EquipmentFile } from '../compliance/records.ts'
 import { inForce } from '../compliance/records.ts'
 import type { EquipmentRecords } from '../config/schema.ts'
 import { dateIn, printTime } from '../export/dates.ts'
@@ -82,6 +82,17 @@ export interface FieldRecords {
 }
 
 export const noFieldRecords = (time_zone = 'UTC'): FieldRecords => ({ tags: [], limits: [], readings: [], time_zone })
+
+/** The field records kept in one equipment file, read as a company's field records. */
+export function fieldOfFile(file: EquipmentFile, time_zone: string): FieldRecords {
+  const number = file.equipment.number
+  return {
+    time_zone,
+    tags: (file.tags ?? []).map((t) => ({ ...t, equipment_number: number, recorded_at: t.recorded_at ?? '', recorded_by: t.recorded_by ?? '' })),
+    limits: (file.wind_limits ?? []).map((l) => ({ ...l, equipment_number: number, recorded_at: l.recorded_at ?? '', recorded_by: l.recorded_by ?? '' })),
+    readings: (file.wind_readings ?? []).map((r) => ({ ...r, equipment_number: number, recorded_at: r.recorded_at ?? '', recorded_by: r.recorded_by ?? '' })),
+  }
+}
 
 /** The tags on a crane at the end of `day`: put on that day or before, and not taken off by then. Oldest first. */
 export function openTags(field: FieldRecords, equipmentNumber: string, day: string): Tag[] {

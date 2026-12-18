@@ -656,6 +656,29 @@ the advisor off everywhere.
 The tasks and their rules are in `src/ai/tasks.ts` and `src/ai/guard.ts` (no database). The
 Claude client is in `src/ai/anthropic.ts`, and storage is in `src/db/ai.ts`.
 
+### The printed crane record
+
+"Print" on a crane's page (or the `equipment_file` export) gives its record as a PDF: where it
+stands that day, open deficiencies, and then, newest first:
+
+- **Tags.** Each tag put on, by whom, why and where it hangs; and, once taken off, by whom,
+  under what title and what was done.
+- **Wind.** Each wind limit with its source, and each reading at or over the caution share of
+  the limit in force that day (80% unless configured), or with no limit to judge it by. The
+  rest are counted, and each is in the records export.
+- **Corrective actions.** Each finding with its source, owner, due date and status (late ones
+  say how late), and every step: assigned, progress, due date moved, done, verified or not,
+  cancelled.
+- **Assembly work, set-ups, safety devices and operational aids, and every inspection** with
+  each item and its result.
+
+Where it stands counts tags and the day's wind as the board does, so the print never says a
+tagged crane is in service. Photos are not printed. Each one is named under its inspection, tag
+or action step with its type, size and SHA-256 fingerprint. The photo itself is a file in the
+records export, and a copy whose fingerprint matches is the one kept. With the seal, each
+record is marked "Not changed since". The print is `src/compliance/adapters/equipment-file.ts`;
+the records it reads are loaded by `loadEquipmentFiles` in `src/db/equipment.ts`.
+
 ### The records export
 
 The records export hands over one family of the retention schedule, for a period, as one CSV
@@ -744,8 +767,8 @@ history.
 
 If the database user may not create roles, the app runs as that user and prints a warning.
 
-The printed equipment file does not yet include tags, wind, photos, load charts, lift plans,
-briefings or corrective actions; the records export does. Copies of the documents behind
+The printed equipment file does not yet include load charts, lift plans or briefings; the
+records export does. Copies of the documents behind
 evidence and decisions (a scanned certification card) can be kept through `attachFile` in
 `src/db/held.ts`, but not yet from a screen.
 
@@ -822,6 +845,6 @@ and have counsel or your safety director review how the company procedure reads 
 
 Not built yet, in the order I would suggest:
 
-1. **Tags, wind, photos and corrective actions in the printed equipment file.**
-2. **Upload the document behind evidence and decisions** (a scanned certification card, the
+1. **Upload the document behind evidence and decisions** (a scanned certification card, the
    signed evaluation) from the screens, kept with its fingerprint.
+2. **Load charts, lift plans and lift briefings in the printed crane record.**

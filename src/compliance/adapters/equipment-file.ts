@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { EquipmentRecords } from '../../config/schema.ts'
 import { FAULT_STEP_TITLES, devicesFor, devicesOnCrane, faultState, fitmentOn, mobileOfFile, setUpAtSites, setupChecksFor, withMobileRecords } from '../../equipment/mobile.ts'
+import { type ActionItem, SOURCE_TITLES, STATUS_TITLES, UPDATE_TITLES, actionState } from '../../equipment/actions.ts'
+import { WIND_SOURCE_TITLES, fieldOfFile, peakOf, windLimitOn, withFieldRecords } from '../../equipment/field.ts'
 import { DISPOSITION, type Deficiency, equipmentStanding, itemLabel, kindOf, typeOf, workOf } from '../../equipment/records.ts'
 import { dateIn, printDay as day, printTime } from '../../export/dates.ts'
 import { Sheet } from '../../export/sheet.ts'
@@ -13,8 +15,13 @@ import type { EquipmentFile } from '../records.ts'
  * may be used and, if not, why), the deficiencies open on it, the assembly work
  * done on it with who directed it and who was on the crew, for a mobile crane
  * each set-up at a site with each check answered, the safety devices and
- * operational aids found not working with each step to their repair, and every
- * inspection with each item and its result.
+ * operational aids found not working with each step to their repair, every tag
+ * put on it and its removal, its wind limits and the readings at or near them,
+ * the corrective actions raised on it with each step to their close, and every
+ * inspection with each item and its result. Each photo kept with a record is
+ * named under it with its SHA-256 fingerprint: the photo itself is a file of
+ * its own (the records export gives it), and the fingerprint shows a copy is
+ * the one kept.
  *
  * Where it stands is worked out by equipment/records.ts from the records, with
  * the rules there; the words are the configuration's.
@@ -37,6 +44,8 @@ const Options = z.strictObject({
 
 const RESULT: Record<EquipmentFile['inspections'][number]['items'][number]['result'], string> = { ok: 'OK', deficiency: 'Deficiency', not_applicable: 'Not applicable' }
 const sentence = (text: string) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`)
+const mph = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} mph`
+const bytes = (n: number) => (n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`)
 
 /** What in the file cannot be placed against the configuration. */
 function placeProblems(cfg: EquipmentRecords, file: EquipmentFile): string[] {
@@ -60,6 +69,15 @@ function placeProblems(cfg: EquipmentRecords, file: EquipmentFile): string[] {
   for (const s of file.setups ?? []) {
     if (!cfg.setups?.supports.some((x) => x.id === s.support)) problems.push(`${who}: the set-up at ${s.site} stands on a support not kept, "${s.support}"`)
     for (const c of s.checks) if (!cfg.setups?.checks.some((x) => x.id === c.id)) problems.push(`${who}: the set-up at ${s.site} answers a check not kept, "${c.id}"`)
+  }
+  const tagIds = new Set((file.tags ?? []).map((t) => t.id))
+  for (const ph of file.photos ?? []) {
+    if (ph.inspection_id && !ids.has(ph.inspection_id)) problems.push(`${who}: a photo is kept with an inspection not in the file (${ph.inspection_id})`)
+    if (ph.tag_id && !tagIds.has(ph.tag_id)) problems.push(`${who}: a photo is kept with a tag not in the file (${ph.tag_id})`)
+  }
+  for (const x of file.actions ?? []) {
+    const updates = new Set(x.updates.map((u) => u.id))
+    for (const ph of x.photos) if (ph.update_id && !updates.has(ph.update_id)) problems.push(`${who}: a photo of the action raised ${x.raised_on} is kept with an update not in it (${ph.update_id})`)
   }
   for (const f of file.device_faults ?? []) if (!cfg.devices?.list.some((d) => d.id === f.device)) problems.push(`${who}: a fault names a device not kept, "${f.device}"`)
   for (const x of file.device_fitments ?? []) {
@@ -108,7 +126,9 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
 
   const mobile = mobileOfFile(file, p.zone)
   // Whether it is assigned, and where, is not in the file: a set-up is read here for its checks, not for its site.
-  const standing = withMobileRecords(cfg, equipmentStanding(cfg, file, p.today), mobile, e.number, e.type, p.today, undefined).standing
+  const field = fieldOfFile(file, p.zone)
+  // Its tags and the day's wind count as on the board: a tag on it, or wind at or over its limit, stops it.
+  const standing = withFieldRecords(cfg, withMobileRecords(cfg, equipmentStanding(cfg, file, p.today), mobile, e.number, e.type, p.today, undefined).standing, field, e.number, p.today).standing
   s.section('Where it stands')
   s.para(standing.usable ? `In service as of ${day(p.today)}.` : `Not to be used as of ${day(p.today)}:`, { size: 10.5, font: 'bold' })
   // The reasons carry dates as the records hold them; the print writes them out like every other date on it.
@@ -129,6 +149,74 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
     // The item can be long; it is printed whole in the body, never cut off in the heading.
     const found = file.inspections.find((i) => i.id === d.ref.inspection_id)
     s.entry(`${d.status === 'hazard' ? 'Hazard' : 'Being watched'} · found ${day(d.found_on)}`, [d.label, ...deficiencyLines(d)], `Found by ${found?.inspected_by ?? 'unknown'}${found?.inspector_title ? `, ${found.inspector_title}` : ''}.`)
+  }
+
+  // What is kept with a record, each photo by its fingerprint.
+  const photoLine = (ph: { position: number; caption: string | null; content_type: string; byte_size: number; sha256: string }) =>
+    `Photo ${ph.position}${ph.caption ? `: ${sentence(ph.caption)}` : '.'} ${(ph.content_type.split('/')[1] ?? ph.content_type).toUpperCase()}, ${bytes(ph.byte_size)}. SHA-256 ${ph.sha256}`
+  const photosOf = (which: 'inspection_id' | 'tag_id', recordId: string) => (file.photos ?? []).filter((ph) => ph[which] === recordId).sort((x, y) => x.position - y.position).map(photoLine)
+
+  if (cfg.tags || file.tags?.length) {
+    s.section('Tags', `Newest first. A tag keeps it out of service until a person designated to take tags off removes it${cfg.tags ? ` (${cfg.tags.authority})` : ''}.`)
+    if (!file.tags?.length) s.para('None on record.', { size: 9, gap: 6 })
+    for (const t of [...(file.tags ?? [])].reverse()) {
+      const off = t.cleared && dateIn(p.zone, t.cleared.cleared_at) <= p.today ? t.cleared : null
+      s.entry(`${printTime(t.tagged_at, p.zone)} · ${off ? `taken off ${printTime(off.cleared_at, p.zone)}` : 'on it when printed'}`, [
+        `Put on by ${t.tagged_by}. Reason: ${sentence(t.reason)}${t.tag_location ? ` Tag at ${sentence(t.tag_location.replace(/^./, (ch) => ch.toLowerCase()))}` : ''}`,
+        ...photosOf('tag_id', t.id),
+        off ? `Taken off by ${off.cleared_by}${off.cleared_by_title ? `, ${off.cleared_by_title}` : ''}. What was done: ${sentence(off.what_was_done)} Entered by ${off.recorded_by}.${kept}` : '',
+      ], entered(t))
+    }
+  }
+
+  if (cfg.wind || file.wind_limits?.length || file.wind_readings?.length) {
+    const caution = cfg.wind?.caution_at ?? 0.8
+    s.section(
+      'Wind',
+      `Its limits, newest first, then each reading at or over ${Math.round(caution * 100)}% of the limit in force that day, or with no limit to judge it by. A reading at or over the limit stops it until one under the limit is on record${cfg.wind ? ` (${cfg.wind.authority})` : ''}.`,
+    )
+    if (!file.wind_limits?.length) s.para('No wind limit on record.', { size: 9, gap: 6 })
+    for (const l of [...(file.wind_limits ?? [])].reverse()) s.entry(`Limit ${mph(l.max_mph)}${l.recorded_at ? ` · from ${printTime(l.recorded_at, p.zone)}` : ''}`, [`Source: ${sentence(l.source)}`], entered(l))
+    const judged = field.readings.map((r) => {
+      const limit = windLimitOn(field, e.number, dateIn(p.zone, r.read_at))
+      const share = limit ? peakOf(r) / limit.max_mph : null
+      return { r, limit, share }
+    })
+    const flagged = judged.filter((x) => x.share === null || x.share >= caution)
+    for (const { r, limit, share } of [...flagged].reverse()) {
+      const speed = r.gust_mph !== null && r.gust_mph > r.speed_mph ? `${mph(r.speed_mph)} gusting ${mph(r.gust_mph)}` : mph(r.speed_mph)
+      const verdict = share === null ? 'no limit on record to judge it by' : share >= 1 ? `at or over its limit of ${mph(limit!.max_mph)}` : `${Math.round(share * 100)}% of its limit of ${mph(limit!.max_mph)}`
+      s.entry(`${printTime(r.read_at, p.zone)} · ${speed} · ${verdict}`, [`Read from ${WIND_SOURCE_TITLES[r.source]}.`, r.note ? sentence(r.note) : ''], entered(r))
+    }
+    const rest = judged.length - flagged.length
+    const under = `under ${Math.round(caution * 100)}% of the limit in force (each is in the records export)`
+    if (!judged.length) s.para('No reading on record.', { size: 9, gap: 6 })
+    else if (!flagged.length) s.para(`${judged.length} reading${judged.length === 1 ? '' : 's'} on record, ${judged.length === 1 ? '' : 'each '}${under}.`, { size: 9, gap: 6 })
+    else s.para(`${judged.length} reading${judged.length === 1 ? '' : 's'} on record in all${rest ? `; the other ${rest} ${rest === 1 ? 'was' : 'were'} ${under}` : ''}.`, { size: 9, gap: 6 })
+  }
+
+  if (cfg.corrective_actions || file.actions?.length) {
+    s.section('Corrective actions', `Newest first. Each finding raised on it, who owns putting it right and by when, and each step to its close${cfg.corrective_actions ? ` (${cfg.corrective_actions.authority})` : ''}.`)
+    if (!file.actions?.length) s.para('None on record.', { size: 9, gap: 6 })
+    for (const x of [...(file.actions ?? [])].reverse()) {
+      const item: ActionItem = { ...x, equipment_number: e.number, updates: x.updates.map((u) => ({ ...u, action_id: x.id })) }
+      const st = actionState(item, p.today, p.zone)
+      const late = st.overdue_days ? `, ${st.overdue_days} day${st.overdue_days === 1 ? '' : 's'} past due` : st.done_late ? ', done after its due date' : ''
+      const pics = (updateId: string | null) => x.photos.filter((ph) => ph.update_id === updateId).sort((a, b) => a.position - b.position).map(photoLine)
+      s.entry(`Raised ${day(x.raised_on)} · ${STATUS_TITLES[st.status]}${late}`, [
+        `${SOURCE_TITLES[x.source_kind]}${x.source_note ? `: ${sentence(x.source_note.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => day(d)))}` : '.'}`,
+        `Found: ${sentence(x.finding)}`,
+        ...pics(null),
+        x.action ? `To be done: ${sentence(x.action)}` : '',
+        x.owner ? `Owner ${x.owner}${x.due_on ? `, due by ${day(x.due_on)}` : ''}.` : 'No owner when raised.',
+        ...[...x.updates]
+          .sort((u, v) => (u.at < v.at ? -1 : u.at > v.at ? 1 : 0))
+          .flatMap((u) => [
+            `${UPDATE_TITLES[u.kind]} ${printTime(u.at, p.zone)} by ${u.by_name}${u.by_title ? `, ${u.by_title}` : ''}${u.kind === 'assigned' ? `: owner ${u.owner}${u.due_on ? `, due by ${day(u.due_on)}` : ''}${u.action ? `. ${sentence(u.action)}` : '.'}` : u.kind === 'due_changed' ? `: due by ${day(u.due_on!)}${u.note ? `. ${sentence(u.note)}` : '.'}` : u.note ? `: ${sentence(u.note)}` : '.'}`,
+            ...pics(u.id),
+          ]),
+      ], `Raised by ${x.raised_by}. Entered by ${x.recorded_by}, ${printTime(x.raised_at, p.zone)}.${kept}`)
+    }
   }
 
   const a = cfg.assembly
@@ -226,6 +314,7 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
       ...i.corrects.map((c) => `Corrected: ${labelOf(c)}. ${sentence(c.note)}`),
       i.load_test ? `Load test: ${sentence(i.load_test.weights)} Test load: ${sentence(i.load_test.test_load)} Procedure: ${sentence(i.load_test.procedure)} ${i.load_test.result === 'pass' ? 'Passed.' : 'Failed.'}` : '',
       i.summary ? sentence(i.summary) : '',
+      ...photosOf('inspection_id', i.id),
       `Kept at least ${kind.keep}.`,
     ], entered(i))
   }
@@ -239,6 +328,9 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
   } else {
     s.section('How these records are kept')
     s.para('This print was made from the records handed to it. It makes no statement about how those records are stored, or whether one can be changed after it is written.', { size: 9 })
+  }
+  if (file.photos?.length || file.actions?.some((x) => x.photos.length)) {
+    s.para('Photos are not printed here. Each is a file of its own, given by the records export, and named above with the SHA-256 fingerprint taken when it was kept: a copy whose fingerprint matches is the photo kept.', { size: 9 })
   }
   s.para(`Printed ${p.printedAt} by ${p.producedBy}.`, { size: 7.5, gray: 0.45 })
   return s.toBytes()

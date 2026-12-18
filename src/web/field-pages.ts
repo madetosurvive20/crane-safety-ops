@@ -89,6 +89,8 @@ export interface CraneView extends Notice {
   kinds: { id: string; title: string }[]
   canClear: boolean
   canSetLimit: boolean
+  /** Whether this account may print the crane record. */
+  canPrint?: boolean
   /** The set-up and device sections, for a crane that has them. */
   extra?: string
 }
@@ -122,6 +124,7 @@ ${alerts(o)}
   <a href="/tag?crane=${encodeURIComponent(n)}">Tag out</a>
   <a href="/wind?crane=${encodeURIComponent(n)}">Log wind</a>
   <a href="/lifts">Lifts and load charts</a>
+  ${o.canPrint ? `<a href="/cranes/${encodeURIComponent(n)}/record">Print the crane record</a>` : ''}
 </div>
 <div class="cranes">${craneCard(o.row, tz, false)}</div>
 <section class="card"><h2>Tags</h2>${o.tags.length ? `<ul class="list">${[...open, ...o.tags.filter((t) => t.cleared).reverse()].map(tagItem).join('')}</ul>` : '<p class="muted">No tags on record.</p>'}
