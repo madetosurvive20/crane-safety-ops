@@ -10,7 +10,7 @@
 #   BACKUP_NOW=1   make one backup now and stop (for a test, or before an upgrade)
 set -eu
 
-dir=/backups
+dir="${BACKUP_DIR:-/backups}"
 by="${BACKUP_BY:?BACKUP_BY names who the backup is made by}"
 at="${BACKUP_AT:-07:30}"
 keep="${BACKUP_KEEP_DAYS:-35}"

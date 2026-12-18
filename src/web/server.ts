@@ -429,9 +429,11 @@ export async function startServer(platform: Platform): Promise<Server> {
     await syncTenant(db, platform.tenant)
   }
 
-  const [role] = await db.query<{ ok: boolean }>("select exists (select 1 from pg_roles where rolname = 'crane_app') as ok")
+  // The role must exist and the connecting user must be able to act as it: on a
+  // managed database the role can exist without the app's user being a member.
+  const [role] = await db.query<{ ok: boolean }>("select case when exists (select 1 from pg_roles where rolname = 'crane_app') then pg_has_role(current_user, 'crane_app', 'MEMBER') else false end as ok")
   if (role?.ok) db.actingRole = 'crane_app'
-  else console.warn('The database has no crane_app role, so the app acts as the connecting user. The row rules still hold each company apart only where that user does not own the tables.')
+  else console.warn('The connecting user cannot act as the crane_app role (it is missing, or not granted to that user), so the app acts as the connecting user. The row rules still hold each company apart only where that user does not own the tables. Fix it with: grant crane_app to <the connecting user>.')
 
   // The AI: Claude when AI=anthropic (the default outside the demo), the demo
   // advisor when AI=demo (the default in the demo), and none when AI=off.

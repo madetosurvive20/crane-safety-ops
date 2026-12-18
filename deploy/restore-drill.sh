@@ -11,7 +11,7 @@
 # to check the backup against that copy instead.
 set -eu
 
-dir=/backups
+dir="${BACKUP_DIR:-/backups}"
 name="${1:-$(ls -1 "$dir" | grep -E '^20[0-9-]+T[0-9]+Z$' | sort | tail -n 1)}"
 [ -n "$name" ] || { echo "There is no backup in $dir to drill."; exit 1; }
 folder="$dir/$name"

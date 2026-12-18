@@ -1135,6 +1135,40 @@ HTTPS, set `COOKIE_SECURE=1` and `APP_URL`, and point its health check at `/heal
 `sh deploy/nightly-backup.sh` with `BACKUP_NOW=1` as a scheduled job that writes to lasting
 storage.
 
+### With a managed database (DigitalOcean and the like)
+
+`deploy/compose.managed.yaml` is the same set-up without the `db` service: the app, Caddy and
+the nightly backup on the machine, PostgreSQL at the provider. On DigitalOcean: a Droplet
+(Ubuntu, Docker installed) and a Managed PostgreSQL cluster (version 16 or later) in the same
+region; under the database's *Trusted sources*, allow only the Droplet.
+
+```
+# deploy/.env: DATABASE_URL instead of DB_PASSWORD (see deploy/env.example)
+DATABASE_URL=postgresql://doadmin:PASSWORD@HOST:25060/defaultdb?sslmode=verify-full&sslrootcert=/config/ca-certificate.crt
+# the cluster's CA certificate, downloaded from its connection details:
+cp ca-certificate.crt deploy/company/ca-certificate.crt
+docker compose -f deploy/compose.managed.yaml up -d --build
+docker compose -f deploy/compose.managed.yaml run --rm backup sh deploy/restore-drill.sh   # monthly
+```
+
+The certificate check (`sslmode=verify-full`) refuses a machine that only claims to be the
+database. The migrations create the `crane_app` role the app acts as and grant it to the
+connecting user, which a managed admin user (DigitalOcean's `doadmin`) may do; the app checks
+at start that it can act as that role, and says so in its log if it cannot. The restore drill
+creates and drops its scratch database on the same cluster.
+
+Tried here against PostgreSQL 16 set up the way a managed one is: TLS required and plain
+connections refused, the admin user not a superuser but allowed to create roles and
+databases. Every migration applied; `crane_app` was created and granted; the row rules
+returned no rows to `crane_app` without a company and only that company's rows with one;
+sign-in and the board worked over the verified connection; the nightly backup was made and
+the restore drill passed (77 tables, every chain of seals as in the backup) and dropped its
+scratch database. With `crane_app` present but not granted, the app now runs as the
+connecting user and says so, where before no one could sign in.
+
+The provider's own backups are a second copy, not the only one: keep the nightly backup and
+copy it off the machine as below.
+
 Under a web address the company already has, give the app a name of its own beside the
 main site, such as `crane.example.com` next to `www.example.com`, and link to it from the
 main site with a plain "Sign in" link to `https://crane.example.com/login`. Point that name

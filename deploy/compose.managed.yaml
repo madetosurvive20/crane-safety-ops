@@ -1,0 +1,77 @@
+# Crane Safety Ops with a managed PostgreSQL (DigitalOcean, AWS RDS, any
+# provider's): the app, HTTPS in front of it and the nightly backup on this
+# machine; the database at the provider, which keeps its own backups too.
+# See "With a managed database" in README.md.
+#
+#   cp deploy/env.example deploy/.env      # fill in DATABASE_URL, not DB_PASSWORD
+#   cp <the provider's CA certificate> deploy/company/ca-certificate.crt
+#   docker compose -f deploy/compose.managed.yaml up -d --build
+#
+# The connection is checked against the provider's CA certificate
+# (sslmode=verify-full), so a machine pretending to be the database is refused.
+
+name: crane-safety-ops
+
+services:
+  app:
+    build:
+      context: ..
+    image: crane-safety-ops:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in deploy/.env}
+      TENANT_FILE: ${TENANT_FILE:-tenants/pilot-crane.json}
+      APP_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+      COOKIE_SECURE: "1"
+    volumes:
+      # The company's tenant file and the database's CA certificate, read-only.
+      - ${COMPANY_DIR:-./company}:/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  web:
+    image: public.ecr.aws/docker/library/caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  backup:
+    image: crane-safety-ops:latest
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in deploy/.env}
+      BACKUP_BY: ${BACKUP_BY:?set BACKUP_BY in deploy/.env}
+      BACKUP_AT: ${BACKUP_AT:-07:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-35}
+      BACKUP_HASH_URL: ${BACKUP_HASH_URL:-}
+    command: ["sh", "deploy/nightly-backup.sh"]
+    init: true
+    volumes:
+      - backups:/backups
+      - ${COMPANY_DIR:-./company}:/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      disable: true
+
+volumes:
+  caddy_data:
+  caddy_config:
+  backups:
