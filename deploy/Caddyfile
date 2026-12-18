@@ -1,0 +1,19 @@
+# HTTPS in front of the app. Caddy gets and renews the certificate for DOMAIN
+# by itself (Let's Encrypt), once DOMAIN's DNS points at this machine and
+# ports 80 and 443 reach it. With DOMAIN=localhost it uses its own local
+# certificate, for trying the setup on one machine.
+{$DOMAIN} {
+	encode zstd gzip
+	# The app's own limit for a form with photos is about 48 MB.
+	request_body {
+		max_size 50MB
+	}
+	reverse_proxy app:3000 {
+		health_uri /health
+		health_interval 30s
+	}
+	log {
+		output stdout
+		format console
+	}
+}

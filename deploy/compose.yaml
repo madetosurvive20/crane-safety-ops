@@ -1,0 +1,93 @@
+# Crane Safety Ops on one machine: PostgreSQL, the app, HTTPS in front of it,
+# and a nightly backup. Any host that runs Docker Compose will do (a cloud VM,
+# a server in the office). See "Putting it on a host" in README.md.
+#
+#   cp deploy/env.example deploy/.env      # then fill it in; never commit it
+#   docker compose -f deploy/compose.yaml up -d --build
+#
+# Only Caddy is reachable from outside (ports 80 and 443). The database and the
+# app are on a network of their own.
+
+name: crane-safety-ops
+
+services:
+  db:
+    image: public.ecr.aws/docker/library/postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crane
+      POSTGRES_DB: crane
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crane -d crane"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: ..
+    image: crane-safety-ops:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://crane:${DB_PASSWORD}@db:5432/crane
+      TENANT_FILE: ${TENANT_FILE:-tenants/pilot-crane.json}
+      APP_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+      COOKIE_SECURE: "1"
+    volumes:
+      # The company's own tenant file, read-only. Set TENANT_FILE=/config/company.json to use it.
+      - ${COMPANY_DIR:-./company}:/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+
+  web:
+    image: public.ecr.aws/docker/library/caddy:2
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  backup:
+    image: crane-safety-ops:latest
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://crane:${DB_PASSWORD}@db:5432/crane
+      BACKUP_BY: ${BACKUP_BY:?set BACKUP_BY in deploy/.env}
+      BACKUP_AT: ${BACKUP_AT:-07:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-35}
+      BACKUP_HASH_URL: ${BACKUP_HASH_URL:-}
+    command: ["sh", "deploy/nightly-backup.sh"]
+    init: true
+    volumes:
+      - backups:/backups
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      disable: true
+
+volumes:
+  db:
+  caddy_data:
+  caddy_config:
+  backups:

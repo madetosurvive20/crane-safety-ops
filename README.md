@@ -1074,6 +1074,94 @@ What to know before relying on it:
 - **A restore that has not been tried is a hope.** Restore last night's backup into a
   scratch database once a month and keep the printed result.
 
+## Putting it on a host
+
+The repository has what any host needs: a container image (`Dockerfile`) and, in `deploy/`,
+everything for one machine running Docker Compose. That covers PostgreSQL 16, the app,
+[Caddy](https://caddyserver.com) in front of it for HTTPS with a certificate it gets and
+renews by itself, and a nightly backup. It fits a cloud VM (AWS Lightsail or EC2, Azure,
+DigitalOcean, Hetzner) or a server in the office that the internet can reach. Plan on one
+CPU, 2 GB of memory and disk for the records, the photos and 35 days of backups.
+
+```
+# On the machine, with Docker installed and DNS for the name pointing at it:
+git clone https://github.com/madetosurvive20/crane-safety-ops && cd crane-safety-ops
+cp deploy/env.example deploy/.env && chmod 600 deploy/.env    # fill it in
+cp tenants/pilot-crane.json deploy/company/company.json        # then make it the company's
+docker compose -f deploy/compose.yaml up -d --build
+docker compose -f deploy/compose.yaml exec -T app \
+  node --import tsx src/web/account-cli.ts --company <id> --username <name> --name "<Full Name>" --role manager
+```
+
+The account command reads the password from standard input. Everyone else is added in the
+app. Only ports 80 and 443 are open; the database and the app have no port on the machine.
+
+What runs:
+
+| Service | What it does |
+|---|---|
+| `db` | PostgreSQL 16, its data in the `db` volume. |
+| `app` | The app, as an unprivileged user, on a read-only file system. It brings the database up to date as it starts, and reports healthy only when `/health` answers `ok`. |
+| `web` | Caddy: HTTPS for `DOMAIN`, plain HTTP redirected to HTTPS, forms up to 50 MB (six photos), and the app taken out of service while `/health` fails. |
+| `backup` | Every night at `BACKUP_AT` (UTC) it makes a backup into the `backups` volume, checks it against its own manifest, and writes the manifest's SHA-256 to its log (and to `BACKUP_HASH_URL` if set). Backups older than `BACKUP_KEEP_DAYS` are deleted from the machine; the log of hashes stays. |
+
+The routine jobs:
+
+```
+# A backup now (before an upgrade, or to test):
+docker compose -f deploy/compose.yaml run --rm -e BACKUP_NOW=1 backup
+# The monthly restore drill: the newest backup into a scratch database, proven, then dropped:
+docker compose -f deploy/compose.yaml run --rm backup sh deploy/restore-drill.sh
+# An upgrade: back up, then build and start the new version (it applies new migrations as it starts):
+git pull && docker compose -f deploy/compose.yaml run --rm -e BACKUP_NOW=1 backup \
+  && docker compose -f deploy/compose.yaml up -d --build
+```
+
+The drill keeps its printed result in the `backups` volume as `restore-drill-<time>.txt`. A
+drill against a hash that does not match restores nothing and exits with an error.
+
+Tried here from end to end: built the image and started all four services with
+`DOMAIN=localhost` (Caddy's own certificate). Then: HTTP redirected to HTTPS; the session
+cookie Secure and HttpOnly; `Strict-Transport-Security` and the CSP through the proxy; the
+app's port not reachable from outside; the phone helper running over HTTPS; Chromium
+reporting the app installable; a crane and a wind reading entered in the browser; a backup
+made and checked; the restore drill passing with the chain of seals as in the backup; the
+drill failing, with nothing restored, against a wrong hash; and the records still there after
+the whole stack was stopped and started again.
+
+On a managed platform instead (Render, Fly.io, AWS ECS or App Runner with RDS), use the same
+image. Point `DATABASE_URL` at the managed PostgreSQL (15 or later), let the platform give the
+HTTPS, set `COOKIE_SECURE=1` and `APP_URL`, and point its health check at `/health`. Run
+`sh deploy/nightly-backup.sh` with `BACKUP_NOW=1` as a scheduled job that writes to lasting
+storage.
+
+What the company is responsible for:
+
+- **Run one copy of the app.** It sends reminders and applies migrations from inside the one
+  process. Two copies would send each reminder twice and could race on an upgrade. Scale it
+  up, not out.
+- **The backups must leave the machine.** A backup on the machine it protects is lost with it.
+  Copy the `backups` volume every night to storage that keeps old versions and cannot be
+  overwritten or deleted early (for example S3 with Object Lock, or Backblaze B2 with Object
+  Lock), in another place. Keep the hashes apart from the backups (`BACKUP_HASH_URL`, or the
+  service's log shipped elsewhere). Then a changed backup is caught, not trusted.
+- **The records hold medical and personal information.** Medical examination results are in
+  the database and in every backup. Under the ADA, an employer keeps what an employee's
+  medical examination shows in separate medical files, as a confidential medical record;
+  supervisors may be told of the work restrictions it calls for (29 CFR 1630.14(c)(1)). That
+  is how the board shows it: who may not work, not why. Use a host that
+  encrypts its disks, encrypt the copies of the backups, and give access to the machine and
+  the backups to as few people as can do the job. Record who they are.
+- **Keep the machine up to date.** Install the operating system's security updates, and
+  rebuild the image now and then so the base image's fixes come in
+  (`docker compose build --pull`).
+- **The images come from Amazon's public mirror** of Docker's official images
+  (`public.ecr.aws/docker/library/…`), which does not throttle a busy address the way Docker
+  Hub does. They are the same images.
+- **Behind a network that inspects TLS**, give the build its CA certificate:
+  `docker build --secret id=extra_ca,src=ca.crt .`. It is used for `npm` only and is not
+  kept in the image.
+
 ## Checks
 
 ```
@@ -1145,14 +1233,10 @@ and have counsel or your safety director review how the company procedure reads 
 
 Not built yet, in the order I would suggest:
 
-1. **Put it on a host.** The app side is built: the health check, HTTPS headers, and a
-   backup that carries the documents and photos and a restore that proves itself against the
-   seals (see *Running it*). What is left needs an account with a host: a managed PostgreSQL,
-   the app behind HTTPS with `COOKIE_SECURE=1`, `backup make` every night to storage that
-   keeps old versions and cannot be overwritten, the manifest's hash sent somewhere else,
-   a monthly restore drill into a scratch database, and the services the reminders go by
-   (a mail provider sending from the company's domain with SPF, DKIM and DMARC, and a Twilio
-   number registered for A2P 10DLC).
+1. **Put it on a host.** The setup is built and tried (see *Putting it on a host*). What is
+   left needs accounts: a machine or a platform to run it on, a domain name, storage off the
+   machine for the backups, and, for reminders, a mail provider sending from the company's
+   domain (SPF, DKIM and DMARC) and a Twilio number registered for A2P 10DLC.
 2. **Try the no-signal forms on real phones.** They are tested in Chromium, with phone sizes
    and the network switched off, and Chromium reports the app installable. Before relying on
    them, go through the same steps on the phones the crews carry: an iPhone (Safari, then the
