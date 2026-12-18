@@ -313,13 +313,13 @@ export async function recordDecision(
   if (!file) return refuse(`Worker "${d.worker_number}" has no certification file.`)
   const designations = await loadDesignations(db, scope.tenant.tenant_id)
   if (file.worker.name === d.recorded_by) return refuse(`A decision on a person's certification is not recorded by the person it is about, and ${d.recorded_by} is.`)
+  const problems: string[] = []
+  const standing = classStanding(file, program, d.service_class, d.decision_date, problems, program.title)
   if (!d.carried_forward) {
     if (!designations.some((x) => program.signers.includes(x.kind) && x.person_name === d.recorded_by && inForce(x, d.decision_date))) {
       const kinds = program.signers.map((k) => scope.vertical.certification_file?.designation_guide?.find((g) => g.kind === k)?.title ?? k.replaceAll('_', ' '))
       return refuse(`A decision under ${program.title} is made by a person designated, on the day of the decision, as one of: ${kinds.join(', ')}. ${d.recorded_by} is not designated so on ${d.decision_date}.`)
     }
-    const problems: string[] = []
-    const standing = classStanding(file, program, d.service_class, d.decision_date, problems, program.title)
     if (problems.length) return refuse(`The file cannot say where ${file.worker.name} stands: ${problems.join('; ')}.`)
     const closed = notOpen(d.decision, standing?.standing ?? null)
     if (closed) return refuse(`${capitalize(closed)}.`)
@@ -338,7 +338,9 @@ export async function recordDecision(
       const trigger = scope.vertical.certification_file?.evidence_kinds[owed.trigger.kind] ?? owed.trigger.kind
       return refuse(`${file.worker.name} is to be retrained under ${program.title} (${program.retraining!.authority}): ${trigger.toLowerCase()} on ${owed.trigger.event_date}, and since then no ${missingWords(owed.missing).toLowerCase()}.`)
     }
-    const check = checkRequirements(scope.vertical, program, file, d, designations)
+    // A certification that follows another in the class rests on new evidence where the program says so; one carried forward from paper is the paper's.
+    const replaces = d.carried_forward ? null : (standing?.certified?.decision_date ?? null)
+    const check = checkRequirements(scope.vertical, program, file, { ...d, replaces }, designations)
     if (check.problems.length) return refuse(`${program.title}: ${check.problems.join('; ')}.`)
     if (!d.relied_on?.length) row.relied_on = check.relied_on
   }

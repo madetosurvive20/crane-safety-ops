@@ -1,6 +1,7 @@
 import type { CertificationFile, Designation } from '../compliance/records.ts'
 import type { VerticalConfig } from '../config/schema.ts'
-import { checkRequirements, missingWords, retrainingIndicated } from './requirements.ts'
+import { checkRequirements, missingWords, renewedLabels, retrainingIndicated } from './requirements.ts'
+import { classStanding } from './standing.ts'
 
 /**
  * What a person's file holds toward a certification, read before anyone
@@ -39,6 +40,10 @@ export interface Readiness {
   retraining: string | null
   /** The program lists no evidence it requires. */
   no_requirements: boolean
+  /** The date of the certification in the class a new one would follow, where there is one. */
+  replaces: string | null
+  /** What must be dated after it: the requirements the program wants met anew. */
+  renewed: string[]
   /** The limits of the credentials relied on (a capacity), which the decision's conditions must carry: "40 tons (capacity covered)". */
   limits: string[]
 }
@@ -47,7 +52,9 @@ export function readiness(vertical: VerticalConfig, file: CertificationFile, pro
   const program = vertical.certification_programs.find((p) => p.id === programId)
   const cls = program?.service_classes.find((c) => c.id === serviceClass)
   if (!program || !cls || !vertical.certification_file) return null
-  const draft = { program: program.id, service_class: cls.id, decision_date: today }
+  // Certified in the class before: a certification now follows that one, and what the program wants new is dated after it.
+  const replaces = classStanding(file, program, cls.id, today, [], program.title)?.certified?.decision_date ?? null
+  const draft = { program: program.id, service_class: cls.id, decision_date: today, replaces }
   // Once to learn how long it could run, then as a decision running that long would be checked.
   const first = checkRequirements(vertical, program, file, draft, designations)
   // A credential's limit is not something missing: it is a condition the decision carries. It is listed apart, and the check run as if the decision carried it.
@@ -70,6 +77,8 @@ export function readiness(vertical: VerticalConfig, file: CertificationFile, pro
     latest_expiry: check.latest_expiry,
     retraining,
     no_requirements: program.requirements.length === 0,
+    replaces,
+    renewed: replaces ? renewedLabels(program) : [],
     limits,
   }
 }

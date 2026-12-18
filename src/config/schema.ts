@@ -364,6 +364,13 @@ const CertificationProgram = z.strictObject({
         same_class: z.boolean().default(false),
         /** Whoever conducted it held this designation on the day (a trainer who must be a competent person). */
         conducted_by_designation: id.optional(),
+        /**
+         * Where the person has been certified in the class before, the evidence
+         * meeting this is dated after that certification: a recertification, or
+         * a certification after a revocation, does not rest on the same check
+         * again. Where this comes from, if not the program's authority.
+         */
+        new_for_recertification: z.union([z.literal(true), z.strictObject({ authority: text })]).optional(),
       }),
     )
     .default([]),

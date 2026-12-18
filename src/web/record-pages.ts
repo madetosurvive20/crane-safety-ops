@@ -59,6 +59,7 @@ export function readinessBlock(vertical: VerticalConfig, r: Readiness): string {
       ? `<p class="ok-text">${r.no_requirements ? `${esc(r.program_title)} lists no evidence it requires; the decision rests on the person who records it.` : `Every requirement of ${esc(r.program_title)}, ${esc(r.class_title.toLowerCase())}, is met by what is on file.`}</p>`
       : `<p><strong>Not yet: ${esc(r.program_title)}, ${esc(r.class_title.toLowerCase())}.</strong></p><ul>${r.problems.map((p) => `<li>${esc(p.charAt(0).toUpperCase() + p.slice(1))}.</li>`).join('')}${r.retraining ? `<li>Retraining is owed: ${esc(r.retraining)}.</li>` : ''}</ul>`
   }
+  ${r.replaces && r.renewed.length ? `<p>This would follow the certification of ${esc(day(r.replaces))}, so it rests on a new ${r.renewed.map(esc).join(' and a new ')}, dated after it.</p>` : ''}
   ${r.limits.length ? `<p>A credential relied on is limited to ${r.limits.map(esc).join('; ')}: a certification carries that limit in its conditions.</p>` : ''}
   ${r.relied_on.length ? `<p class="muted">What it would rely on: ${r.relied_on.map((e) => `${esc(kindTitle(vertical, e.kind))}, ${esc(day(e.event_date))}`).join('; ')}.</p>` : ''}
   ${r.latest_expiry ? `<p class="muted">It could run to ${esc(day(r.latest_expiry))} at the latest, when what it relies on runs out.</p>` : ''}

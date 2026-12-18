@@ -1208,7 +1208,8 @@
           "any_of": [
             "evaluation"
           ],
-          "authority": "29 CFR 1910.178(l)(2) and (l)(6)"
+          "authority": "29 CFR 1910.178(l)(2) and (l)(6)",
+          "new_for_recertification": true
         }
       ],
       "retraining": {
@@ -1339,7 +1340,8 @@
             "operator_evaluation"
           ],
           "authority": "29 CFR 1926.1427",
-          "same_class": true
+          "same_class": true,
+          "new_for_recertification": true
         },
         {
           "label": "crane operator training",
@@ -1450,7 +1452,10 @@
             "rigging_demonstration"
           ],
           "authority": "29 CFR 1926.1401, qualified person",
-          "same_class": true
+          "same_class": true,
+          "new_for_recertification": {
+            "authority": "Company procedure"
+          }
         },
         {
           "label": "rigging training or a recognized rigging certificate",
@@ -1591,7 +1596,10 @@
             "ad_assessment"
           ],
           "authority": "29 CFR 1926.1401, competent person and qualified person",
-          "same_class": true
+          "same_class": true,
+          "new_for_recertification": {
+            "authority": "Company procedure"
+          }
         }
       ],
       "retraining": {
@@ -1702,7 +1710,10 @@
             "signal_test_practical"
           ],
           "authority": "29 CFR 1926.1428(a) and (c)",
-          "same_class": true
+          "same_class": true,
+          "new_for_recertification": {
+            "authority": "Company procedure; 29 CFR 1926.1428 requires a new assessment where the person's conduct shows it is needed"
+          }
         }
       ],
       "retraining": {
@@ -1803,7 +1814,10 @@
           ],
           "authority": "29 CFR 1926.503(a)(2)",
           "same_class": true,
-          "conducted_by_designation": "fall_protection_trainer"
+          "conducted_by_designation": "fall_protection_trainer",
+          "new_for_recertification": {
+            "authority": "29 CFR 1926.503(c)"
+          }
         }
       ],
       "retraining": {

@@ -104,7 +104,13 @@ describe('a construction program holds each class on its own', () => {
 
 describe('within one class, the newest certification is still the one in force', () => {
   it('issues no certificate on an earlier certification of the same type, nor on a suspended type', async () => {
-    await decide({ ...crane, service_class: 'telescopic_swing_cab', decision: 'recertified', decision_date: '2026-12-05', expires_on: '2031-03-19', restrictions: 'Up to 40 US tons.' })
+    const again = { ...crane, service_class: 'telescopic_swing_cab', decision: 'recertified', decision_date: '2026-12-05', expires_on: '2031-03-19', restrictions: 'Up to 40 US tons.' }
+    // Not on the evaluation the first certification rested on: a recertification rests on a new one.
+    expect(await refused(decide(again))).toBe(
+      "Crane operator: there is no evaluation by the employer on this type of crane on file (29 CFR 1926.1427); the newest that might have (employer's evaluation of a crane operator, 2026-04-01) does not count: it is not dated after the certification this one follows (2026-04-02): a recertification rests on a new one (29 CFR 1926.1427). Nothing was recorded.",
+    )
+    await evidence({ ...crane, kind: 'operator_evaluation', event_date: '2026-12-04', conducted_by: 'Lee Evaluator', details: { type: 'telescopic_swing_cab', make: 'Example Cranes', model: 'TS-40', configuration: '110 ft main boom' } })
+    await decide(again)
     expect(await refused(issue('PLR-CO-0103', 'telescopic_swing_cab', '2026-12-05'))).toBe('A certificate is issued on the certification in force. This one is not the latest. Nothing was recorded.')
     expect(await refused(issue('PLR-CO-0104', 'lattice_boom_crawler', '2026-12-05'))).toBe('A certificate is issued on the certification in force. This one is suspended on 2026-12-05. Nothing was recorded.')
     // Neither card can be carried now: one rests on a replaced certification, the other on a suspended one.

@@ -116,6 +116,8 @@ describe('the decision form', () => {
     expect(e206.html).not.toContain('value="reinstated"')
     const e208 = await page(`/people/E-208/decision?check=${CHECK}`, sam)
     expect(e208.text).toContain('Nothing is decided in this class yet.')
+    expect(e208.text).toContain('Every requirement of Crane operator, telescopic boom crane, swing cab, is met by what is on file.')
+    expect(e208.text).not.toContain('This would follow the certification')
     expect(e208.text).toContain('A credential relied on is limited to 40 tons (capacity covered): a certification carries that limit in its conditions.')
     expect(e208.html).toContain('Limited to 40 tons (capacity covered).</textarea>')
     expect(e208.html).toContain('name="expires_on" min="2026-12-17" max="2031-11-10" value="2031-11-10"')
@@ -182,6 +184,23 @@ describe('the decision form', () => {
     expect(await count(db, 'regulatory_export')).toBe(1)
     expect((await get('/people/E-208/certificates/NOPE/card', sam)).status).toBe(404)
     expect((await get('/people/E-208/certificates/B-2081/card', await signIn('casey'))).status).toBe(403)
+  })
+
+  it('recertifies only on a new evaluation, dated after the certification it follows', async () => {
+    const sam = await signIn('sam')
+    const before = await page(`/people/E-206/decision?check=${CHECK}`, sam)
+    expect(before.text).toContain('This would follow the certification of May 21, 2026, so it rests on a new evaluation by the employer on this type of crane, dated after it.')
+    expect(before.html).toMatch(/value="recertified" required disabled/)
+    const count0 = await count(db, 'certification_decision')
+    const tried = await post('/people/E-206/decision', { csrf: before.csrf, check: CHECK, decision: 'recertified', decision_date: DAY, expires_on: '2030-10-17', attest: 'yes' }, sam)
+    expect(text(await tried.text())).toContain('does not count: it is not dated after the certification this one follows (2026-05-21): a recertification rests on a new one (29 CFR 1926.1427). Nothing was recorded.')
+    expect(await count(db, 'certification_decision')).toBe(count0)
+    await held.recordEvidence(db, pilot, { worker_number: 'E-206', program: 'crane_operator', kind: 'operator_evaluation', event_date: '2026-12-15', conducted_by: 'Lee Evaluator', result: 'pass', summary: 'Evaluated again on the TS-40.', details: { type: 'telescopic_swing_cab', make: 'Example Cranes', model: 'TS-40', configuration: '110 ft main boom' }, ...signed })
+    const after = await page(`/people/E-206/decision?check=${CHECK}`, sam)
+    expect(after.text).toContain('Every requirement of Crane operator, telescopic boom crane, swing cab, is met by what is on file.')
+    const ok = await post('/people/E-206/decision', { csrf: after.csrf, check: CHECK, decision: 'recertified', decision_date: DAY, expires_on: '2030-10-17', basis: 'Annual review.', attest: 'yes' }, sam)
+    expect(ok.status).toBe(303)
+    expect((await page('/people/E-206', sam)).text).toContain("Recertified · Dec 17, 2026 · Crane operator, telescopic boom crane, swing cab Runs to Oct 17, 2030 Why: Annual review. Relied on: Crane operator certification by an accredited testing organization, May 16, 2026; Employer's evaluation of a crane operator, Dec 15, 2026")
   })
 
   it('suspends only with a reason, and then offers reinstatement or revocation', async () => {

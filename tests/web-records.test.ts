@@ -78,7 +78,9 @@ describe('certification evidence', () => {
   it('reads the file toward a certification, and says it certifies no one', async () => {
     const pat = await signIn('pat')
     const ready = await page('/people/E-206?check=crane_operator:telescopic_swing_cab', pat)
-    expect(ready.text).toContain('Every requirement of Crane operator, telescopic boom crane, swing cab, is met by what is on file.')
+    // Certified in May on an evaluation from May: certifying again needs a new one.
+    expect(ready.text).toContain('Not yet: Crane operator, telescopic boom crane, swing cab.')
+    expect(ready.text).toContain('This would follow the certification of May 21, 2026, so it rests on a new evaluation by the employer on this type of crane, dated after it.')
     expect(ready.text).toContain('What it would rely on: Crane operator certification by an accredited testing organization')
     expect(ready.text).toContain('This reads the file; it certifies no one.')
     const notYet = await page('/people/E-208?check=crane_operator:telescopic_swing_cab', pat)

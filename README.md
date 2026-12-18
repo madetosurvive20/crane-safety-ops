@@ -529,6 +529,25 @@ what it relied on, who recorded it and when, and the certificates issued on it.
   credential's limit (a certification for 40 tons) goes into the conditions, and a
   certification without it is refused. It relies on the evidence that met each
   requirement, and says so.
+- **A recertification rests on new evidence.** Where someone has been certified in the
+  class before (a recertification, or a certification after a revocation), the program's
+  own check must be dated after that certification, so the same paperwork isn't simply
+  renewed. Each program's configuration marks which requirement this is
+  (`new_for_recertification`), with where it comes from:
+
+  | Program | Must be new | Source |
+  |---|---|---|
+  | Powered industrial truck operator | Evaluation in the workplace | 29 CFR 1910.178(l)(4)(iii) |
+  | Crane operator | Employer's evaluation on the type | 29 CFR 1926.1427 |
+  | Qualified rigger | Practical demonstration | Company procedure |
+  | A/D director | Assessment to direct the work | Company procedure |
+  | Signal person | Practical test | Company procedure (1926.1428 asks for a new assessment where conduct shows it is needed) |
+  | Fall protection | Training | 29 CFR 1926.503(c) |
+
+  A credential with its own term (a third-party crane operator certification) is not
+  redone. The file check says so before anyone decides: "This would follow the
+  certification of May 21, 2026, so it rests on a new evaluation…". A decision carried
+  forward from a paper file is the paper's record and is not held to this.
 - **An adverse decision says why.** Deny, suspend, reinstate and revoke need a reason. A
   reinstatement is refused while retraining is owed (an unsafe operation since the last
   refresher and evaluation, for example).

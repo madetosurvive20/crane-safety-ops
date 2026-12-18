@@ -88,6 +88,8 @@ export interface DecisionDraft {
   expires_on?: string | null
   restrictions?: string | null
   relied_on?: string[]
+  /** The date of the certification in the class this one follows, where there was one: what must be new is dated after it. */
+  replaces?: string | null
 }
 
 export interface RequirementCheck {
@@ -121,6 +123,7 @@ export function checkRequirements(vertical: VerticalConfig, program: Certificati
       ['', (e) => r.any_of.includes(e.kind) && (e.program === null || e.program === program.id)],
       ['the decision does not name it among what it relied on', (e) => !named || named.has(e.id)],
       [`it is dated after the decision`, (e) => e.event_date <= d.decision_date],
+      [`it is not dated after the certification this one follows (${d.replaces}): a recertification rests on a new one (${newAuthority(r) ?? r.authority})`, (e) => !r.new_for_recertification || !d.replaces || e.event_date > d.replaces],
       ['it was not passed', (e) => e.result === 'pass'],
       [`it is not for the ${(classTitle(program, d.service_class) ?? d.service_class).toLowerCase()}`, (e) => !r.same_class || e.details[classField(wording.evidence_details[e.kind]) ?? ''] === d.service_class],
       [`it ran out before ${d.decision_date}`, (e) => !r.unexpired || (e.valid_until !== null && e.valid_until >= d.decision_date)],
@@ -162,6 +165,12 @@ export function checkRequirements(vertical: VerticalConfig, program: Certificati
   }
   return { relied_on: relied, latest_expiry: latest, problems }
 }
+
+/** Where the rule that a requirement is met anew comes from, where it names a source of its own. */
+const newAuthority = (r: Requirement) => (typeof r.new_for_recertification === 'object' ? r.new_for_recertification.authority : null)
+
+/** What must be met anew on a recertification, as the refusals name it. */
+export const renewedLabels = (program: CertificationProgram) => program.requirements.filter((r) => r.new_for_recertification).map((r) => r.label)
 
 const newest = (list: Evidence[]): Evidence | undefined => [...list].sort(evidenceOrder)[0]
 const classTitle = (program: CertificationProgram, serviceClass: string) => program.service_classes.find((c) => c.id === serviceClass)?.title
