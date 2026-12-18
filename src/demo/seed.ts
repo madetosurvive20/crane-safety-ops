@@ -15,6 +15,7 @@ import type { ChartRow, LiftInputs } from '../equipment/lifts.ts'
 import { addDays, startOfDay } from '../export/dates.ts'
 import { addDesignationEvidence } from '../db/designations.ts'
 import { madeUpPdf } from './paper.ts'
+import { drawnSlab } from './picture.ts'
 
 /**
  * A fictional crane company's records, written through the same functions and
@@ -399,8 +400,15 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
     owner: 'Avery Director',
     due_on: d(4),
     recorded_by: 'Lou Competent',
+    photos: [{ bytes: drawnSlab('rusted'), caption: 'Made up: a drawing standing in for a photo of slab 3 with surface rust.' }],
   })
-  await update(rust, -1, 16, { kind: 'done', note: 'Brushed to bare metal and painted with two coats of primer.', by_name: 'Avery Director', recorded_by: SUPERVISOR })
+  await update(rust, -1, 16, {
+    kind: 'done',
+    note: 'Brushed to bare metal and painted with two coats of primer.',
+    by_name: 'Avery Director',
+    recorded_by: SUPERVISOR,
+    photos: [{ bytes: drawnSlab('painted'), caption: 'Made up: a drawing standing in for a photo of slab 3 painted.' }],
+  })
   const switchCheck = await raise(-19, 11, {
     raised_by: 'Pat Inspector',
     source_kind: 'tag',

@@ -1,5 +1,5 @@
 import type { ActionDraft } from '../ai/tasks.ts'
-import { loadActions, ownerNames, raiseAction, updateAction } from '../db/actions.ts'
+import { loadActionPhoto, loadActions, ownerNames, raiseAction, updateAction } from '../db/actions.ts'
 import { loadAi } from '../db/ai.ts'
 import { loadEquipmentFiles } from '../db/equipment.ts'
 import { loadFieldRecords } from '../db/field.ts'
@@ -11,7 +11,7 @@ import { openDeficiencies } from '../equipment/records.ts'
 import { addDays } from '../export/dates.ts'
 import { type Untracked, actionNewPage, actionPage, actionsPage } from './action-pages.ts'
 import { aiOn } from './ai-routes.ts'
-import type { FieldContext } from './field-routes.ts'
+import { type FieldContext, photosFrom } from './field-routes.ts'
 import { HttpError, redirect, send } from './http.ts'
 
 /**
@@ -71,6 +71,14 @@ export async function actionRoute(c: FieldContext): Promise<boolean> {
 
   const sources = () => actionSources(c)
 
+  const photo = /^\/action-photos\/([^/]+)$/.exec(path)
+  if (method === 'GET' && photo) {
+    const found = await loadActionPhoto(db, p.tenant.tenant_id, photo[1]!)
+    if (!found) throw new HttpError(404, 'There is no such photo.')
+    send(res, 200, found.content, found.content_type, { 'Cache-Control': 'private, max-age=86400', ETag: `"${found.sha256}"` })
+    return true
+  }
+
   if (method === 'GET' && path === '/actions') {
     const tracked = (await loadActions(db, p)).map((item) => ({ item, state: actionState(item, c.today, tz) }))
     const untracked = c.staff ? (await sources()).filter((x) => !x.covered) : []
@@ -119,6 +127,7 @@ export async function actionRoute(c: FieldContext): Promise<boolean> {
           due_on: c.staff ? f.due_on || undefined : undefined,
           recorded_by: me,
           now: c.now(),
+          photos: photosFrom(body),
         })
       } catch (e) {
         return view(422, { error: (e as Error).message, values: f }), true
@@ -178,6 +187,7 @@ export async function actionRoute(c: FieldContext): Promise<boolean> {
           today: c.today,
           recorded_by: me,
           now: c.now(),
+          photos: photosFrom(body),
         })
       } catch (e) {
         if (e instanceof HttpError) throw e

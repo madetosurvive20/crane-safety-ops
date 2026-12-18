@@ -34,7 +34,7 @@ const csrf = (f: Frame) => `<input type="hidden" name="csrf" value="${esc(f.csrf
 const alerts = (o: Notice) =>
   `${o.error ? `<p class="alert stop" role="alert">${esc(o.error)}</p>` : ''}${o.done ? `<p class="alert ok" role="status">${esc(o.done)}</p>` : ''}`
 const craneHref = (n: string) => `/cranes/${encodeURIComponent(n)}`
-const photoInputs = (o: Notice) => `<fieldset><legend>Photos (up to ${PHOTO_LIMITS.count}, ${PHOTO_LIMITS.bytes / 1024 / 1024} MB each)</legend>
+export const photoInputs = (o: { error?: string }, legend = 'Photos') => `<fieldset><legend>${esc(legend)} (up to ${PHOTO_LIMITS.count}, ${PHOTO_LIMITS.bytes / 1024 / 1024} MB each)</legend>
   <label>Take a photo<input type="file" name="photos" accept="image/*" capture="environment"></label>
   <label>Or add from the phone<input type="file" name="photos" accept="image/*" multiple></label>
   ${o.error ? '<p class="muted">Photos are not kept when a form is refused: add them again.</p>' : ''}
@@ -316,7 +316,7 @@ export function peoplePage(f: Frame, o: Notice & { people: { file: Certification
 
 export function personPage(
   f: Frame,
-  o: Notice & { file: CertificationFile; standings: PersonStanding[]; programs: { id: string; title: string }[]; history: { kind: string; on: string; program: string | null; summary: string; by: string }[]; returnedBy: string | null; canReturn: boolean },
+  o: Notice & { file: CertificationFile; standings: PersonStanding[]; programs: { id: string; title: string }[]; history: { kind: string; on: string; program: string | null; summary: string; by: string }[]; returnedBy: string | null; canReturn: boolean; extra?: string },
 ): string {
   const n = encodeURIComponent(o.file.worker.number)
   const programSelect = `<label>Under<select name="program"><option value="">Every program</option>${o.programs.map((p) => `<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select></label>`
@@ -335,6 +335,7 @@ ${alerts(o)}
         ? `<table><tbody>${o.standings.map((s) => `<tr><td>${esc(s.title)}</td><td class="${s.stopped || s.standing !== 'current' ? 'bad-text' : ''}">${esc(s.standing)}</td><td>${s.expires_on ? `expires ${esc(day(s.expires_on))}` : ''}</td></tr>`).join('')}</tbody></table>`
         : '<p class="muted">None on record.</p>'
     }</section>
+${o.extra ?? ''}
 <section class="card"><h2>Stopped and returned</h2>${
       o.history.length
         ? `<ul class="list">${o.history.map((h) => `<li><strong>${h.kind === 'service_stopped' ? 'Stopped' : 'Returned'}</strong> ${esc(day(h.on))} · ${esc(h.program ? (o.programs.find((p) => p.id === h.program)?.title ?? h.program) : 'every program')}<br>${esc(h.summary)} <span class="muted">(${esc(h.by)})</span></li>`).join('')}</ul>`

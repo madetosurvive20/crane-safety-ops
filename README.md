@@ -203,6 +203,18 @@ Briefings, sign-ins, refusals, actions and their updates are write-once and seal
 `src/equipment/actions.ts` (no database), and storage is in `src/db/briefings.ts` and
 `src/db/actions.ts`.
 
+**Photos.** Up to six photos (JPEG, PNG, WebP or HEIC, 8 MB each, checked by their first
+bytes, not their name) can go with an action when it is raised, and with each progress
+note, "done", verification or reopening. A due-date move takes none: photos are kept with the
+work. They appear on the history under the step they came with, are served only to people
+signed in to the same company, and are written once and sealed (migration
+`0019_action_photos`). They are in their own table, not new columns on actions or updates,
+because a seal is a hash of the whole record and adding columns would break the seals
+already made. The database also refuses a photo whose update belongs to another action. The
+verifier is told how many photos were kept with the work, and that a photo supports a
+verification, it is not one: they look at the work itself. Photos are optional, and the time
+on each is when it was entered, not when it was taken. The records export includes them.
+
 ### Mobile cranes: set-up at the site, and devices that stop working
 
 A mobile crane moves from site to site. Two records follow it.
@@ -462,6 +474,40 @@ recorded. The rules are in `src/certification/designations.ts` (no database), st
 `src/db/designations.ts`, and the kinds' titles, definitions and citations are in the line of
 work's `certification_file.designation_guide`.
 
+### Certification evidence and A/D work records
+
+**Evidence**, on each person's page (managers and inspectors):
+- **Evidence on file**, newest first: what it is, the date, the result, who conducted it,
+  each detail the kind asks for (certificate number, type of crane, expiry and so on), and
+  who entered it and when.
+- **Enter evidence**, in two steps: choose the kind and program, then fill in only what that
+  kind asks for. A required detail left out, a date after today, or an entry without the
+  box "I have seen the record this entry is made from, and this entry is true" is refused,
+  and nothing is written. Stops and returns to service are not entered here; they have
+  their own form.
+- **Nobody enters evidence about themselves.** The file is not kept by the person it is
+  about. Crew cannot enter evidence at all.
+- **What the file holds toward a certification.** Pick a program and class to see whether
+  every requirement is met by what is on file, what is missing (with the rule), any
+  retraining owed, what it would rely on and the latest date it could run to. This reads
+  the file; it certifies no one. A certification is a decision a person records, and the
+  file is checked again then.
+
+**Assembly and disassembly work**, on each crane's page when its type has A/D work:
+- Each job: the work, dates, site, the A/D director, the procedures and whether they were
+  reviewed, the configuration, the crew and their roles, and every check with its note.
+- **Record the work**, in two steps: choose the work, then the form asks for the checks that
+  apply to that crane type and that work (climbing a tower crane asks about the host
+  structure; erecting asks about the foundation). The director must be designated and
+  certified for that crane type on the days of the work; each crew member must hold the
+  certification their role needs. A crew member who doesn't, a check left unanswered, a
+  completion after today or a missing statement is refused, and nothing is written.
+  Up to eight crew rows; someone not on the roster can be typed in by name.
+
+The record functions are the same ones the demo uses (`recordEvidence` in `src/db/held.ts`,
+`recordAssembly` in `src/db/equipment.ts`); the screens are `src/web/record-pages.ts` and
+`src/web/record-routes.ts`, and the check is `src/certification/readiness.ts`.
+
 ### The AI advisor
 
 For managers and inspectors, and only in a company that has switched on the `ai_advisor`
@@ -597,13 +643,10 @@ history.
 
 If the database user may not create roles, the app runs as that user and prints a warning.
 
-Still without screens:
-- entering certification evidence and decisions;
-- A/D (assembly and disassembly) work records.
-
-Until then, enter these through the record functions in `src/db/` (see `src/demo/seed.ts`).
-The printed equipment file does not yet include tags, wind, photos, load charts, lift plans,
-briefings or corrective actions; the records export does. Corrective actions can't yet carry photos.
+Still without a screen: recording a certification decision. Until then, record one through
+`recordDecision` in `src/db/held.ts` (see `src/demo/seed.ts`). The printed equipment file
+does not yet include tags, wind, photos, load charts, lift plans, briefings or corrective
+actions; the records export does.
 
 The database needs PostgreSQL 15 or later (migration 0010 uses `unique nulls not distinct`).
 
@@ -678,5 +721,6 @@ and have counsel or your safety director review how the company procedure reads 
 
 Not built yet, in the order I would suggest:
 
-1. **Photos on corrective actions.**
-2. **Screens for certification evidence and A/D work records.**
+1. **A screen for certification decisions:** record a decision from what the file holds,
+   with its conditions and limits, signed by a designated person, and print the card.
+2. **Tags, wind, photos and corrective actions in the printed equipment file.**

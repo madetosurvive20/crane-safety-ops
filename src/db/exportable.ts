@@ -134,6 +134,7 @@ export const EXPORTABLE_TABLES: Readonly<Record<string, ExportableTable>> = {
   lift_briefing_refusal: child('lift_briefing_refusal', 'lift_briefing', 'briefing_id', 'briefing_date', 'date', 't.refused_at, t.id'),
   action_item: { from: 'action_item t', tenant: 't.tenant_id', date: { column: 't.raised_at', type: 'instant' }, order: 't.raised_at, t.id' },
   action_update: child('action_update', 'action_item', 'action_id', 'raised_at', 'instant', 't.recorded_at, t.id'),
+  action_photo: { ...child('action_photo', 'action_item', 'action_id', 'raised_at', 'instant', 't.recorded_at, t.position, t.id'), file: FILE },
   ai_output: { from: 'ai_output t', tenant: 't.tenant_id', date: { column: 't.requested_at', type: 'instant' }, order: 't.requested_at, t.id' },
   ai_image: { ...child('ai_image', 'ai_output', 'ai_output_id', 'requested_at', 'instant', 't.position'), file: FILE },
   ai_decision: child('ai_decision', 'ai_output', 'ai_output_id', 'requested_at', 'instant', 't.decided_at, t.id'),

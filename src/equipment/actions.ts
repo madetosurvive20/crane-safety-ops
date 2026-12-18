@@ -74,7 +74,25 @@ export interface ActionItem {
   due_on: string | null
   recorded_by: string
   updates: ActionUpdate[]
+  /** The photos kept with it, without the photos themselves. */
+  photos?: ActionPhoto[]
 }
+
+/** A photo kept with an action: taken when it was raised (`update_id` null) or with one of its updates. */
+export interface ActionPhoto {
+  id: string
+  update_id: string | null
+  position: number
+  content_type: string
+  byte_size: number
+  sha256: string
+  caption: string | null
+  recorded_at: string
+  recorded_by: string
+}
+
+/** The updates a photo may be taken with: of the work, not of a change of owner or due date. */
+export const PHOTO_UPDATES: readonly UpdateKind[] = ['progress', 'done', 'verified', 'not_verified']
 
 export type ActionStatus = 'needs_owner' | 'open' | 'awaiting_verification' | 'closed' | 'cancelled'
 export const STATUS_TITLES: Readonly<Record<ActionStatus, string>> = {

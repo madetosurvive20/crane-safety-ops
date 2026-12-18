@@ -18,6 +18,7 @@ import { fieldRoute } from './field-routes.ts'
 import { mobileRoute } from './mobile-routes.ts'
 import { designationRoute } from './designation-routes.ts'
 import { actionRoute } from './action-routes.ts'
+import { recordRoute } from './record-routes.ts'
 import { aiOn, aiRoute } from './ai-routes.ts'
 import { briefingRoute } from './briefing-routes.ts'
 import { type Advisor, demoAdvisor, noAdvisor } from '../ai/advisor.ts'
@@ -43,9 +44,9 @@ import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPa
 const COOKIE_NAME = 'cso_session'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 /** The forms that carry photos. */
-const UPLOADS = new Set(['/inspect', '/tag', '/ai/chart', '/designations'])
-/** Forms that send files: the photo forms, and papers kept behind a designation. */
-const takesFiles = (path: string) => UPLOADS.has(path) || /^\/designations\/[0-9a-f-]{36}\/evidence$/.test(path)
+const UPLOADS = new Set(['/inspect', '/tag', '/ai/chart', '/designations', '/actions/new'])
+/** Forms that send files: the photo forms, papers kept behind a designation, and photos with a corrective action's update. */
+const takesFiles = (path: string) => UPLOADS.has(path) || /^\/designations\/[0-9a-f-]{36}\/evidence$/.test(path) || /^\/actions\/[0-9a-f-]{36}\/update$/.test(path)
 const LOCK_AFTER = 5
 const LOCK_MINUTES = 15
 
@@ -219,6 +220,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res, outside, advisor }
     if (await fieldRoute(context)) return
     if (await mobileRoute(context)) return
+    if (await recordRoute(context)) return
     if (await designationRoute(context)) return
     if (await liftRoute(context)) return
     if (await briefingRoute(context)) return

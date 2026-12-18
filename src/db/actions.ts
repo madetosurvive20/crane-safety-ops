@@ -1,9 +1,11 @@
 import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
-import { type ActionItem, type ActionSource, type ActionUpdate, type RaiseDraft, type UpdateDraft, type UpdateKind, raiseProblems, updateProblems } from '../equipment/actions.ts'
+import { type ActionItem, type ActionPhoto, type ActionSource, type ActionUpdate, PHOTO_UPDATES, type RaiseDraft, type UpdateDraft, type UpdateKind, UPDATE_TITLES, raiseProblems, updateProblems } from '../equipment/actions.ts'
+import { type PhotoDraft, photoProblems } from '../equipment/field.ts'
 import { itemLabel } from '../equipment/records.ts'
 import type { Db } from './client.ts'
 import { loadEquipmentFiles } from './equipment.ts'
 import { asTenant, insert, loadDesignations, reading } from './held.ts'
+import { insertActionPhotos } from './photos.ts'
 
 /**
  * Corrective actions and their updates, as the database holds them
@@ -72,7 +74,7 @@ async function sourceOf(db: Db, scope: Scope, kind: ActionSource, id: string): P
   return null
 }
 
-export async function raiseAction(db: Db, scope: Scope, d: RaiseDraft & { today: string; recorded_by: string; now?: Date }): Promise<string> {
+export async function raiseAction(db: Db, scope: Scope, d: RaiseDraft & { today: string; recorded_by: string; now?: Date; photos?: PhotoDraft[] }): Promise<string> {
   configured(scope)
   const tenantId = scope.tenant.tenant_id
   const word = scope.vertical.equipment_records!.word.singular
@@ -91,9 +93,10 @@ export async function raiseAction(db: Db, scope: Scope, d: RaiseDraft & { today:
     },
   )
   if (source && d.equipment_number?.trim() && d.equipment_number.trim() !== source.equipment_number) problems.push(`that ${d.source_kind.replaceAll('_', ' ')} is on ${source.equipment_number}, not ${d.equipment_number.trim()}`)
+  problems.push(...photoProblems(d.photos ?? []))
   if (problems.length) refuse(problems)
-  return asTenant(db, { tenant_id: tenantId }, () =>
-    insert(db, 'action_item', {
+  return asTenant(db, { tenant_id: tenantId }, async () => {
+    const id = await insert(db, 'action_item', {
       ...owner(scope),
       raised_on: d.raised_on,
       raised_by: d.raised_by.trim(),
@@ -107,19 +110,30 @@ export async function raiseAction(db: Db, scope: Scope, d: RaiseDraft & { today:
       owner: d.owner?.trim() || undefined,
       due_on: d.owner?.trim() ? d.due_on : undefined,
       recorded_by: d.recorded_by,
-    }),
-  )
+    })
+    await insertActionPhotos(db, scope, id, null, d.photos ?? [], d.recorded_by)
+    return id
+  })
 }
 
-export async function updateAction(db: Db, scope: Scope, u: UpdateDraft & { action_id: string; by_title?: string; today: string; recorded_by: string; now?: Date }): Promise<string> {
+export async function updateAction(
+  db: Db,
+  scope: Scope,
+  u: UpdateDraft & { action_id: string; by_title?: string; today: string; recorded_by: string; now?: Date; photos?: PhotoDraft[] },
+): Promise<string> {
   const cfg = configured(scope)
   const tenantId = scope.tenant.tenant_id
   const item = UUID.test(u.action_id) ? (await loadActions(db, scope, { id: u.action_id }))[0] : undefined
   const problems = updateProblems(cfg, item, u, { today: u.today, people: await ownerNames(db, tenantId), designations: await loadDesignations(db, tenantId) })
+  const photos = u.photos ?? []
+  if (photos.length && !PHOTO_UPDATES.includes(u.kind as UpdateKind)) {
+    problems.push(`photos are kept with the work (${PHOTO_UPDATES.map((k) => UPDATE_TITLES[k].toLowerCase().replace(/:.*/, '')).join(', ')}), not with ${(UPDATE_TITLES[u.kind as UpdateKind] ?? u.kind).toLowerCase()}`)
+  }
+  problems.push(...photoProblems(photos))
   if (problems.length) refuse(problems)
   const kind = u.kind as UpdateKind
-  return asTenant(db, { tenant_id: tenantId }, () =>
-    insert(db, 'action_update', {
+  return asTenant(db, { tenant_id: tenantId }, async () => {
+    const id = await insert(db, 'action_update', {
       ...owner(scope),
       action_id: item!.id,
       kind,
@@ -131,8 +145,10 @@ export async function updateAction(db: Db, scope: Scope, u: UpdateDraft & { acti
       by_title: u.by_title?.trim() || undefined,
       at: u.now?.toISOString(),
       recorded_by: u.recorded_by,
-    }),
-  )
+    })
+    await insertActionPhotos(db, scope, item!.id, id, photos, u.recorded_by)
+    return id
+  })
 }
 
 /** Every corrective action (or the one numbered `id`), each with its updates. */
@@ -150,6 +166,11 @@ export async function loadActions(db: Db, scope: Scope, o: { id?: string } = {})
     const updates = await db.query<Record<string, unknown>>(
       `select u.id::text as id, u.action_id::text as action_id, u.kind, u.note, u.owner, u.due_on::text as due_on, u.action, u.by_name, u.by_title, ${at('u.at')}, u.recorded_by
        from action_update u where u.tenant_id = $1 and u.action_id::text = any($2::text[]) order by u.at, u.recorded_at, u.id`,
+      [tenantId, items.map((i) => i.id as string)],
+    )
+    const photos = await db.query<ActionPhoto & { action_id: string }>(
+      `select p.id::text as id, p.action_id::text as action_id, p.update_id::text as update_id, p.position, p.content_type, p.byte_size, p.sha256, p.caption, ${at('p.recorded_at')}, p.recorded_by
+       from action_photo p where p.tenant_id = $1 and p.action_id::text = any($2::text[]) order by p.recorded_at, p.position, p.id`,
       [tenantId, items.map((i) => i.id as string)],
     )
     return items.map(
@@ -184,7 +205,17 @@ export async function loadActions(db: Db, scope: Scope, o: { id?: string } = {})
               recorded_by: u.recorded_by as string,
             }),
           ),
+        photos: photos.filter((ph) => ph.action_id === a.id).map(({ action_id: _, ...ph }) => ph),
       }),
     )
   })
+}
+
+/** One action photo, if it is the company's. */
+export async function loadActionPhoto(db: Db, tenantId: string, id: string): Promise<{ content_type: string; content: Uint8Array; sha256: string } | null> {
+  if (!UUID.test(id)) return null
+  const [row] = await reading(db, { tenant_id: tenantId }, () =>
+    db.query<{ content_type: string; content: Uint8Array; sha256: string }>('select content_type, content, sha256 from action_photo where tenant_id = $1 and id = $2::uuid', [tenantId, id]),
+  )
+  return row ?? null
 }

@@ -2360,6 +2360,7 @@
         "lift_plan_approval",
         "action_item",
         "action_update",
+        "action_photo",
         "record_seal"
       ],
       "authority": "29 CFR 1926.1412(e)(3) and (f)(7); 1926.1435(f)(2)(iii)",

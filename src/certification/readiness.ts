@@ -1,0 +1,67 @@
+import type { CertificationFile, Designation } from '../compliance/records.ts'
+import type { VerticalConfig } from '../config/schema.ts'
+import { checkRequirements, missingWords, retrainingIndicated } from './requirements.ts'
+
+/**
+ * What a person's file holds toward a certification, read before anyone
+ * decides it: each requirement of the program met by what is on file, or
+ * what is missing, and whether retraining is owed. The same check a decision
+ * is held to when it is recorded (`recordDecision`), run on today with the
+ * latest expiry the evidence allows. It decides nothing: a certification is
+ * a decision a person records, and it is checked again then.
+ */
+
+type Evidence = CertificationFile['evidence'][number]
+
+/** Evidence kinds recorded on their own screens, not entered as evidence. */
+export const NOT_ENTERED = new Set(['service_stopped', 'service_returned'])
+
+export const RESULT_TITLES: Readonly<Record<Evidence['result'], string>> = {
+  pass: 'Passed',
+  fail: 'Not passed',
+  eligible: 'Eligible',
+  ineligible: 'Not eligible',
+  noted: 'Noted',
+}
+
+export interface Readiness {
+  program_title: string
+  class_title: string
+  /** Every requirement met, and no retraining owed. */
+  ready: boolean
+  /** What the program needs that is not on file, or that a decision must carry. */
+  problems: string[]
+  /** What would be relied on, newest of each kind. */
+  relied_on: Evidence[]
+  /** The latest a certification could run to, where what it relies on runs out. */
+  latest_expiry: string | null
+  /** Retraining owed before a certification, in words. */
+  retraining: string | null
+  /** The program lists no evidence it requires. */
+  no_requirements: boolean
+}
+
+export function readiness(vertical: VerticalConfig, file: CertificationFile, programId: string, serviceClass: string, today: string, designations: Designation[]): Readiness | null {
+  const program = vertical.certification_programs.find((p) => p.id === programId)
+  const cls = program?.service_classes.find((c) => c.id === serviceClass)
+  if (!program || !cls || !vertical.certification_file) return null
+  const draft = { program: program.id, service_class: cls.id, decision_date: today }
+  // Once to learn how long it could run, then as a decision running that long would be checked.
+  const first = checkRequirements(vertical, program, file, draft, designations)
+  const check = checkRequirements(vertical, program, file, { ...draft, expires_on: first.latest_expiry }, designations)
+  const owed = retrainingIndicated(vertical, program, file, today)
+  const label = (kind: string) => vertical.certification_file?.evidence_kinds[kind] ?? kind
+  const retraining = owed
+    ? `${label(owed.trigger.kind)} on ${owed.trigger.event_date}, and since then no ${missingWords(owed.missing).toLowerCase()} (${program.retraining!.authority})`
+    : null
+  return {
+    program_title: program.title,
+    class_title: cls.title,
+    ready: !check.problems.length && !owed,
+    problems: check.problems,
+    relied_on: check.relied_on.map((id) => file.evidence.find((e) => e.id === id)!).filter(Boolean),
+    latest_expiry: check.latest_expiry,
+    retraining,
+    no_requirements: program.requirements.length === 0,
+  }
+}
