@@ -115,17 +115,18 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
   const evidence = (e: Record<string, unknown>) => held.recordEvidence(db, p, { ...signed, result: 'pass', summary: 'On the record.', ...e } as Parameters<typeof held.recordEvidence>[2])
   const decide = (x: Record<string, unknown>) => held.recordDecision(db, p, { ...signed, decision: 'certified', ...x } as Parameters<typeof held.recordDecision>[2])
 
-  const operator = async (number: string, type: string, make: string, model: string, configuration: string, until: string) => {
+  const operator = async (number: string, type: string, make: string, model: string, configuration: string, until: string, evaluated = d(-212)) => {
     const o = { worker_number: number, program: 'crane_operator' }
     await evidence({ ...o, kind: 'training', event_date: d(-220), conducted_by: 'Sam Trainer', summary: 'Classroom and seat time.' })
     await evidence({ ...o, kind: 'power_line_training', event_date: d(-219), conducted_by: 'Sam Trainer', summary: 'Power line safety.' })
     await evidence({ ...o, kind: 'crane_certification', event_date: d(-215), valid_until: until, details: { issuer: 'Example Crane Certification Board', number: `ECCB-${number.slice(2)}0`, type } })
-    await evidence({ ...o, kind: 'operator_evaluation', event_date: d(-212), conducted_by: 'Lee Evaluator', details: { type, make, model, configuration } })
+    await evidence({ ...o, kind: 'operator_evaluation', event_date: evaluated, conducted_by: 'Lee Evaluator', details: { type, make, model, configuration } })
     await decide({ ...o, service_class: type, decision_date: d(-210), expires_on: until })
   }
   await operator('E-201', 'tower_crane', 'Example Towers', 'HT-180', '60 m jib, free-standing', d(1500))
   await operator('E-206', 'telescopic_swing_cab', 'Example Cranes', 'TS-40', '110 ft main boom, full counterweight', d(1400))
-  await operator('E-207', 'telescopic_swing_cab', 'Example Cranes', 'TS-60', '127 ft main boom, full counterweight', d(1300))
+  // Evaluated three years and five days ago: the board says the evaluation is past due.
+  await operator('E-207', 'telescopic_swing_cab', 'Example Cranes', 'TS-60', '127 ft main boom, full counterweight', d(1300), d(-1100))
   await operator('E-209', 'lattice_boom_crawler', 'Example Cranes', 'LC-150', '160 ft boom, no jib', d(21))
 
   // The A/D director, certified for tower cranes.

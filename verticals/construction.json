@@ -1209,7 +1209,12 @@
             "evaluation"
           ],
           "authority": "29 CFR 1910.178(l)(2) and (l)(6)",
-          "new_for_recertification": true
+          "new_for_recertification": true,
+          "refresh": {
+            "every_days": 1095,
+            "authority": "29 CFR 1910.178(l)(4)(iii): at least once every three years",
+            "stops": true
+          }
         }
       ],
       "retraining": {
@@ -1341,7 +1346,11 @@
           ],
           "authority": "29 CFR 1926.1427",
           "same_class": true,
-          "new_for_recertification": true
+          "new_for_recertification": true,
+          "refresh": {
+            "every_days": 1095,
+            "authority": "Company procedure: the interval is the company's; 29 CFR 1926.1427 leaves it to the employer"
+          }
         },
         {
           "label": "crane operator training",
@@ -1454,6 +1463,10 @@
           "authority": "29 CFR 1926.1401, qualified person",
           "same_class": true,
           "new_for_recertification": {
+            "authority": "Company procedure"
+          },
+          "refresh": {
+            "every_days": 1095,
             "authority": "Company procedure"
           }
         },
@@ -1599,6 +1612,10 @@
           "same_class": true,
           "new_for_recertification": {
             "authority": "Company procedure"
+          },
+          "refresh": {
+            "every_days": 1095,
+            "authority": "Company procedure"
           }
         }
       ],
@@ -1713,6 +1730,10 @@
           "same_class": true,
           "new_for_recertification": {
             "authority": "Company procedure; 29 CFR 1926.1428 requires a new assessment where the person's conduct shows it is needed"
+          },
+          "refresh": {
+            "every_days": 1095,
+            "authority": "Company procedure"
           }
         }
       ],
@@ -1817,6 +1838,10 @@
           "conducted_by_designation": "fall_protection_trainer",
           "new_for_recertification": {
             "authority": "29 CFR 1926.503(c)"
+          },
+          "refresh": {
+            "every_days": 1095,
+            "authority": "Company procedure; 29 CFR 1926.503(c) also calls for retraining whenever there is reason to believe it is needed"
           }
         }
       ],

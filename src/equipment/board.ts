@@ -1,3 +1,4 @@
+import { type RefreshDue, refreshesDue, spanWords } from '../certification/requirements.ts'
 import { classStanding, programStandings, type ProgramStanding } from '../certification/standing.ts'
 import type { CertificationFile, EquipmentFile } from '../compliance/records.ts'
 import type { VerticalConfig } from '../config/schema.ts'
@@ -34,6 +35,11 @@ import { type EquipmentStanding, equipmentStanding, notCertified, typeOf } from 
  *   for want of a figure is what `set_up_as_planned.missing` says)
  *   note  worth knowing: a deficiency being watched; a person refused at a
  *         lift briefing; a corrective action coming due.
+ *
+ * A check a program has done again every so often (an operator's evaluation)
+ * is, for a person assigned today, a note as it comes due and a to-do once
+ * past due, or a stop where a rule and not only the company sets the
+ * interval. The board lists everyone's coming due or past due as well.
  *
  * The board advises nothing and clears nothing; it shows what the records say.
  */
@@ -111,12 +117,30 @@ export interface Expiring {
   days_left: number
 }
 
+/** A check due again, for one person under one program and class. */
+export interface RefreshRow extends RefreshDue {
+  worker_number: string
+  worker_name: string
+  program_title: string
+  class_title: string | null
+}
+
+/** What the board says of a check due again, after the person and crane. */
+export function refreshText(r: RefreshDue): string {
+  const every = `done again every ${spanWords(r.every_days)} (${r.authority})`
+  if (r.last_on === null) return `no ${r.label} is on file; it is ${every}`
+  if (r.days_left! < 0) return `the last ${r.label} on file is from ${r.last_on}, and was due again ${r.due_on}; it is ${every}`
+  return `the ${r.label} is due again ${r.days_left === 0 ? 'today' : `by ${r.due_on}`}; it is ${every}`
+}
+
 export interface Board {
   day: string
   authority: string
   items: BoardItem[]
   cranes: CraneRow[]
   expiring: Expiring[]
+  /** Checks due again within the warning window, or past due, for everyone active. */
+  refreshes: RefreshRow[]
   counts: Record<Level, number>
 }
 
@@ -250,6 +274,16 @@ export function morningBoard(
       else if (p.check.days_left !== null && p.check.days_left <= asg.expiring_within_days) {
         add('todo', number, a.worker_number, `${name}, ${p.role_title.toLowerCase()} on ${number}: the ${p.role_title.toLowerCase()} certification expires ${p.check.expires_on} (${p.check.days_left === 0 ? 'today' : `in ${p.check.days_left} day${p.check.days_left === 1 ? '' : 's'}`}).`)
       }
+      // The checks its program has done again every so often.
+      const program = vertical.certification_programs.find((x) => x.id === asg.roles.find((r) => r.id === a.role)?.program)
+      const person = people.get(a.worker_number)
+      if (!p.check.problem && program && person) {
+        for (const r of refreshesDue(vertical, program, person, p.check.service_class, day)) {
+          const past = r.days_left === null || r.days_left < 0
+          if (!past && r.days_left! > asg.expiring_within_days) continue
+          add(past ? (r.stops ? 'stop' : 'todo') : 'note', number, a.worker_number, `${name}, ${p.role_title.toLowerCase()} on ${number}: ${refreshText(r)}.`)
+        }
+      }
     }
 
     const mine = items.slice(first)
@@ -303,9 +337,30 @@ export function morningBoard(
   }
   expiring.sort((x, y) => x.days_left - y.days_left || x.worker_number.localeCompare(y.worker_number))
 
+  // Everyone's checks due again under those programs, while the certification stands.
+  const refreshes: RefreshRow[] = []
+  for (const f of files.people.filter((x) => x.worker.active)) {
+    for (const program of programs) {
+      for (const s of programStandings(f, program, day, [], program.title)) {
+        if (s.standing !== 'current' || s.out_of_service_since) continue
+        for (const r of refreshesDue(vertical, program, f, s.service_class, day)) {
+          if (r.days_left !== null && r.days_left > asg.expiring_within_days) continue
+          refreshes.push({
+            ...r,
+            worker_number: f.worker.number,
+            worker_name: f.worker.name,
+            program_title: program.title,
+            class_title: program.service_classes.find((c) => c.id === s.service_class)?.title ?? s.service_class,
+          })
+        }
+      }
+    }
+  }
+  refreshes.sort((x, y) => (x.days_left ?? -Infinity) - (y.days_left ?? -Infinity) || x.worker_number.localeCompare(y.worker_number))
+
   items.sort((x, y) => LEVEL_ORDER[x.level] - LEVEL_ORDER[y.level])
   cranes.sort((x, y) => (x.level === 'ok' ? 3 : LEVEL_ORDER[x.level]) - (y.level === 'ok' ? 3 : LEVEL_ORDER[y.level]) || x.number.localeCompare(y.number))
   const counts = { stop: 0, todo: 0, note: 0 }
   for (const i of items) counts[i.level]++
-  return { day, authority: asg.authority, items, cranes, expiring, counts }
+  return { day, authority: asg.authority, items, cranes, expiring, refreshes, counts }
 }

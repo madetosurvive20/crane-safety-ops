@@ -2,6 +2,7 @@ import type { CertificationFile } from '../compliance/records.ts'
 import type { Assignment, Board, CraneRow, Level } from '../equipment/board.ts'
 import { WIND_SOURCE_TITLES } from '../equipment/field.ts'
 import { printDay, printTime } from '../export/dates.ts'
+import { spanWords } from '../certification/requirements.ts'
 import type { Account } from './accounts.ts'
 
 /**
@@ -206,6 +207,14 @@ export function boardPage(f: Frame, b: Board): string {
         .map((e) => `<tr><td>${esc(e.worker_name)} <span class="muted">${esc(e.worker_number)}</span></td><td>${esc(e.program_title)}${e.class_title ? `, ${esc(e.class_title)}` : ''}</td><td>${esc(day(e.expires_on))}<br><span class="muted">${e.days_left} day${e.days_left === 1 ? '' : 's'}</span></td></tr>`)
         .join('')}</tbody></table></section>`
     : ''
+  const refreshes = b.refreshes.length
+    ? `<section class="card"><h2>Checks due again</h2><p class="muted">A certification stands on checks the company does again every so often: an operator's evaluation, a practical test. These are due within 30 days, or past due.</p><table><thead><tr><th>Person</th><th>Certification</th><th>Check</th><th>Last</th><th>Due again</th></tr></thead><tbody>${b.refreshes
+        .map((r) => {
+          const past = r.days_left === null || r.days_left < 0
+          return `<tr><td>${esc(r.worker_name)} <span class="muted">${esc(r.worker_number)}</span></td><td>${esc(r.program_title)}${r.class_title ? `, ${esc(r.class_title)}` : ''}</td><td>${esc(r.label.charAt(0).toUpperCase() + r.label.slice(1))}<br><span class="muted">every ${esc(spanWords(r.every_days))}: ${esc(r.authority)}</span></td><td>${r.last_on ? esc(day(r.last_on)) : 'None on file'}</td><td class="${past ? 'bad-text' : ''}">${r.due_on ? esc(day(r.due_on)) : '—'}<br><span class="muted">${r.days_left === null ? 'none on file' : r.days_left < 0 ? `${-r.days_left} day${r.days_left === -1 ? '' : 's'} past` : r.days_left === 0 ? 'today' : `${r.days_left} day${r.days_left === 1 ? '' : 's'}`}</span></td></tr>`
+        })
+        .join('')}</tbody></table></section>`
+    : ''
   return layout(
     f,
     `<div class="title-row"><h1>Morning board</h1>${dayPicker('/board', b.day)}</div>
@@ -217,6 +226,7 @@ ${group('note', 'Worth knowing')}
 <h2 class="section">Cranes</h2>
 <div class="cranes">${b.cranes.map((c) => craneCard(c, f.time_zone)).join('')}</div>
 ${expiring}
+${refreshes}
 <p class="basis">Checked against the company's records and ${esc(b.authority)}. The board shows what the records say on ${esc(day(b.day))}; it does not replace the shift inspection or the operator's and the lift supervisor's judgement.</p>`,
   )
 }

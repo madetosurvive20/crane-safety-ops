@@ -29,14 +29,39 @@ stand that morning. Lines are grouped, most serious first:
 
 | Group | What puts a line there |
 |---|---|
-| **Stop**: not to work until put right | A tag on a crane. Wind at or over the crane's limit. An open hazard on a crane. A monthly or annual inspection overdue or never recorded. A crane assigned today that is not to be used. A person assigned to a role they are not certified for, on that type of crane, that day: expired, suspended, stopped from service, or owing retraining. |
-| **To do** | Today's shift inspection is not yet recorded for a crane that is assigned. An inspection is due within 7 days. An assigned person's certification expires within 30 days. Wind at 80% or more of the limit, or a reading for a crane with no limit on record. No lift briefing yet today at a crane that is assigned and in service, or an assigned person who has not signed in to it. A corrective action with no owner, or past its due date. |
-| **Worth knowing** | A deficiency being watched from one inspection to the next. A sign-in to a lift briefing that was refused. A corrective action due within 3 days. |
+| **Stop**: not to work until put right | A tag on a crane. Wind at or over the crane's limit. An open hazard on a crane. A monthly or annual inspection overdue or never recorded. A crane assigned today that is not to be used. A person assigned to a role they are not certified for, on that type of crane, that day: expired, suspended, stopped from service, or owing retraining. A check a certification rests on that is past the interval a rule sets for doing it again (the forklift evaluation, every three years). |
+| **To do** | Today's shift inspection is not yet recorded for a crane that is assigned. An inspection is due within 7 days. An assigned person's certification expires within 30 days. Wind at 80% or more of the limit, or a reading for a crane with no limit on record. No lift briefing yet today at a crane that is assigned and in service, or an assigned person who has not signed in to it. A corrective action with no owner, or past its due date. A check a certification rests on (the evaluation, practical test or training) that is past the interval the company set for doing it again, or not on file at all. |
+| **Worth knowing** | A deficiency being watched from one inspection to the next. A sign-in to a lift briefing that was refused. A corrective action due within 3 days. A check due again within 30 days. |
 
 Below that are cards for each crane: in service, not to be used, or down in the yard; up or
 down for cranes that are erected; the shift, monthly and annual inspections; open and watched
 deficiencies; and each assigned person with a ✓ or ✕ and the reason. After the cards comes a
-list of everyone whose certification for a crane role runs out within 30 days.
+list of everyone whose certification for a crane role runs out within 30 days, and a list
+headed **Checks due again**: everyone assigned to a crane role whose certification is current
+but rests on a check that is due within 30 days or already past due, with the date it was last
+done, the date it was due, and the rule for how often.
+
+**How often each check is done again.** A certification can be current, by its end date, on an
+evaluation that is years old. Each program's configuration (`refresh` on a requirement in
+`verticals/construction.json`) says how often the check it rests on is done again and on what
+authority:
+
+| Program | Check | Every | Authority | Past due is |
+|---|---|---|---|---|
+| Powered industrial truck operator | Evaluation in the workplace | 3 years | 29 CFR 1910.178(l)(4)(iii) | Stop |
+| Crane operator | Employer's evaluation on the type | 3 years | Company procedure (1926.1427 leaves the interval to the employer) | To do |
+| Qualified rigger | Practical demonstration | 3 years | Company procedure | To do |
+| A/D director | Assessment to direct the work | 3 years | Company procedure | To do |
+| Signal person | Practical test | 3 years | Company procedure | To do |
+| Fall protection | Training | 3 years | Company procedure (1926.503(c) also calls for retraining whenever there is reason to believe it is needed) | To do |
+
+The intervals marked company procedure are the company's to set: change `every_days` in the
+configuration. Set `stops: true` where the company wants a past-due check to stop the person
+from working, not just flag it. The board counts only passing checks of the right kind, on the
+same type of crane where the program asks for that; a certification carried forward from a
+paper file with no check on file is flagged as having none on file ("no evaluation by the
+employer on this type of crane is on file"). The rule is
+`refreshesDue` in `src/certification/requirements.ts`.
 
 The board is `src/equipment/board.ts`. It reuses the crane and certification rules already in
 `src/equipment/records.ts` and `src/certification/standing.ts`.

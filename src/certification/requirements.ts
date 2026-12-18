@@ -1,5 +1,6 @@
 import type { CertificationProgram, VerticalConfig } from '../config/schema.ts'
 import { type CertificationFile, type Designation, inForce } from '../compliance/records.ts'
+import { addDays, daysBetween } from '../export/dates.ts'
 import { type Evidence, evidenceOrder } from './standing.ts'
 
 /**
@@ -164,6 +165,54 @@ export function checkRequirements(vertical: VerticalConfig, program: Certificati
     else if (d.expires_on > latest) problems.push(`the decision runs to ${d.expires_on}, past ${latest}, when what it relies on runs out`)
   }
   return { relied_on: relied, latest_expiry: latest, problems }
+}
+
+export interface RefreshDue {
+  /** The requirement, as the program words it: "evaluation by the employer on this type of crane". */
+  label: string
+  /** The newest passing evidence meeting it, on or before the day; null when there is none. */
+  last_on: string | null
+  /** The day it is to be done again by; null when there is none on file. */
+  due_on: string | null
+  /** Days from the day to `due_on`, below zero once past; null when there is none on file. */
+  days_left: number | null
+  every_days: number
+  authority: string
+  stops: boolean
+}
+
+/**
+ * For each requirement of the program that is done again every so often, the
+ * newest passing evidence meeting it, for the class where the requirement is
+ * for one, and when it is due again. What it reports, the board says; it
+ * decides nothing.
+ */
+export function refreshesDue(vertical: VerticalConfig, program: CertificationProgram, file: CertificationFile, serviceClass: string | null, day: string): RefreshDue[] {
+  const wording = vertical.certification_file
+  if (!wording) return []
+  return program.requirements
+    .filter((r) => r.refresh)
+    .map((r) => {
+      const last = newest(
+        file.evidence.filter(
+          (e) =>
+            r.any_of.includes(e.kind) &&
+            (e.program === null || e.program === program.id) &&
+            e.result === 'pass' &&
+            e.event_date <= day &&
+            (!r.same_class || !serviceClass || e.details[classField(wording.evidence_details[e.kind]) ?? ''] === serviceClass),
+        ),
+      )
+      const due = last ? addDays(last.event_date, r.refresh!.every_days) : null
+      return { label: r.label, last_on: last?.event_date ?? null, due_on: due, days_left: due ? daysBetween(day, due) : null, every_days: r.refresh!.every_days, authority: r.refresh!.authority, stops: r.refresh!.stops }
+    })
+}
+
+/** "3 years", "18 months", "90 days". */
+export function spanWords(days: number): string {
+  if (days % 365 === 0) return days === 365 ? 'year' : `${days / 365} years`
+  if (days % 30 === 0) return days === 30 ? 'month' : `${days / 30} months`
+  return `${days} days`
 }
 
 /** Where the rule that a requirement is met anew comes from, where it names a source of its own. */

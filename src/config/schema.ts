@@ -371,6 +371,13 @@ const CertificationProgram = z.strictObject({
          * again. Where this comes from, if not the program's authority.
          */
         new_for_recertification: z.union([z.literal(true), z.strictObject({ authority: text })]).optional(),
+        /**
+         * How often the evidence meeting this is done again while a certification
+         * stands: the board says so as it comes due, and once it is past due.
+         * `stops`: past due, a person assigned that day is a stop on the board, not
+         * a to-do (where a rule, not only the company, sets the interval).
+         */
+        refresh: z.strictObject({ every_days: z.number().int().min(30).max(3650), authority: text, stops: z.boolean().default(false) }).optional(),
       }),
     )
     .default([]),
