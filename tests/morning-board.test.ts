@@ -34,13 +34,13 @@ describe('the morning board', () => {
   it('lists every check due again or past due, with when it was last done and the rule for how often', async () => {
     const board = await loadBoard(db, p, DAY)
     expect(board.refreshes.map((r) => [r.worker_number, r.program_title, r.class_title, r.label, r.last_on, r.due_on, r.days_left, r.every_days])).toEqual([
-      ['E-207', 'Crane operator', 'Telescopic boom crane, swing cab', 'evaluation by the employer on this type of crane', '2023-12-13', '2026-12-12', -5, 1095],
+      ['E-207', 'Crane operator', 'Telescopic boom crane, swing cab', 'evaluation by the employer on this type of crane', '2023-12-25', '2026-12-24', 7, 1095],
     ])
   })
 
   it('puts what stops work first, then what is to be done, then what is worth knowing, each with the rule it comes from', async () => {
     const board = await loadBoard(db, p, DAY)
-    expect(board.counts).toEqual({ stop: 4, todo: 9, note: 4 })
+    expect(board.counts).toEqual({ stop: 4, todo: 8, note: 5 })
     expect(board.items.map((i) => `${i.level}: ${i.text}`)).toEqual([
       'stop: LC-150: Tagged out of service Dec 16, 2026, 03:30 PM CST by Jesse Operator: "Boom hoist rope: broken wires at the drum end." (tag at Cab door and boom hoist drum). Only a person designated to take tags off may remove it (29 CFR 1926.1417(f)).',
       'stop: Casey Rigger (E-208) is assigned as rigger on MC-204 and cannot work as one today: stopped from Qualified rigger service since 2026-12-16.',
@@ -52,12 +52,12 @@ describe('the morning board', () => {
       'todo: MC-204: no shift inspection on record today; it is made before the crane is used (29 CFR 1926.1412(d)).',
       'todo: MC-204: corrective action raised 2026-12-17 by Casey Rigger has no owner yet: "Two of the tag lines in the Riverside gang box are frayed".',
       'todo: MC-310: corrective action overdue 1 day (due 2026-12-16, owner Jesse Operator): "Hydraulic hose weeping at the boom hoist cylinder fitting".',
-      "todo: Riley Operator (E-207), operator on MC-310: the last evaluation by the employer on this type of crane on file is from 2023-12-13, and was due again 2026-12-12; it is done again every 3 years (Company procedure: the interval is the company's; 29 CFR 1926.1427 leaves it to the employer).",
       "todo: Drew Signal (E-203), signal person on TC-1, has not signed in to today's lift briefing.",
       'todo: Drew Signal (E-203), signal person on TC-1: the signal person certification expires 2026-12-29 (in 12 days).',
       'note: LC-150: corrective action due in 2 days (owner Pat Inspector): "Boom hoist rope has broken wires at the drum end".',
       'note: MC-204: critical lift today ("Rooftop air handling unit 1, set on its curb" at Riverside Rooftop Unit Lift, 79.9% of the chart), planned by Lou Competent and approved by Sam Supervisor.',
       'note: MC-204: a sign-in to the lift briefing was refused: Casey Rigger cannot work as rigger on MC-204 today: stopped from Qualified rigger service since 2026-12-16.',
+      "note: Riley Operator (E-207), operator on MC-310: the evaluation by the employer on this type of crane is due again by 2026-12-24; it is done again every 3 years (Company procedure: the interval is the company's; 29 CFR 1926.1427 leaves it to the employer). After 2026-12-24 Riley Operator cannot be assigned as operator until it is done again.",
       'note: TC-1: 1 deficiency is being watched on this crane.',
     ])
     // The cranes in the same order: what stops work first, then by number.
@@ -164,6 +164,36 @@ describe('a crane assignment', () => {
     } finally {
       await db.exec('reset role')
     }
+  })
+})
+
+describe('an evaluation past the interval the company set', () => {
+  const operator = (work_date: string) => assignCrane(db, p, { ...by, work_date, equipment_number: 'MC-204', worker_number: 'E-207', role: 'operator' })
+  it('stops the operator: he may be assigned through the day it is due, not after, until he is evaluated again', async () => {
+    const before = await count(db, 'crane_assignment')
+    expect(await refused(operator('2026-12-25'))).toBe(
+      "Riley Operator (E-207) cannot be assigned as operator on MC-204: the last evaluation by the employer on this type of crane on file is from 2023-12-25, and was due again 2026-12-24; it is done again every 3 years (Company procedure: the interval is the company's; 29 CFR 1926.1427 leaves it to the employer). Nothing was recorded.",
+    )
+    expect(await count(db, 'crane_assignment')).toBe(before)
+    await operator('2026-12-24')
+    // The list for the next day shows it past due, and that it stops work.
+    const late = await loadBoard(db, p, '2026-12-25')
+    expect(late.refreshes.find((r) => r.worker_number === 'E-207')).toMatchObject({ days_left: -1, stops: true })
+    // Evaluated again, on the same type of crane: assigned again.
+    await held.recordEvidence(db, p, {
+      attestation: 'I certify that this entry is true and that I made it.',
+      recorded_by: 'Sam Supervisor',
+      result: 'pass',
+      worker_number: 'E-207',
+      program: 'crane_operator',
+      kind: 'operator_evaluation',
+      event_date: '2026-12-26',
+      conducted_by: 'Lee Evaluator',
+      details: { type: 'telescopic_swing_cab', make: 'Example Cranes', model: 'TS-60', configuration: '127 ft main boom, full counterweight' },
+      summary: 'Set-up, load chart use, lifts at the yard.',
+    } as Parameters<typeof held.recordEvidence>[2])
+    await operator('2026-12-28')
+    expect((await loadBoard(db, p, '2026-12-28')).refreshes.find((r) => r.worker_number === 'E-207')).toBeUndefined()
   })
 })
 

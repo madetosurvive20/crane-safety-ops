@@ -23,7 +23,7 @@ describe('checks due again', () => {
       ev('operator_evaluation', '2026-02-01', { details: { type: 'lattice_crawler' } }),
     )
     const [r] = refreshesDue(p.vertical, program('crane_operator'), f, 'telescopic_swing_cab', '2026-12-18')
-    expect(r).toMatchObject({ last_on: '2024-01-10', due_on: '2027-01-09', days_left: 22, every_days: 1095, stops: false })
+    expect(r).toMatchObject({ last_on: '2024-01-10', due_on: '2027-01-09', days_left: 22, every_days: 1095, stops: true })
     expect(r!.authority).toMatch(/^Company procedure/)
   })
 

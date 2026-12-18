@@ -1349,7 +1349,8 @@
           "new_for_recertification": true,
           "refresh": {
             "every_days": 1095,
-            "authority": "Company procedure: the interval is the company's; 29 CFR 1926.1427 leaves it to the employer"
+            "authority": "Company procedure: the interval is the company's; 29 CFR 1926.1427 leaves it to the employer",
+            "stops": true
           }
         },
         {

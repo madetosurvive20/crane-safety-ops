@@ -125,8 +125,9 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
   }
   await operator('E-201', 'tower_crane', 'Example Towers', 'HT-180', '60 m jib, free-standing', d(1500))
   await operator('E-206', 'telescopic_swing_cab', 'Example Cranes', 'TS-40', '110 ft main boom, full counterweight', d(1400))
-  // Evaluated three years and five days ago: the board says the evaluation is past due.
-  await operator('E-207', 'telescopic_swing_cab', 'Example Cranes', 'TS-60', '127 ft main boom, full counterweight', d(1300), d(-1100))
+  // Evaluated a week short of three years ago: the board warns the evaluation is due again in 7 days.
+  // After that day the company's interval stops him: he cannot be assigned until he is evaluated again.
+  await operator('E-207', 'telescopic_swing_cab', 'Example Cranes', 'TS-60', '127 ft main boom, full counterweight', d(1300), d(-1088))
   await operator('E-209', 'lattice_boom_crawler', 'Example Cranes', 'LC-150', '160 ft boom, no jib', d(21))
 
   // The A/D director, certified for tower cranes.

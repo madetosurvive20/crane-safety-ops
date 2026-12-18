@@ -208,6 +208,22 @@ export function refreshesDue(vertical: VerticalConfig, program: CertificationPro
     })
 }
 
+/** What is said of a check due again: "the last evaluation … on file is from …, and was due again …; it is done again every 3 years (…)". */
+export function refreshText(r: RefreshDue): string {
+  const every = `done again every ${spanWords(r.every_days)} (${r.authority})`
+  if (r.last_on === null) return `no ${r.label} is on file; it is ${every}`
+  if (r.days_left! < 0) return `the last ${r.label} on file is from ${r.last_on}, and was due again ${r.due_on}; it is ${every}`
+  return `the ${r.label} is due again ${r.days_left === 0 ? 'today' : `by ${r.due_on}`}; it is ${every}`
+}
+
+/**
+ * A check past due, or never on file, whose interval stops the person from
+ * working until it is done again (`refresh.stops`), as of `day`; or nothing.
+ */
+export function refreshStops(vertical: VerticalConfig, program: CertificationProgram, file: CertificationFile, serviceClass: string | null, day: string): RefreshDue | null {
+  return refreshesDue(vertical, program, file, serviceClass, day).find((r) => r.stops && (r.days_left === null || r.days_left < 0)) ?? null
+}
+
 /** "3 years", "18 months", "90 days". */
 export function spanWords(days: number): string {
   if (days % 365 === 0) return days === 365 ? 'year' : `${days / 365} years`

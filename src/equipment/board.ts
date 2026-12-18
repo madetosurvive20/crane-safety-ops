@@ -1,4 +1,4 @@
-import { type RefreshDue, refreshesDue, spanWords } from '../certification/requirements.ts'
+import { type RefreshDue, refreshesDue, refreshText } from '../certification/requirements.ts'
 import { classStanding, programStandings, type ProgramStanding } from '../certification/standing.ts'
 import type { CertificationFile, EquipmentFile } from '../compliance/records.ts'
 import type { VerticalConfig } from '../config/schema.ts'
@@ -123,14 +123,6 @@ export interface RefreshRow extends RefreshDue {
   worker_name: string
   program_title: string
   class_title: string | null
-}
-
-/** What the board says of a check due again, after the person and crane. */
-export function refreshText(r: RefreshDue): string {
-  const every = `done again every ${spanWords(r.every_days)} (${r.authority})`
-  if (r.last_on === null) return `no ${r.label} is on file; it is ${every}`
-  if (r.days_left! < 0) return `the last ${r.label} on file is from ${r.last_on}, and was due again ${r.due_on}; it is ${every}`
-  return `the ${r.label} is due again ${r.days_left === 0 ? 'today' : `by ${r.due_on}`}; it is ${every}`
 }
 
 export interface Board {
@@ -281,7 +273,8 @@ export function morningBoard(
         for (const r of refreshesDue(vertical, program, person, p.check.service_class, day)) {
           const past = r.days_left === null || r.days_left < 0
           if (!past && r.days_left! > asg.expiring_within_days) continue
-          add(past ? (r.stops ? 'stop' : 'todo') : 'note', number, a.worker_number, `${name}, ${p.role_title.toLowerCase()} on ${number}: ${refreshText(r)}.`)
+          const after = !past && r.stops ? `. After ${r.due_on} ${a.worker_name} cannot be assigned as ${p.role_title.toLowerCase()} until it is done again` : ''
+          add(past ? (r.stops ? 'stop' : 'todo') : 'note', number, a.worker_number, `${name}, ${p.role_title.toLowerCase()} on ${number}: ${refreshText(r)}${after}.`)
         }
       }
     }

@@ -1,4 +1,4 @@
-import { retrainingIndicated } from '../certification/requirements.ts'
+import { refreshStops, refreshText, retrainingIndicated } from '../certification/requirements.ts'
 import { classStanding, programStandings } from '../certification/standing.ts'
 import type { CertificationFile, DeficiencyRef, Designation, EquipmentFile } from '../compliance/records.ts'
 import { inForce } from '../compliance/records.ts'
@@ -315,6 +315,9 @@ export function notCertified(vertical: VerticalConfig, person: CertificationFile
   if (standing.standing !== 'current') return `${what} is ${standing.standing} on ${day}`
   if (standing.out_of_service_since) return `stopped from ${program.title} service since ${standing.out_of_service_since}`
   if (retrainingIndicated(vertical, program, person, day)) return `to be retrained under ${program.title} before going on (${program.retraining!.authority})`
+  // A check the program has done again every so often, past due where its interval stops work.
+  const stale = refreshStops(vertical, program, person, serviceClass ?? standing.certified.service_class ?? null, day)
+  if (stale) return refreshText(stale)
   return null
 }
 
