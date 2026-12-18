@@ -15,9 +15,9 @@
  */
 'use strict'
 
-const SHELL_CACHE = 'crane-shell-v1'
+const SHELL_CACHE = 'crane-shell-v2'
 const FORM_CACHE = 'crane-forms-v1'
-const SHELL = ['/app.css', '/outbox', '/outbox.js', '/page.js']
+const SHELL = ['/app.css', '/outbox', '/outbox.js', '/page.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/apple-touch-icon.png']
 const KEPT = { '/tag': 'tag', '/wind': 'wind reading', '/inspect': 'inspection' }
 const FORM_PAGE = /^\/(tag|wind|inspect)$/
 const DB_NAME = 'crane-outbox'

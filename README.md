@@ -918,6 +918,23 @@ What the company should know:
 - **Without scripts nothing changes.** A browser with scripts off, or one too old for the
   helper, sends each form straight away as before, and needs signal.
 
+On the home screen:
+
+- **The app installs like any other.** It has a manifest and an icon, with shortcuts to *Tag
+  out*, *Log wind* and the *Outbox*. On Android the Outbox offers *Put the app on the home
+  screen*. On an iPhone it gives the steps: in Safari, *Share*, then *Add to Home Screen*. The
+  home-screen app on an iPhone does not share Safari's sign-in, so sign in again there and use
+  that app from then on.
+- **iPhones do not send in the background.** Safari has no background sync. On an iPhone, kept
+  entries go out when the app is opened, or comes back on screen, with signal. Android sends
+  them by itself, even with the app closed. The Outbox says which kind of phone it is on.
+- **A phone can clear what it keeps.** A browser may clear its storage when the phone runs
+  short of space. Safari also clears it after 7 days of use without the site being opened. The
+  home-screen app is exempt from that 7-day rule. The app asks the phone to keep what it holds
+  (persistent storage) and the Outbox says in red when the phone has not agreed. That is one
+  more reason to send kept entries as soon as there is signal, and why the app refuses anything
+  kept more than 7 days.
+
 ### The app
 
 The app is a small web server with pages built on the server. It works on a phone with no
@@ -1136,8 +1153,10 @@ Not built yet, in the order I would suggest:
    a monthly restore drill into a scratch database, and the services the reminders go by
    (a mail provider sending from the company's domain with SPF, DKIM and DMARC, and a Twilio
    number registered for A2P 10DLC).
-2. **Try the no-signal forms on real phones.** They are tested in Chromium with the network
-   switched off. iPhones do not send in the background (Safari has no background sync), so
-   there the phone sends when the app is next opened with signal. Check both, on the phones
-   the crews carry, before relying on them. Then add an install icon (a web app manifest) so
-   the app opens from the home screen.
+2. **Try the no-signal forms on real phones.** They are tested in Chromium, with phone sizes
+   and the network switched off, and Chromium reports the app installable. Before relying on
+   them, go through the same steps on the phones the crews carry: an iPhone (Safari, then the
+   app on the home screen) and an Android phone. Save a tag, a wind reading and an inspection
+   with flight mode on, then turn it off and check that each reaches the crane page marked
+   as sent late. This needs the app on a host with HTTPS (item 1): a browser runs the helper
+   only for a site served over HTTPS.

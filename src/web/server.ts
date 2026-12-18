@@ -38,6 +38,18 @@ import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPa
 
 /** The phone's helper for working with no signal (src/web/phone), served as written. */
 const PHONE = Object.fromEntries(['sw.js', 'page.js', 'outbox.js'].map((f) => [`/${f}`, readFileSync(new URL(`./phone/${f}`, import.meta.url), 'utf8')]))
+/** What a phone needs to put the app on its home screen: the manifest and the icons. */
+const INSTALL: Record<string, { body: Buffer; type: string }> = Object.fromEntries(
+  (
+    [
+      ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
+      ['icon.svg', 'image/svg+xml'],
+      ['icon-192.png', 'image/png'],
+      ['icon-512.png', 'image/png'],
+      ['apple-touch-icon.png', 'image/png'],
+    ] as const
+  ).map(([f, type]) => [`/${f}`, { body: readFileSync(new URL(`./phone/${f}`, import.meta.url)), type }]),
+)
 /** The forms a phone can keep and send later. */
 const KEPT_FORMS = new Set(['/tag', '/wind', '/inspect'])
 const wantsJson = (req: IncomingMessage) => (req.headers.accept ?? '').includes('application/json')
@@ -157,6 +169,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     const method = req.method ?? 'GET'
 
     if (method === 'GET' && path === '/app.css') return send(res, 200, CSS, 'text/css; charset=utf-8')
+    if (method === 'GET' && INSTALL[path]) return send(res, 200, INSTALL[path]!.body, INSTALL[path]!.type, { 'Cache-Control': 'public, max-age=86400' })
     if (method === 'GET' && PHONE[path]) return send(res, 200, PHONE[path]!, 'text/javascript; charset=utf-8', { 'Cache-Control': 'no-cache' })
     if (method === 'GET' && path === '/outbox') return send(res, 200, outboxPage(frame(null, null, 'Outbox')))
     if (method === 'GET' && path === '/health') {

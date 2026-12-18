@@ -292,3 +292,39 @@ describe('the phone’s helper', () => {
     }
   })
 })
+
+describe('putting the app on the home screen', () => {
+  const pngSize = (b: Uint8Array) => {
+    const v = new DataView(b.buffer, b.byteOffset)
+    return [v.getUint32(16), v.getUint32(20)]
+  }
+
+  it('has a manifest and icons, served without signing in', async () => {
+    const res = await fetch(base + '/manifest.webmanifest')
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toBe('application/manifest+json; charset=utf-8')
+    const m = (await res.json()) as { start_url: string; scope: string; display: string; icons: { src: string; sizes: string; type: string; purpose: string }[]; shortcuts: { url: string }[] }
+    expect(m).toMatchObject({ start_url: '/', scope: '/', display: 'standalone' })
+    expect(m.shortcuts.map((s) => s.url)).toEqual(['/tag', '/wind', '/outbox'])
+    for (const icon of m.icons) {
+      const file = await fetch(base + icon.src)
+      expect(file.status).toBe(200)
+      expect(file.headers.get('content-type')).toBe(icon.type)
+      if (icon.type === 'image/png') expect(pngSize(new Uint8Array(await file.arrayBuffer())).join('x')).toBe(icon.sizes)
+    }
+    expect(m.icons.some((i) => i.purpose === 'maskable' && i.sizes === '512x512')).toBe(true)
+    const touch = new Uint8Array(await (await fetch(base + '/apple-touch-icon.png')).arrayBuffer())
+    expect(pngSize(touch)).toEqual([180, 180])
+    expect(res.headers.get('content-security-policy')).toContain("manifest-src 'self'")
+  })
+
+  it('is named on every page, the sign-in page too', async () => {
+    const pat = await signIn('pat')
+    for (const [path, cookie] of [['/login', ''], ['/board', pat.cookie], ['/outbox', '']] as const) {
+      const html = await (await fetch(base + path, { headers: cookie ? { cookie } : {} })).text()
+      expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">')
+      expect(html).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">')
+      expect(html).toContain('<meta name="theme-color" content="#141a22">')
+    }
+  })
+})

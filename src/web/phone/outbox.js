@@ -10,6 +10,22 @@
     return
   }
   navigator.serviceWorker.register('/sw.js').catch(() => {})
+
+  // Putting the app on the home screen: the browser's own offer where it makes one (Android), the steps where it does not (iPhone).
+  let offer = null
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault()
+    offer = e
+    render()
+  })
+  window.addEventListener('appinstalled', () => {
+    offer = null
+    render()
+  })
+  const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+  const iphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const persisted = async () => (navigator.storage && navigator.storage.persisted ? navigator.storage.persisted() : false)
+
   const read = () =>
     new Promise((resolve) => {
       const req = indexedDB.open('crane-outbox', 1)
@@ -37,7 +53,7 @@
   const STATE = { waiting: ['Waiting for signal', 'note'], signin: ['Sign in to send it', 'todo'], other: ['Someone else’s', 'note'], refused: ['Refused', 'stop'] }
 
   async function render() {
-    const { entries, sent } = await read()
+    const [{ entries, sent }, keepsIt] = await Promise.all([read(), persisted()])
     root.textContent = ''
     const kept = el('section', { class: 'card' }, el('h2', {}, 'Kept on this phone'))
     if (!entries.length) kept.append(el('p', { class: 'muted' }, 'Nothing is waiting to be sent.'))
@@ -71,6 +87,7 @@
     const said = el('p', { class: 'muted', role: 'status' })
     keep.addEventListener('click', async () => {
       said.textContent = 'Keeping the forms…'
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})
       try {
         const res = await fetch('/outbox/token', { headers: { Accept: 'application/json' }, redirect: 'manual' })
         if (res.status !== 200) return void (said.textContent = 'Sign in first, with signal.')
@@ -81,6 +98,55 @@
     })
     ready.append(keep, said)
     root.append(ready)
+
+    // What this phone does on its own, and what the person has to do.
+    const phone = el('section', { class: 'card', id: 'this-phone' }, el('h2', {}, 'This phone'))
+    const facts = el('ul', { class: 'list' })
+    if (standalone()) facts.append(el('li', {}, 'Opened from the home screen.'))
+    else if (offer) {
+      const add = el('button', { type: 'button' }, 'Put the app on the home screen')
+      add.addEventListener('click', async () => {
+        offer.prompt()
+        await offer.userChoice.catch(() => null)
+        offer = null
+        render()
+      })
+      facts.append(el('li', {}, 'The app can go on the home screen, and open from there like any other. ', add))
+    } else if (iphone())
+      facts.append(
+        el('li', {}, 'To put the app on the home screen: in Safari, press Share, then Add to Home Screen. Sign in again in the app it adds: it does not share Safari’s sign-in. Use that app from then on.'),
+      )
+    else facts.append(el('li', {}, 'To put the app on the home screen, use the browser’s menu: Install app, or Add to Home screen.'))
+
+    if (keepsIt) facts.append(el('li', {}, 'This phone keeps what is kept here until it is sent.'))
+    else {
+      const ask = el('button', { type: 'button' }, 'Ask this phone to keep them')
+      ask.addEventListener('click', async () => {
+        if (navigator.storage && navigator.storage.persist) await navigator.storage.persist().catch(() => false)
+        render()
+      })
+      facts.append(
+        el(
+          'li',
+          { class: 'bad-text' },
+          iphone()
+            ? 'This phone may clear what is kept here if it runs short of space, and Safari clears it after 7 days of use without opening the app. The app on the home screen is not cleared that way. Send what is kept as soon as there is signal. '
+            : 'This phone may clear what is kept here if it runs short of space. Send what is kept as soon as there is signal. ',
+          navigator.storage && navigator.storage.persist ? ask : null,
+        ),
+      )
+    }
+    facts.append(
+      el(
+        'li',
+        {},
+        'SyncManager' in window
+          ? 'What is kept is sent by itself when there is signal, even with the app closed, while you are signed in.'
+          : 'This phone does not send in the background. Open the app when there is signal: it sends what is kept as it opens.',
+      ),
+    )
+    phone.append(facts)
+    root.append(phone)
 
     if (sent.length) {
       const done = el('section', { class: 'card' }, el('h2', {}, 'Sent'))

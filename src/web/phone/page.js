@@ -29,6 +29,8 @@
     const items = await waiting()
     if (!note) return
     if (!items.length) return void (note.hidden = true)
+    // Ask the phone not to clear its storage while something is kept in it. It may say no; the Outbox says so.
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {})
     const refused = items.filter((i) => i.state === 'refused').length
     note.hidden = false
     note.className = `alert ${refused ? 'stop' : 'warn'}`
@@ -45,6 +47,13 @@
     if (e.data && e.data.outbox) show()
   })
   window.addEventListener('online', send)
+  // A phone that does not send in the background (an iPhone has no background sync) sends when the app is opened or comes back on screen.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && navigator.onLine) send()
+  })
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted && navigator.onLine) send()
+  })
   show()
   if (navigator.onLine) send()
 

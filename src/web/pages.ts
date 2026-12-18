@@ -51,6 +51,14 @@ export function layout(f: Frame, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(f.title)} · ${esc(f.product)}</title>
 <link rel="stylesheet" href="/app.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#141a22">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Cranes">
 </head>
 <body>
 <header class="top">
@@ -97,6 +105,14 @@ export function loginPage(f: Frame, o: { company?: string; username?: string; er
 <meta name="color-scheme" content="dark">
 <title>Sign in · ${esc(f.product)}</title>
 <link rel="stylesheet" href="/app.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#141a22">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Cranes">
 </head>
 <body class="login">
 <main class="login-main">
