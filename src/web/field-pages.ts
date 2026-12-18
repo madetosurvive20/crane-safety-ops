@@ -6,6 +6,7 @@ import type { Deficiency } from '../equipment/records.ts'
 import { itemLabel, kindOf } from '../equipment/records.ts'
 import { printTime } from '../export/dates.ts'
 import type { PhotoInfo } from '../db/field.ts'
+import type { LateEntry } from '../db/entries.ts'
 import { type Frame, craneCard, craneStatus, day, esc, layout } from './pages.ts'
 
 /**
@@ -93,6 +94,24 @@ export interface CraneView extends Notice {
   canPrint?: boolean
   /** The set-up and device sections, for a crane that has them. */
   extra?: string
+  /** Records taken on a phone with no signal and sent later, by record id. */
+  late?: Map<string, LateEntry>
+}
+
+/** How far apart two clocks were, in words. */
+const clockWords = (seconds: number) => {
+  const m = Math.round(Math.abs(seconds) / 60)
+  return m < 120 ? `${m} minute${m === 1 ? '' : 's'}` : `${Math.round(m / 60)} hours`
+}
+
+/** The line under a record that was taken with no signal and reached the app later. */
+export function lateLine(e: LateEntry | undefined, time: (t: string) => string): string {
+  if (!e) return ''
+  const clock =
+    Math.abs(e.clock_off_seconds) > 120
+      ? ` The phone's clock was ${clockWords(e.clock_off_seconds)} ${e.clock_off_seconds > 0 ? 'ahead of' : 'behind'} the app's when it was sent (the phone said ${time(e.taken_at)}); the time shown is corrected for it.`
+      : ''
+  return `<br><span class="late">Taken on a phone with no signal at ${time(e.record_time)}; reached the app at ${time(e.received_at)}.${clock}</span>`
 }
 
 export function cranePage(f: Frame, o: CraneView): string {
@@ -100,9 +119,10 @@ export function cranePage(f: Frame, o: CraneView): string {
   const n = o.row.number
   const time = (t: string | null) => esc(printTime(t, tz))
   const photosOf = (where: (p: PhotoInfo) => boolean) => thumbs(o.photos.filter(where))
+  const late = (id: string) => lateLine(o.late?.get(id), (t) => time(t))
   const open = o.tags.filter((t) => !t.cleared)
   const tagItem = (t: Tag) => `<li>
-  <strong class="${t.cleared ? '' : 'bad-text'}">${t.cleared ? 'Taken off' : 'On'}</strong> · tagged ${time(t.tagged_at)} by ${esc(t.tagged_by)}${t.tag_location ? ` · tag at ${esc(t.tag_location)}` : ''}
+  <strong class="${t.cleared ? '' : 'bad-text'}">${t.cleared ? 'Taken off' : 'On'}</strong> · tagged ${time(t.tagged_at)} by ${esc(t.tagged_by)}${t.tag_location ? ` · tag at ${esc(t.tag_location)}` : ''}${late(t.id)}
   <br>${esc(t.reason)}
   ${photosOf((p) => p.tag_id === t.id)}
   ${t.cleared ? `<br><span class="muted">Taken off ${time(t.cleared.cleared_at)} by ${esc(t.cleared.cleared_by)}${t.cleared.cleared_by_title ? `, ${esc(t.cleared.cleared_by_title)}` : ''}: ${esc(t.cleared.what_was_done)}</span>` : ''}
@@ -132,7 +152,7 @@ ${open.length && !o.canClear ? '<p class="muted">A tag is taken off by a person 
 ${o.extra ?? ''}
 <section class="card"><h2>Wind</h2>
   <p>${limit ? `Limit <strong>${esc(limit.max_mph)} mph</strong> · ${esc(limit.source)} <span class="muted">(entered by ${esc(limit.recorded_by)})</span>` : '<span class="bad-text">No wind limit on record.</span>'}</p>
-  ${readings.length ? `<ul class="list">${readings.map((r) => `<li>${time(r.read_at)}: ${esc(r.speed_mph)} mph${r.gust_mph !== null ? `, gusts ${esc(r.gust_mph)}` : ''} · ${esc(WIND_SOURCE_TITLES[r.source])} · ${esc(r.recorded_by)}${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No readings today.</p>'}
+  ${readings.length ? `<ul class="list">${readings.map((r) => `<li>${time(r.read_at)}: ${esc(r.speed_mph)} mph${r.gust_mph !== null ? `, gusts ${esc(r.gust_mph)}` : ''} · ${esc(WIND_SOURCE_TITLES[r.source])} · ${esc(r.recorded_by)}${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ''}${late(r.id)}</li>`).join('')}</ul>` : '<p class="muted">No readings today.</p>'}
   ${
     o.canSetLimit
       ? `<form method="post" action="${craneHref(n)}/wind-limit" class="stack">${csrf(f)}<label>New limit, mph<input name="max_mph" inputmode="decimal" required></label><label>Where it comes from<input name="source" required placeholder="Manual or load chart, section or page"></label><button>Record the limit</button><p class="muted">A new limit replaces the one before it; both stay on record.</p></form>`
@@ -144,7 +164,7 @@ ${o.extra ?? ''}
         ? `<ul class="list">${inspections
             .map((i) => {
               const found = i.items.filter((a) => a.result === 'deficiency')
-              return `<li><strong>${esc(kindOf(o.cfg, i.kind)?.title ?? i.kind)}</strong> · ${esc(day(i.inspected_on))} · ${esc(i.inspected_by)}${found.length ? `<br><span class="bad-text">${found.map((a) => `${esc(itemLabel(o.cfg, i.kind, a.item))}${a.note ? `: ${esc(a.note)}` : ''}`).join('; ')}</span>` : ''}${i.summary ? `<br><span class="muted">${esc(i.summary)}</span>` : ''}${photosOf((p) => p.inspection_id === i.id)}</li>`
+              return `<li><strong>${esc(kindOf(o.cfg, i.kind)?.title ?? i.kind)}</strong> · ${esc(day(i.inspected_on))} · ${esc(i.inspected_by)}${found.length ? `<br><span class="bad-text">${found.map((a) => `${esc(itemLabel(o.cfg, i.kind, a.item))}${a.note ? `: ${esc(a.note)}` : ''}`).join('; ')}</span>` : ''}${late(i.id)}${i.summary ? `<br><span class="muted">${esc(i.summary)}</span>` : ''}${photosOf((p) => p.inspection_id === i.id)}</li>`
             })
             .join('')}</ul>`
         : '<p class="muted">No inspections on record.</p>'
@@ -225,6 +245,7 @@ ${o.notDesignated ? `<p class="alert stop">${esc(o.notDesignated)}</p>` : ''}
 ${alerts(o)}
 <form method="post" action="/inspect" enctype="multipart/form-data" class="stack">
   ${csrf(f)}
+  <input type="hidden" name="taken_by" value="${esc(f.account?.id ?? '')}">
   <input type="hidden" name="crane" value="${esc(o.crane.number)}"><input type="hidden" name="kind" value="${esc(k.id)}">
   <p>Inspected by <strong>${esc(o.inspector)}</strong> on <strong>${esc(day(o.today))}</strong></p>
   <label>Site<input name="site" value="${v(o, 'site')}"></label>
@@ -249,6 +270,7 @@ export function tagPage(f: Frame, o: Notice & { cranes: { number: string; status
 ${alerts(o)}
 <section class="card"><form method="post" action="/tag" enctype="multipart/form-data" class="stack">
   ${csrf(f)}
+  <input type="hidden" name="taken_by" value="${esc(f.account?.id ?? '')}">
   <label>Crane<select name="crane" required><option value="">Choose a crane</option>${o.cranes.map((c) => `<option value="${esc(c.number)}"${selected(o, 'crane', c.number)}>${esc(c.number)} · ${esc(c.status)}</option>`).join('')}</select></label>
   <label>Why it is stopped<textarea name="reason" required>${v(o, 'reason')}</textarea></label>
   <label>Where the tag is<input name="tag_location" value="${v(o, 'tag_location')}" placeholder="e.g. cab controls"></label>
@@ -275,6 +297,7 @@ export function windPage(f: Frame, o: Notice & { cranes: CraneRow[] }): string {
 ${alerts(o)}
 <section class="card"><form method="post" action="/wind" class="stack">
   ${csrf(f)}
+  <input type="hidden" name="taken_by" value="${esc(f.account?.id ?? '')}">
   <label>Crane<select name="crane" required><option value="">Choose a crane</option>${o.cranes.map((c) => `<option value="${esc(c.number)}"${selected(o, 'crane', c.number)}>${esc(c.number)}</option>`).join('')}</select></label>
   <label>Steady wind, mph<input name="speed_mph" inputmode="decimal" required value="${v(o, 'speed_mph')}"></label>
   <label>Gusts, mph <span class="muted">(if any)</span><input name="gust_mph" inputmode="decimal" value="${v(o, 'gust_mph')}"></label>

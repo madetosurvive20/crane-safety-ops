@@ -4,6 +4,7 @@ import { dateIn, startOfDay } from '../export/dates.ts'
 import type { Db } from './client.ts'
 import { loadEquipmentFiles } from './equipment.ts'
 import { asTenant, insert, loadDesignations, reading } from './held.ts'
+import { type EntryReceipt, keepReceipt } from './entries.ts'
 import { insertPhotos } from './photos.ts'
 
 /**
@@ -37,6 +38,8 @@ export interface TagDraft {
   now?: Date
   recorded_by: string
   photos?: PhotoDraft[]
+  /** How it reached the app, when a phone sent it with a reference of its own. */
+  entry?: EntryReceipt
 }
 
 /** Tags a crane out of service. Anyone may: it needs only a reason. */
@@ -59,6 +62,7 @@ export async function tagOut(db: Db, scope: Scope, d: TagDraft): Promise<string>
       recorded_by: d.recorded_by,
     })
     await insertPhotos(db, scope, equipmentId, { tag_id: id }, d.photos ?? [], d.recorded_by)
+    if (d.entry) await keepReceipt(db, scope, 'crane_tag', id, d.entry)
     return id
   })
 }
@@ -110,7 +114,7 @@ export async function setWindLimit(
 export async function logWind(
   db: Db,
   scope: Scope,
-  w: { equipment_number: string; read_at?: Date; speed_mph: number; gust_mph?: number; source: WindSource; note?: string; recorded_by: string; now?: Date },
+  w: { equipment_number: string; read_at?: Date; speed_mph: number; gust_mph?: number; source: WindSource; note?: string; recorded_by: string; now?: Date; entry?: EntryReceipt },
 ): Promise<string> {
   const problems: string[] = []
   if (!Number.isFinite(w.speed_mph) || w.speed_mph < 0 || w.speed_mph >= 250) problems.push('a wind speed is in miles per hour, 0 or more and under 250')
@@ -120,8 +124,8 @@ export async function logWind(
   if (w.read_at && w.read_at.getTime() > now.getTime() + 5 * 60_000) problems.push('a reading is not taken in the future')
   if (problems.length) refuse(problems)
   const equipmentId = await equipmentIdOf(db, scope, w.equipment_number)
-  return asTenant(db, { tenant_id: scope.tenant.tenant_id }, () =>
-    insert(db, 'wind_reading', {
+  return asTenant(db, { tenant_id: scope.tenant.tenant_id }, async () => {
+    const id = await insert(db, 'wind_reading', {
       ...owner(scope),
       equipment_id: equipmentId,
       read_at: (w.read_at ?? now).toISOString(),
@@ -130,8 +134,10 @@ export async function logWind(
       source: w.source,
       note: w.note?.trim() || undefined,
       recorded_by: w.recorded_by,
-    }),
-  )
+    })
+    if (w.entry) await keepReceipt(db, scope, 'wind_reading', id, w.entry)
+    return id
+  })
 }
 
 /**

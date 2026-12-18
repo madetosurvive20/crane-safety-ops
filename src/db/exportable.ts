@@ -123,6 +123,7 @@ export const EXPORTABLE_TABLES: Readonly<Record<string, ExportableTable>> = {
   // A wind limit stands until another is set: exported whole, like the equipment it is set for.
   crane_wind_limit: { from: 'crane_wind_limit t', tenant: 't.tenant_id', order: 't.recorded_at, t.id' },
   wind_reading: { from: 'wind_reading t', tenant: 't.tenant_id', date: { column: 't.read_at', type: 'instant' }, order: 't.read_at, t.id' },
+  entry_receipt: { from: 'entry_receipt t', tenant: 't.tenant_id', date: { column: 't.record_time', type: 'instant' }, order: 't.record_time, t.id' },
   record_photo: { from: 'record_photo t', tenant: 't.tenant_id', date: { column: 't.recorded_at', type: 'instant' }, order: 't.recorded_at, t.position, t.id', file: FILE },
   crane_setup: { from: 'crane_setup t', tenant: 't.tenant_id', date: { column: 't.set_up_at', type: 'instant' }, order: 't.set_up_at, t.id' },
   crane_setup_end: child('crane_setup_end', 'crane_setup', 'setup_id', 'set_up_at', 'instant', 't.ended_at, t.id'),

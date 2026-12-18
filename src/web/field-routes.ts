@@ -21,6 +21,9 @@ import { assemblySectionFor, evidenceSectionFor } from './record-routes.ts'
 import { ATTEST, type PersonStanding, craneNewPage, cranePage, cranesPage, inspectPage, peoplePage, personPage, tagPage, windPage } from './field-pages.ts'
 import type { Senders } from '../notify/senders.ts'
 import { HttpError, type Posted, redirect, send } from './http.ts'
+import { type Entry, entryAnswer } from './entry.ts'
+import { entryByRef, lateEntries } from '../db/entries.ts'
+import { dateIn } from '../export/dates.ts'
 import { mobileSectionsFor } from './mobile-routes.ts'
 import { type Frame, craneStatus } from './pages.ts'
 
@@ -53,6 +56,8 @@ export interface FieldContext {
   advisor: Advisor
   /** The email and text senders, for the reminders screen to say whether they are live. */
   senders?: Senders
+  /** An inspection, a tag or a wind reading as a phone sent it (src/web/entry.ts). */
+  entry?: Entry | null
 }
 
 const DONE: Record<string, string> = {
@@ -78,6 +83,24 @@ const DONE: Record<string, string> = {
   document: 'Document kept in the records with its SHA-256 and sealed. It is not changed or removed afterwards.',
 }
 const done = (url: URL) => DONE[url.searchParams.get('done') ?? '']
+
+const JSON_TYPE = 'application/json; charset=utf-8'
+/** Recorded: the page it leads to, or, to a phone's helper, a short answer. */
+function finished(c: FieldContext, location: string, message: string): true {
+  if (c.entry?.json) send(c.res, 200, entryAnswer(true, { message, location }), JSON_TYPE)
+  else redirect(c.res, location)
+  return true
+}
+/** Refused: to a phone's helper, the reason; to anyone else, the form again with it. */
+async function refused(c: FieldContext, error: string, page: () => Promise<unknown> | unknown, location: string, message: string): Promise<true> {
+  // An entry sent twice at once (the first answer lost) is kept once: the second finds the first.
+  if (c.entry && (await entryByRef(c.db, c.p.tenant.tenant_id, c.entry.ref))) return finished(c, location, message)
+  if (c.entry?.json) send(c.res, 422, entryAnswer(false, { error }), JSON_TYPE)
+  else await page()
+  return true
+}
+/** The time an entry is recorded at: the app's, or, for one sent late, when it was taken. */
+const takenAt = (c: FieldContext): Date | undefined => (c.entry?.sent_late ? c.entry.record_time : undefined)
 const segment = (raw: string) => {
   try {
     return decodeURIComponent(raw)
@@ -216,7 +239,9 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
       return true
     }
     const designations = await loadDesignations(db, tenantId)
-    const designation = designations.find((d) => kind.by.includes(d.kind) && d.person_name === me && inForce(d, c.today))
+    // An inspection kept on a phone and sent later is of the day it was made, by whoever was designated that day.
+    const inspectedOn = c.entry?.sent_late ? dateIn(p.tenant.time_zone ?? 'UTC', c.entry.record_time) : c.today
+    const designation = designations.find((d) => kind.by.includes(d.kind) && d.person_name === me && inForce(d, inspectedOn))
     const open = openDeficiencies(cfg, file, c.today)
     const view = (status: number, o: { error?: string; values?: Record<string, string> } = {}) =>
       send(
@@ -253,7 +278,7 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
         await recordInspection(db, p, {
           equipment_number: n,
           kind: kind.id,
-          inspected_on: c.today,
+          inspected_on: inspectedOn,
           inspected_by: me,
           inspector_title: designation?.title ?? undefined,
           site: f.site?.trim() || undefined,
@@ -265,12 +290,12 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
           photos: photosFrom(body),
           attestation: ATTEST.inspection,
           recorded_by: me,
+          entry: c.entry ?? undefined,
         })
       } catch (e) {
-        return view(422, { error: (e as Error).message, values: f }), true
+        return refused(c, (e as Error).message, () => view(422, { error: (e as Error).message, values: f }), `/cranes/${encodeURIComponent(n)}?done=inspected`, DONE.inspected!)
       }
-      redirect(res, `/cranes/${encodeURIComponent(n)}?done=inspected`)
-      return true
+      return finished(c, `/cranes/${encodeURIComponent(n)}?done=inspected`, DONE.inspected!)
     }
   }
 
@@ -281,12 +306,11 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
     if (method === 'GET') return (await view(200, { values: { crane: url.searchParams.get('crane') ?? '' } })), true
     if (method === 'POST') {
       try {
-        await tagOut(db, p, { equipment_number: f.crane ?? '', reason: f.reason ?? '', tag_location: f.tag_location, tagged_by: me, recorded_by: me, photos: photosFrom(body), now: c.now() })
+        await tagOut(db, p, { equipment_number: f.crane ?? '', reason: f.reason ?? '', tag_location: f.tag_location, tagged_by: me, tagged_at: takenAt(c), recorded_by: me, photos: photosFrom(body), now: c.now(), entry: c.entry ?? undefined })
       } catch (e) {
-        return (await view(422, { error: (e as Error).message, values: f })), true
+        return refused(c, (e as Error).message, () => view(422, { error: (e as Error).message, values: f }), `/cranes/${encodeURIComponent(f.crane ?? '')}?done=tagged`, DONE.tagged!)
       }
-      redirect(res, `/cranes/${encodeURIComponent(f.crane!)}?done=tagged`)
-      return true
+      return finished(c, `/cranes/${encodeURIComponent(f.crane!)}?done=tagged`, DONE.tagged!)
     }
   }
 
@@ -311,12 +335,11 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
     if (method === 'GET') return (await view(200, { done: done(url), values: { crane: url.searchParams.get('crane') ?? '' } })), true
     if (method === 'POST') {
       try {
-        await logWind(db, p, { equipment_number: f.crane ?? '', speed_mph: number(f.speed_mph) ?? Number.NaN, gust_mph: number(f.gust_mph), source: (f.source ?? '') as WindSource, note: f.note, recorded_by: me, now: c.now() })
+        await logWind(db, p, { equipment_number: f.crane ?? '', read_at: takenAt(c), speed_mph: number(f.speed_mph) ?? Number.NaN, gust_mph: number(f.gust_mph), source: (f.source ?? '') as WindSource, note: f.note, recorded_by: me, now: c.now(), entry: c.entry ?? undefined })
       } catch (e) {
-        return (await view(422, { error: (e as Error).message, values: f })), true
+        return refused(c, (e as Error).message, () => view(422, { error: (e as Error).message, values: f }), '/wind?done=wind', DONE.wind!)
       }
-      redirect(res, '/wind?done=wind')
-      return true
+      return finished(c, '/wind?done=wind', DONE.wind!)
     }
   }
 
@@ -426,6 +449,7 @@ async function craneView(c: FieldContext, n: string, status: number, o: { error?
       canSetLimit: c.staff,
       canPrint: c.staff,
       extra: (await mobileSectionsFor(c, n, file.equipment.type)) + assemblySectionFor(c, n, file),
+      late: await lateEntries(db, tenantId),
       ...o,
     }),
   )

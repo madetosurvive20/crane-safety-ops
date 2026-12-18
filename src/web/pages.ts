@@ -59,9 +59,11 @@ export function layout(f: Frame, body: string): string {
   ${nav}
 </header>
 <main>
+<p id="outbox-note" role="status" hidden></p>
 ${body}
 </main>
 <footer class="rule">The rules decide; a person signs. The software clears no crane, certifies no person and approves no lift: the people named on each record do.</footer>
+<script src="/page.js" defer></script>
 </body>
 </html>`
 }
@@ -331,6 +333,16 @@ ${o.extra ?? ''}`,
   )
 }
 
+/** What is kept on this phone to send later. The page is filled in on the phone (outbox.js): the server has nothing of it. */
+export function outboxPage(f: Frame): string {
+  return layout(
+    f,
+    `<h1>Outbox</h1>
+<div id="outbox" class="stack"><section class="card"><p>The outbox needs a browser with scripts switched on. Nothing is kept on this phone without it: every form is sent straight away, and needs signal.</p></section></div>
+<script src="/outbox.js" defer></script>`,
+  )
+}
+
 export function messagePage(f: Frame, title: string, text: string): string {
   return layout(f, `<section class="card narrow"><h1>${esc(title)}</h1><p>${esc(text)}</p><p><a href="/">Back</a></p></section>`)
 }
@@ -361,6 +373,7 @@ button.primary{background:var(--brand);border-color:#c99700;color:#141a22}
 .alert{padding:.75rem 1rem;border-radius:10px;font-weight:600}
 .alert.stop{background:var(--stop-bg);color:var(--stop);border-left:6px solid var(--stop)}
 .alert.ok{background:var(--ok-bg);color:var(--ok);border-left:6px solid var(--ok)}
+.late{display:inline-block;margin-top:.2rem;font-size:.9rem;color:var(--note);background:var(--note-bg);border-left:4px solid var(--note);padding:.15rem .5rem;border-radius:4px}
 .alert.warn{background:var(--todo-bg);color:var(--todo);border-left:6px solid var(--todo)}
 .summary{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
 .pill{padding:.25rem .7rem;border-radius:999px;font-weight:700;font-size:.95rem}

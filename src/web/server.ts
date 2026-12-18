@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
 import { programStandings } from '../certification/standing.ts'
@@ -10,7 +10,7 @@ import { loadCertificationFiles } from '../db/held.ts'
 import { type Migration, migrateUp, readMigrations, schemaProblems } from '../db/migrate.ts'
 import { syncTenant, syncVertical } from '../db/sync.ts'
 import { seedDemo, seedDemoContacts, seedSecondCompany } from '../demo/seed.ts'
-import { typeOf } from '../equipment/records.ts'
+import { appliesTo, typeOf } from '../equipment/records.ts'
 import { dateIn } from '../export/dates.ts'
 import { initPlatform, type Platform } from '../startup.ts'
 import { type Session, createAccount, sameSecret, sessionFor, signIn, signOut } from './accounts.ts'
@@ -30,9 +30,18 @@ import { type Advisor, demoAdvisor, noAdvisor } from '../ai/advisor.ts'
 import { anthropicAdvisor } from '../ai/anthropic.ts'
 import { liftRoute } from './lift-routes.ts'
 import { HttpError, type Posted, cookies, readForm, redirect, send } from './http.ts'
+import { type Entry, entryAnswer, entryFrom } from './entry.ts'
+import { entryByRef } from '../db/entries.ts'
 import { type ReminderSchedule, scheduleReminders } from '../notify/schedule.ts'
 import { type Senders, sendersFromEnv } from '../notify/senders.ts'
-import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage } from './pages.ts'
+import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage, outboxPage } from './pages.ts'
+
+/** The phone's helper for working with no signal (src/web/phone), served as written. */
+const PHONE = Object.fromEntries(['sw.js', 'page.js', 'outbox.js'].map((f) => [`/${f}`, readFileSync(new URL(`./phone/${f}`, import.meta.url), 'utf8')]))
+/** The forms a phone can keep and send later. */
+const KEPT_FORMS = new Set(['/tag', '/wind', '/inspect'])
+const wantsJson = (req: IncomingMessage) => (req.headers.accept ?? '').includes('application/json')
+const JSON_TYPE = 'application/json; charset=utf-8'
 
 /**
  * The app: one small HTTP server, pages rendered on the server, no script in
@@ -148,6 +157,8 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     const method = req.method ?? 'GET'
 
     if (method === 'GET' && path === '/app.css') return send(res, 200, CSS, 'text/css; charset=utf-8')
+    if (method === 'GET' && PHONE[path]) return send(res, 200, PHONE[path]!, 'text/javascript; charset=utf-8', { 'Cache-Control': 'no-cache' })
+    if (method === 'GET' && path === '/outbox') return send(res, 200, outboxPage(frame(null, null, 'Outbox')))
     if (method === 'GET' && path === '/health') {
       // For the host's health check: 200 only when the database answers and has exactly the app's migrations.
       const problems = await schemaProblems(db, migrations()).catch(() => ['the database does not answer'])
@@ -184,6 +195,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
       }
     }
 
+    if ((!session || !p) && wantsJson(req)) return send(res, 401, entryAnswer(false, { error: 'Sign in to send it.' }), JSON_TYPE)
     if (!session || !p) return redirect(res, '/login', cookie ? { 'Set-Cookie': `${COOKIE_NAME}=; ${cookieFlags}; Max-Age=0` } : {})
     const s = session
     const role = s.account.role
@@ -260,7 +272,30 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
       return send(res, 200, await myDay(p, s, dayParam(p, url.searchParams.get('day')), { done: reminderDone(url.searchParams.get('contact')) }))
     }
 
-    const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res, outside, advisor, senders: opts.senders }
+    // What a phone's helper needs to send what it kept: who is signed in, the form token, and the forms to keep.
+    if (method === 'GET' && path === '/outbox/token') {
+      const cfg = p.vertical.equipment_records
+      const forms = cfg ? ['/tag', '/wind'] : []
+      if (cfg && staff)
+        for (const file of await loadEquipmentFiles(db, p.tenant.tenant_id))
+          for (const k of cfg.inspections.filter((k) => appliesTo(k.applies_to, file.equipment.type)))
+            forms.push(`/inspect?crane=${encodeURIComponent(file.equipment.number)}&kind=${encodeURIComponent(k.id)}`)
+      return send(res, 200, JSON.stringify({ account_id: s.account.id, name: s.account.display_name, csrf: s.csrf, forms }), JSON_TYPE)
+    }
+
+    // An inspection, a tag or a wind reading a phone sent with its own reference: once only, and by whoever took it.
+    let entry: Entry | null = null
+    if (method === 'POST' && KEPT_FORMS.has(path) && p.vertical.equipment_records) {
+      entry = entryFrom(req.headers, body, s.account, now())
+      const kept = entry && (await entryByRef(db, p.tenant.tenant_id, entry.ref))
+      if (entry && kept) {
+        if (kept.account_id !== s.account.id) throw new HttpError(409, 'This entry was recorded for someone else. Nothing more was recorded.')
+        const location = kept.record_table === 'wind_reading' ? '/wind?done=wind' : `/cranes/${encodeURIComponent(kept.equipment_number)}?done=${kept.record_table === 'crane_tag' ? 'tagged' : 'inspected'}`
+        return entry.json ? send(res, 200, entryAnswer(true, { message: 'Already recorded; nothing was recorded twice.', location }), JSON_TYPE) : redirect(res, location)
+      }
+    }
+
+    const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res, outside, advisor, senders: opts.senders, entry }
     if (await fieldRoute(context)) return
     if (await mobileRoute(context)) return
     if (await documentRoute(context)) return
@@ -310,6 +345,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
       }
       await route(req, res, posted, outside)
     } catch (e) {
+      if (e instanceof HttpError && wantsJson(req)) return send(res, e.status, entryAnswer(false, { error: e.message }), JSON_TYPE)
       if (e instanceof HttpError) return send(res, e.status, messagePage(frame(null, null, 'Not done'), e.status === 404 ? 'Not found' : 'Not done', e.message))
       console.error(e)
       send(res, 500, messagePage(frame(null, null, 'Error'), 'Something went wrong', 'Nothing was recorded. Try again; if it keeps happening, tell the administrator.'))

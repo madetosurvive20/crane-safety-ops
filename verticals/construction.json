@@ -2391,6 +2391,7 @@
         "crane_tag_clearance",
         "crane_wind_limit",
         "wind_reading",
+        "entry_receipt",
         "record_photo",
         "crane_setup",
         "crane_setup_end",

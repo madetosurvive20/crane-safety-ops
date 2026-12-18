@@ -854,10 +854,75 @@ What the company is responsible for, as the sender:
   message that fails to arrive changes nothing on the board, and the board is what the crew
   works from.
 
+### Working where there is no signal
+
+A crane yard, a basement level or a remote site often has no signal. On a phone, three
+forms work without it: **tag out**, **the wind log** and **an inspection**. Each is kept on
+the phone when Save is pressed and sent by itself when the phone has signal again. Nothing
+else works without signal, on purpose: taking a tag off, approving a lift, signing in to a
+briefing or anything else that depends on the records as they stand now is done with signal,
+and the phone says so instead of pretending.
+
+How it works:
+
+- **Before going out**, open the *Outbox* and press *Keep the forms on this phone*. It keeps
+  the tag-out and wind forms, and, for an inspector, each inspection form for each crane.
+  Any form opened with signal is kept too. Signing out takes them off the phone.
+- **With no signal**, the form opens as usual. Save keeps the entry on the phone with the
+  time Save was pressed and shows *Kept on this phone, not sent yet*. Every page shows how
+  many entries are waiting, with a link to the *Outbox*.
+- **When there is signal**, the phone sends what it kept, oldest first, while the person who
+  took it is signed in. It signs each one with a fresh form token. What the app recorded moves
+  to *Sent*. What it refused stays, marked *Refused* with the reason, until the person takes it
+  off the phone and enters it again.
+
+What the app does with an entry sent late:
+
+- **It is recorded once.** Each entry carries a reference made on the phone. If it is sent
+  twice (the signal dropped before the answer came back), the second is answered *Already
+  recorded* and nothing is recorded twice. The reference and the record are written in one
+  transaction.
+- **It is recorded under the person who took it.** It is sent only while that person is signed
+  in on the phone. If someone else signs in on that phone, their entries wait, and the app
+  refuses one sent under another person's name.
+- **It is recorded at the time it was taken.** The phone sends its own clock with each entry.
+  The app measures how far the phone's clock is from its own and corrects for that difference.
+  The recorded time is never later than the time the entry arrived. An inspection counts for
+  the day it was made, in the company's time zone, and the inspector's designation is checked
+  for that day.
+- **Its origin is never hidden.** On the crane, the entry carries a line saying it was taken on
+  a phone with no signal, when, and when it reached the app. If the phone's clock was more than
+  two minutes off, the line says so and says what the phone's clock read. The receipt keeps the
+  phone's times and the arrival time. It is sealed like every record and goes out in the
+  records export as `entry_receipt`.
+- **Old or impossible entries are refused.** An entry kept more than 7 days is refused. The
+  person enters it again by hand, as made now, and writes in the note when it was really done.
+  So is one the phone's own clock says was taken after it was sent.
+
+What the company should know:
+
+- **The tag on the crane is what stops it.** A tag kept on a phone is not on the board until it
+  is sent. The *Kept* page says so in red. It tells the person to make sure the physical tag is
+  in the cab and to tell the operator and supervisor in person. 29 CFR 1926.1417(f)(1)
+  requires the tag in the cab, and (f)(2) has the operator act on the tag. The app's record
+  does not take its place, whether it was sent at once or later.
+- **A late entry is a record made later, and it says so.** The time shown is the best evidence
+  of when the work was done: the phone's clock, corrected. The time it reached the app is kept
+  beside it, and neither is ever replaced. An inspection made on Tuesday and sent on Wednesday
+  shows as Tuesday's, with Wednesday's arrival on the same line. That is what an inspector or a
+  court will ask for. Do not use the 7-day limit to backfill: an entry made from memory belongs
+  in a note, entered as made now.
+- **The phone holds what it kept until it is sent.** The forms and the entries are in the
+  browser's storage on that phone, not encrypted by the app. A shared phone should be signed out
+  at the end of a shift. Signing out warns when entries are still waiting.
+- **Without scripts nothing changes.** A browser with scripts off, or one too old for the
+  helper, sends each form straight away as before, and needs signal.
+
 ### The app
 
 The app is a small web server with pages built on the server. It works on a phone with no
-JavaScript.
+JavaScript. With scripts on, a small helper (`src/web/phone`) keeps tag-outs, wind readings
+and inspections on the phone when there is no signal (see above).
 
 | Role | Can |
 |---|---|
@@ -873,7 +938,8 @@ Security:
 - Every form that changes something carries a CSRF token, and forms posted from another site
   are refused.
 - Five wrong passwords lock that user name for 15 minutes.
-- Every page sets a strict Content-Security-Policy.
+- Every page sets a strict Content-Security-Policy. Scripts run only from the app itself, and
+  no page puts any script inline.
 - Behind HTTPS (`COOKIE_SECURE=1`), every answer tells the browser to come back to this host
   only over HTTPS for a year (`Strict-Transport-Security`).
 
@@ -1070,6 +1136,8 @@ Not built yet, in the order I would suggest:
    a monthly restore drill into a scratch database, and the services the reminders go by
    (a mail provider sending from the company's domain with SPF, DKIM and DMARC, and a Twilio
    number registered for A2P 10DLC).
-2. **Working where the signal is poor.** Let a phone take an inspection, a tag or a wind
-   reading with no connection and send it when it has one, with the time it was taken, not
-   the time it arrived.
+2. **Try the no-signal forms on real phones.** They are tested in Chromium with the network
+   switched off. iPhones do not send in the background (Safari has no background sync), so
+   there the phone sends when the app is next opened with signal. Check both, on the phones
+   the crews carry, before relying on them. Then add an install icon (a web app manifest) so
+   the app opens from the home screen.

@@ -5,6 +5,7 @@ import type { DeviceFitment } from '../equipment/mobile.ts'
 import { type AssemblyDraft, type InspectionDraft, assemblyProblems, inspectionProblems } from '../equipment/records.ts'
 import type { Db } from './client.ts'
 import { asTenant, insert, loadCertificationFiles, loadDesignations, reading, workerId } from './held.ts'
+import { type EntryReceipt, keepReceipt } from './entries.ts'
 import { insertPhotos } from './photos.ts'
 import { briefingRecordsIn } from './briefings.ts'
 import { liftRecordsIn } from './lifts.ts'
@@ -345,7 +346,7 @@ async function fileOf(db: Db, scope: Scope, number: string): Promise<EquipmentFi
  * not open, or lacks the load test its kind includes. Photos sent with it are
  * written with it, in the same transaction, or not at all.
  */
-export async function recordInspection(db: Db, scope: Scope, d: Signed & InspectionDraft & { equipment_number: string; photos?: PhotoDraft[] }): Promise<string> {
+export async function recordInspection(db: Db, scope: Scope, d: Signed & InspectionDraft & { equipment_number: string; photos?: PhotoDraft[]; entry?: EntryReceipt }): Promise<string> {
   const cfg = records(scope)
   const file = await fileOf(db, scope, d.equipment_number)
   const problems = [...inspectionProblems(cfg, file, d, await loadDesignations(db, scope.tenant.tenant_id)), ...photoProblems(d.photos ?? [])]
@@ -368,6 +369,7 @@ export async function recordInspection(db: Db, scope: Scope, d: Signed & Inspect
       recorded_by: d.recorded_by,
     })
     await insertPhotos(db, scope, file.id, { inspection_id: id }, d.photos ?? [], d.recorded_by)
+    if (d.entry) await keepReceipt(db, scope, 'equipment_inspection', id, d.entry)
     return id
   })
 }
