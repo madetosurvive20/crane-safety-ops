@@ -14,6 +14,7 @@ import { SIGN_IN_STATEMENT } from '../equipment/briefings.ts'
 import type { ChartRow, LiftInputs } from '../equipment/lifts.ts'
 import { addDays, startOfDay } from '../export/dates.ts'
 import { addDesignationEvidence } from '../db/designations.ts'
+import { loadPeople, recordContact } from '../db/contacts.ts'
 import { keepDocuments } from '../db/documents.ts'
 import { madeUpPdf } from './paper.ts'
 import { drawnSlab } from './picture.ts'
@@ -562,5 +563,31 @@ export async function seedSecondCompany(db: Db, p: Scope, day: string): Promise<
     cfg.inspections.find((k) => k.id === kind)!.items.filter((i) => !i.applies_to || i.applies_to.includes('telescopic_fixed_cab')).map((i) => ({ item: i.id, result: 'ok' }))
   for (const [kind, on] of [['annual', d(-90)], ['monthly', d(-5)]] as const) {
     await recordInspection(db, p, { ...s, equipment_number: 'MC-11', kind, inspected_on: on, inspected_by: 'Kim Owner', items: answers(kind) } as Parameters<typeof recordInspection>[2])
+  }
+}
+
+/**
+ * Where the demo's people are reminded, entered once their accounts exist.
+ * The addresses are made up: example.com is kept for examples, and 555-0100
+ * to 555-0199 are numbers kept for fiction. Drew has none, so the screen shows
+ * someone who cannot be reached.
+ */
+export async function seedDemoContacts(db: Db, p: Scope, now?: Date): Promise<void> {
+  const people = await loadPeople(db, p.tenant.tenant_id)
+  const who = (name: string) => people.find((x) => x.name === name)!
+  const by = (name: string) => ({ recorded_by: who(name).name, recorder_id: who(name).account_id! })
+  const entries: [string, 'email' | 'text', string, string][] = [
+    [SUPERVISOR, 'email', 'sam.supervisor@example.com', SUPERVISOR],
+    [SUPERVISOR, 'text', '(202) 555-0100', SUPERVISOR],
+    ['Pat Inspector', 'email', 'pat.inspector@example.com', 'Pat Inspector'],
+    ['Casey Rigger', 'email', 'casey.rigger@example.com', 'Casey Rigger'],
+    ['Casey Rigger', 'text', '(202) 555-0108', 'Casey Rigger'],
+    ['Riley Operator', 'email', 'riley.operator@example.com', SUPERVISOR],
+    ['Jesse Operator', 'email', 'jesse.operator@example.com', SUPERVISOR],
+    ['Jesse Operator', 'text', '(202) 555-0109', SUPERVISOR],
+    ['Morgan Operator', 'email', 'morgan.operator@example.com', SUPERVISOR],
+  ]
+  for (const [name, channel, address, recorder] of entries) {
+    await recordContact(db, p, { person_key: who(name).key, channel, address, ...by(recorder), told_me: recorder !== name, now })
   }
 }

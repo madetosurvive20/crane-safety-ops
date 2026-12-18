@@ -23,6 +23,8 @@ export interface FilePart {
 }
 
 export interface Posted {
+  /** Set once a signed-in person's form has been taken: the company whose records it may have changed. */
+  changed_tenant?: string
   fields: Record<string, string>
   files: FilePart[]
 }

@@ -270,6 +270,6 @@ describe('the retention schedule behind the construction records export', () => 
     expect(schedule.find((f) => f.family === 'injury_illness')).toMatchObject({ authority: '29 CFR 1904.33; 1904.29, 1904.32', keep_for: '5 years after the end of the calendar year' })
     expect(schedule.find((f) => f.family === 'exposure_medical')).toMatchObject({ tables: [], keep_for: '30 years' })
     // Where only the employer's own procedure sets the period, the schedule does not invent one.
-    expect(schedule.filter((f) => !f.keep_for).map((f) => f.family)).toEqual(['training', 'operator_certification', 'toolbox_talks', 'crane_equipment', 'ai_advice'])
+    expect(schedule.filter((f) => !f.keep_for).map((f) => f.family)).toEqual(['training', 'operator_certification', 'toolbox_talks', 'crane_equipment', 'ai_advice', 'reminders'])
   })
 })

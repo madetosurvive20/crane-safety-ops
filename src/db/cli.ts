@@ -13,6 +13,9 @@
  *                   npm run db -- backup verify  folder [--manifest-sha256 hex]
  *   DATABASE_URL=…  npm run db -- backup restore folder [--manifest-sha256 hex]
  *
+ *   DATABASE_URL=…  npm run db -- reminders preview --tenant tenants/x.json
+ *   DATABASE_URL=…  npm run db -- reminders send    --tenant tenants/x.json
+ *
  * DATABASE_URL is the database of crane-safety-ops.
  *
  * "export records" writes one family of the tenant's retention schedule, for
@@ -38,6 +41,13 @@
  * counts every table again and re-does every company's chain of seals; it
  * exits with an error unless all of it agrees. Run "make" and "restore" as
  * the account that owns the tables (the one that runs the migrations).
+ *
+ * "reminders send" does what the app does every few minutes: works out the
+ * reminders the records call for, writes each down, sends it by the services
+ * the environment sets up (see src/notify/senders.ts) and writes down what
+ * came of it. Run it from a scheduled job where the app's own timer is off
+ * (REMINDER_MINUTES=0). "reminders preview" says what would be sent, and to
+ * whom, and who cannot be reached, without writing or sending anything.
  */
 import { join, resolve } from 'node:path'
 import { ExportError } from '../compliance/adapter.ts'
@@ -46,6 +56,8 @@ import { folderProblem, writeExportFiles } from '../export/folder.ts'
 import { initPlatform } from '../startup.ts'
 import { RestoreRefused, backupProblems, makeBackup, restoreBackup } from './backup.ts'
 import { readBackupFolder, writeBackupFolder } from './backup-folder.ts'
+import { sendersFromEnv } from '../notify/senders.ts'
+import { runReminders } from './reminders.ts'
 import { type Db, connect } from './client.ts'
 import { migrateDown, migrateUp, migrationStatus } from './migrate.ts'
 import { StoreRefusal, exportHeld } from './exports.ts'
@@ -178,7 +190,18 @@ try {
       console.error(error.message)
       process.exitCode = 1
     }
-  } else fail('Use: migrate …, export …, seal verify … or backup make | verify | restore …')
+  } else if (area === 'reminders' && (action === 'preview' || action === 'send')) {
+    const platform = initPlatform({ verticalsDir: resolve('verticals'), tenantFile: resolve(need('--tenant', flag('tenant'))) })
+    if (!platform.tenant.reminders) fail(`${platform.tenant.display_name} has no "reminders" block in its tenant file, so no reminders are sent.`)
+    const senders = sendersFromEnv(process.env)
+    const r = await runReminders(target, platform, { senders, app_url: process.env.APP_URL, preview: action === 'preview' })
+    console.log(`Reminders for ${platform.tenant.display_name}, ${r.day}. Email: ${senders.email.service}. Text: ${senders.text.service}.`)
+    console.log(`${r.due} reminder(s) called for by the records${r.held_for_hours ? `; ${r.held_for_hours} kept for the sending hours` : ''}.`)
+    if (action === 'preview') for (const m of r.planned) console.log(`  ${m.channel.padEnd(5)}  ${m.draft.person.name} <${m.address}>  ${m.subject}`)
+    else console.log(`${r.new_messages} new, ${r.retried} tried again: ${r.sent} sent, ${r.failed} failed, ${r.not_sent} not sent.`)
+    for (const u of r.unreachable) console.log(`  cannot reach ${u.name}: no email or mobile number on file (${u.subject})`)
+    if (r.failed) process.exitCode = 1
+  } else fail('Use: migrate …, export …, seal verify …, backup make | verify | restore … or reminders preview | send …')
 } catch (error) {
   console.error((error as Error).message)
   process.exitCode = 1

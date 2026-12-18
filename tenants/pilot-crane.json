@@ -11,6 +11,11 @@
     "crane_equipment_records",
     "ai_advisor"
   ],
+  "reminders": {
+    "due_days": [30, 7, 1],
+    "send_from_hour": 7,
+    "send_until_hour": 18
+  },
   "establishments": [
     {
       "id": "yard",

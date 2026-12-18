@@ -15,12 +15,14 @@
   "license": "UNLICENSED",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "nodemailer": "^10.6.7",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

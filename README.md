@@ -755,6 +755,105 @@ kept as company procedure, not a federal rule). Before this change, the tables a
 the first equipment records were not in the schedule, so an export left them out without
 saying so.
 
+### Reminders by email and text
+
+The board shows what is stopped and what is coming due, but only to someone who looks. The
+reminders tell people. Every few minutes, and a few seconds after anything is recorded, the
+app works out what the records call for and sends it:
+
+| What | Who is told | When |
+|---|---|---|
+| A crane assigned today is not to be used (a tag, a hazard, an inspection past due, a set-up not done) | Its crew today, and the managers | At once, at any hour. One message gives every reason; a reason added later in the day is a new message |
+| A person assigned today may not work their role (certification, a stop from service, a missing check) | That person, and the managers | At once, at any hour |
+| A crane inspection coming due or past due | The managers | 30, 7 and 1 days before, and once when past due |
+| A certification, a periodic check, or a corrective action coming due or past due | The person (the action's owner), and the managers | The same |
+
+The days before, and the sending hours for anything that is not a stop (7:00 to 18:00 in the
+company's time zone), are set in the company's tenant file:
+
+```json
+"reminders": { "due_days": [30, 7, 1], "send_from_hour": 7, "send_until_hour": 18 }
+```
+
+With no `reminders` block, nothing is sent. A **text** goes for a stop or something past due.
+Something coming due goes by email, and by text only to a person with no email address on
+file, so a phone buzzes for what needs doing today.
+
+**A message decides nothing.** It says what the records say and why the person got it, and
+points back to the app: "The records decide, not this message." The board is still what
+clears a crane or a person.
+
+**Nobody is told the same thing twice.** Each message is written down (sealed, like every
+record here) before it is sent, and the same reminder to the same person by the same means
+is never written twice, however often the app runs or restarts. Each try at sending is
+written down after it, with what the service said. A failed send is tried again on later runs,
+at least 10 minutes apart, up to 3 tries in all, while the message is less than a day old. A
+crash between sending and writing the try down can send a message twice; it cannot lose one.
+
+**The Reminders screen** (managers and inspectors) shows whether email and text are live,
+who is due a reminder today and has no address on file, what is waiting for the sending
+hours, every person's email and mobile with who entered them and when, and every message with
+each try. A manager sets or takes off anyone's address; an inspector, their own. Crew set
+their own on *My day*. An address is never changed or removed: a new one, or taking one off,
+is a new record, and the old one stays.
+
+**Agreement to texts is on record.** A mobile number is kept for texts only with the person's
+agreement written beside it. A person who enters their own number agrees by entering it, and
+the screen tells them so before they save. A manager who enters a number for someone else
+ticks a statement that the person told them they agree, and the record names the manager. A
+number with neither is refused. A text that comes back as unsubscribed (the person replied
+STOP; Twilio error 21610) is not tried again, and nothing more is texted to that number until
+an address is entered again.
+
+Setting up the services, on the server:
+
+| Variable | What |
+|---|---|
+| `SMTP_URL` | The mail server and its sign-in, such as `smtps://user:password@smtp.example.com:465`. Only the host is ever shown or logged |
+| `REMINDER_FROM` | The address reminders come from, such as `Crane Safety Ops <reminders@example.com>` |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | The Twilio account, and the number (`+1…`) or messaging service (`MG…`) texts come from |
+| `APP_URL` | The app's address, put at the end of each message |
+| `REMINDER_MINUTES` | How often the app runs them (default 5; 0 for never, for a server that runs them from a schedule of its own) |
+
+With none of them set, messages are still written down, as not sent, with why. The demo
+sends nothing: it keeps them in its own outbox. From the command line:
+
+```
+DATABASE_URL=…  npm run db -- reminders preview --tenant tenants/pilot-crane.json   # what would go, and who cannot be reached
+DATABASE_URL=…  npm run db -- reminders send    --tenant tenants/pilot-crane.json   # one run, as the app makes it
+```
+
+What the company is responsible for, as the sender:
+
+- **Texts need the person's agreement, and the record of it.** Under the Telephone Consumer
+  Protection Act (47 U.S.C. 227) an automated text to a mobile number needs the person's
+  prior express consent, and the sender carries the burden of proving it. The app keeps who
+  gave it, who entered it and when, and never deletes it. These texts are about the person's
+  own work, not marketing, which keeps them in the lightest category; do not use the numbers
+  for anything else.
+- **STOP is honoured.** Carriers and Twilio stop delivery to a number that replied STOP, and
+  the app stops trying. A person can also take their own address off on *My day*, or ask a
+  manager.
+- **The sending number must be registered.** US carriers block application texts from a
+  10-digit number that is not registered for A2P 10DLC (or a verified toll-free number). That
+  is a step in the Twilio account, not in the app, and is done before turning texts on.
+- **Email from your own domain.** Send from a domain the company controls, with SPF, DKIM and
+  DMARC set up at the mail provider, or reminders will land in spam. CAN-SPAM does not reach
+  these (they are about work, not advertising), but each email still says why it came and how
+  to stop it.
+- **What a message carries.** A name, a crane, a role, a date and what the record says is
+  wrong. It never carries a medical certificate's details, a drug or alcohol result, or a
+  reason for discipline: a text or an email leaves the company's control once sent. A
+  certification's lapse is named; why it lapsed is not.
+- **Keep addresses only as long as they are needed.** They are in the retention schedule as
+  their own family, *reminders*, kept as company procedure. When someone leaves, take their
+  address off; the record that it was there, and the messages sent to it, stay for the period
+  the schedule sets.
+- **A reminder is not the duty.** The duty to inspect, to keep a person off a crane they may
+  not work, and to correct a hazard stays with the company and the people it designates. A
+  message that fails to arrive changes nothing on the board, and the board is what the crew
+  works from.
+
 ### The app
 
 The app is a small web server with pages built on the server. It works on a phone with no
@@ -762,9 +861,9 @@ JavaScript.
 
 | Role | Can |
 |---|---|
-| manager | Everything an inspector can do, plus register cranes, add people to the roster, designate people (never themselves while another manager can), file the papers behind a designation, and end designations |
-| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), recording parts and device repairs (repairs where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work), reading the designations and opening the papers behind them, and the AI advisor where the company has it on |
-| crew | *My day* (their assignments, whether they may work them, their certifications, today's briefing), the cranes, tagging a crane out, recording a mobile crane's set-up and its end, recording a device that does not work, the wind log, reading lift plans and load charts, signing in to a lift briefing, leading one at a crane they are assigned to and cleared for, reporting something that needs putting right, and recording progress on an action they own |
+| manager | Everything an inspector can do, plus register cranes, add people to the roster, designate people (never themselves while another manager can), file the papers behind a designation, end designations, and set where anyone is reminded (a mobile number for someone else only with the statement that they agreed) |
+| inspector | The board, assignments, inspections (where designated), taking tags off (where designated), wind limits, the roster, stopping and returning people, entering load charts and planning lifts, checking charts and approving lifts (where designated, and never their own), leading lift briefings (where designated), recording parts and device repairs (repairs where designated), giving corrective actions an owner and a due date, verifying and cancelling them (where designated, and never their own work), reading the designations and opening the papers behind them, the reminders screen (and setting where they are reminded themselves), and the AI advisor where the company has it on |
+| crew | *My day* (their assignments, whether they may work them, their certifications, today's briefing), the cranes, tagging a crane out, recording a mobile crane's set-up and its end, recording a device that does not work, the wind log, reading lift plans and load charts, signing in to a lift briefing, leading one at a crane they are assigned to and cleared for, reporting something that needs putting right, recording progress on an action they own, and setting where they are reminded (on *My day*) |
 
 Security:
 
@@ -798,8 +897,10 @@ waiting for approval. Two cranes have had their lift briefing: at one, the signa
 not signed in yet; at the other, a rigger stopped from service tried to sign in and was
 refused. The corrective actions include one overdue, one with no owner, one waiting to be
 verified and one verified and closed. The AI advisor is on, with the made-up demo advisor
-(no model is called). The dates are counted
-from today, so the board always has one of each kind of line.
+(no model is called). Most people have a made-up email address or mobile number for the
+reminders (Drew has none, so the Reminders screen shows someone who cannot be reached); the
+demo sends nothing and keeps each message in its own outbox, which the screen shows. The
+dates are counted from today, so the board always has one of each kind of line.
 
 For real use, with the data kept on disk in `./data`:
 
@@ -966,10 +1067,9 @@ Not built yet, in the order I would suggest:
    seals (see *Running it*). What is left needs an account with a host: a managed PostgreSQL,
    the app behind HTTPS with `COOKIE_SECURE=1`, `backup make` every night to storage that
    keeps old versions and cannot be overwritten, the manifest's hash sent somewhere else,
-   and a monthly restore drill into a scratch database.
-2. **Reminders that reach people.** An email or text to the person and their manager when a
-   check is 30 days from due, and to the crane's crew when a stop is put on it. Today the
-   board shows them, but only to someone who looks.
-3. **Working where the signal is poor.** Let a phone take an inspection, a tag or a wind
+   a monthly restore drill into a scratch database, and the services the reminders go by
+   (a mail provider sending from the company's domain with SPF, DKIM and DMARC, and a Twilio
+   number registered for A2P 10DLC).
+2. **Working where the signal is poor.** Let a phone take an inspection, a tag or a wind
    reading with no connection and send it when it has one, with the time it was taken, not
    the time it arrived.

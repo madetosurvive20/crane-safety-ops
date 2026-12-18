@@ -9,7 +9,7 @@ import { loadEquipmentFiles } from '../db/equipment.ts'
 import { loadCertificationFiles } from '../db/held.ts'
 import { type Migration, migrateUp, readMigrations, schemaProblems } from '../db/migrate.ts'
 import { syncTenant, syncVertical } from '../db/sync.ts'
-import { seedDemo, seedSecondCompany } from '../demo/seed.ts'
+import { seedDemo, seedDemoContacts, seedSecondCompany } from '../demo/seed.ts'
 import { typeOf } from '../equipment/records.ts'
 import { dateIn } from '../export/dates.ts'
 import { initPlatform, type Platform } from '../startup.ts'
@@ -17,6 +17,9 @@ import { type Session, createAccount, sameSecret, sessionFor, signIn, signOut } 
 import { fieldRoute } from './field-routes.ts'
 import { mobileRoute } from './mobile-routes.ts'
 import { designationRoute } from './designation-routes.ts'
+import { channelOf, reminderDone, reminderRoute } from './reminder-routes.ts'
+import { myRemindersCard } from './reminder-pages.ts'
+import { loadContacts, personKey, recordContact } from '../db/contacts.ts'
 import { actionRoute } from './action-routes.ts'
 import { decisionRoute } from './decision-routes.ts'
 import { recordRoute } from './record-routes.ts'
@@ -27,6 +30,8 @@ import { type Advisor, demoAdvisor, noAdvisor } from '../ai/advisor.ts'
 import { anthropicAdvisor } from '../ai/anthropic.ts'
 import { liftRoute } from './lift-routes.ts'
 import { HttpError, type Posted, cookies, readForm, redirect, send } from './http.ts'
+import { type ReminderSchedule, scheduleReminders } from '../notify/schedule.ts'
+import { type Senders, sendersFromEnv } from '../notify/senders.ts'
 import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage } from './pages.ts'
 
 /**
@@ -60,6 +65,10 @@ export interface AppOptions {
   advisor?: Advisor
   /** The migrations the app was built with, which /health checks the database has. Default: db/migrations. */
   migrationsDir?: string
+  /** Called after a signed-in person's form is taken, with their company: the reminders run on it. */
+  afterChange?: (tenantId: string) => void
+  /** The email and text senders, so the reminders screen can say whether each is live. */
+  senders?: Senders
 }
 
 export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) {
@@ -80,6 +89,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     active,
     time_zone: p?.tenant.time_zone ?? 'UTC',
     ai: p ? aiOn(p) : false,
+    reminders: !!p?.vertical.equipment_records?.assignments,
   })
   const today = (p: Platform) => dateIn(p.tenant.time_zone ?? 'UTC', now())
   const dayParam = (p: Platform, value: string | null | undefined) => (value && DAY.test(value) ? value : today(p))
@@ -89,6 +99,30 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     const recent = (failures.get(key) ?? []).filter((t) => t > since)
     failures.set(key, recent)
     return recent.length >= LOCK_AFTER
+  }
+
+  /** My day, with the card where the person sets where they are reminded. */
+  async function myDay(p: Platform, s: Session, day: string, notice: { error?: string; done?: string; values?: Record<string, string> } = {}) {
+    const number = s.account.worker_number
+    if (!number) throw new HttpError(404, 'This account is not tied to a person on the roster.')
+    const board = await loadBoard(db, p, day)
+    const [person] = await loadCertificationFiles(db, p.tenant.tenant_id, { worker_numbers: [number] })
+    const standings = person
+      ? p.vertical.certification_programs.flatMap((program) =>
+          programStandings(person, program, day, [], program.title).map((x) => ({
+            title: `${program.title}${x.service_class ? `, ${program.service_classes.find((c) => c.id === x.service_class)?.title ?? x.service_class}` : ''}`,
+            standing: x.out_of_service_since ? `stopped since ${x.out_of_service_since}` : x.standing,
+            expires_on: x.certified?.expires_on ?? null,
+          })),
+        )
+      : []
+    const f = frame(p, s, 'My day', 'me')
+    let extra = ''
+    if (p.vertical.equipment_records?.assignments) {
+      const mine = (await loadContacts(db, p.tenant.tenant_id)).filter((c) => c.person_key === personKey({ worker_number: number }))
+      extra = myRemindersCard(f, { ...notice, on: !!p.tenant.reminders, email: mine.find((c) => c.channel === 'email'), text: mine.find((c) => c.channel === 'text'), timeZone: p.tenant.time_zone ?? 'UTC' })
+    }
+    return myDayPage(f, { day, board, person, standings, extra })
   }
 
   async function assignView(p: Platform, s: Session, day: string, extra: { error?: string; done?: string; values?: Record<string, string> } = {}) {
@@ -129,6 +163,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     const cookie = cookies(req)[COOKIE_NAME]
     const session = await sessionFor(db, cookie, now())
     const p = session ? byTenant.get(session.account.tenant_id) : undefined
+    if (method === 'POST' && p) sent.changed_tenant = p.tenant.tenant_id
 
     if (path === '/login') {
       if (method === 'GET') return session && p ? redirect(res, '/') : send(res, 200, loginPage(frame(null, null, 'Sign in'), {}))
@@ -209,31 +244,30 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
       return redirect(res, `/assign?day=${day}&done=cancelled`)
     }
 
-    if (method === 'GET' && path === '/me') {
+    if (path === '/me/contact' && method === 'POST' && p.vertical.equipment_records?.assignments) {
       const number = s.account.worker_number
       if (!number) throw new HttpError(404, 'This account is not tied to a person on the roster.')
-      const day = dayParam(p, url.searchParams.get('day'))
-      const board = await loadBoard(db, p, day)
-      const [person] = await loadCertificationFiles(db, p.tenant.tenant_id, { worker_numbers: [number] })
-      const standings = person
-        ? p.vertical.certification_programs.flatMap((program) =>
-            programStandings(person, program, day, [], program.title).map((x) => ({
-              title: `${program.title}${x.service_class ? `, ${program.service_classes.find((c) => c.id === x.service_class)?.title ?? x.service_class}` : ''}`,
-              standing: x.out_of_service_since ? `stopped since ${x.out_of_service_since}` : x.standing,
-              expires_on: x.certified?.expires_on ?? null,
-            })),
-          )
-        : []
-      return send(res, 200, myDayPage(frame(p, s, 'My day', 'me'), { day, board, person, standings }))
+      const channel = channelOf(body.channel)
+      try {
+        await recordContact(db, p, { person_key: personKey({ worker_number: number }), channel, address: body.address ?? '', recorded_by: s.account.display_name, recorder_id: s.account.id, now: now() })
+      } catch (e) {
+        return send(res, 422, await myDay(p, s, today(p), { error: (e as Error).message, values: { channel, address: body.address ?? '' } }))
+      }
+      return redirect(res, `/me?contact=${body.address?.trim() ? 'saved' : 'removed'}#reminders`)
     }
 
-    const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res, outside, advisor }
+    if (method === 'GET' && path === '/me') {
+      return send(res, 200, await myDay(p, s, dayParam(p, url.searchParams.get('day')), { done: reminderDone(url.searchParams.get('contact')) }))
+    }
+
+    const context = { db, p, s, staff, now, today: today(p), frame: (title: string, active?: Frame['active']) => frame(p, s, title, active), url, method, path, body: sent, res, outside, advisor, senders: opts.senders }
     if (await fieldRoute(context)) return
     if (await mobileRoute(context)) return
     if (await documentRoute(context)) return
     if (await recordRoute(context)) return
     if (await decisionRoute(context)) return
     if (await designationRoute(context)) return
+    if (await reminderRoute(context)) return
     if (await liftRoute(context)) return
     if (await briefingRoute(context)) return
     if (await actionRoute(context)) return
@@ -247,13 +281,23 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
   // so a slow sender holds up no one; and a request waiting on the AI lets go
   // of the database while it waits (see `outside`).
   const lock = new Lock()
-  return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  /** A turn at the database for work outside a request (the reminders), in line with the requests. */
+  const withDatabase = async <T>(work: () => Promise<T>): Promise<T> => {
+    const release = await lock.take()
+    try {
+      return await work()
+    } finally {
+      release()
+    }
+  }
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     let release: (() => void) | null = null
+    let posted: Posted | undefined
     // Behind HTTPS, the browser is told to come back only over HTTPS for a year (this host only; other names of the company's are its own business).
     if (opts.secureCookies) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
     try {
       const path = new URL(req.url ?? '/', 'http://app.local').pathname
-      const posted: Posted = req.method === 'POST' ? await readForm(req, takesFiles(path)) : { fields: {}, files: [] }
+      posted = req.method === 'POST' ? await readForm(req, takesFiles(path)) : { fields: {}, files: [] }
       release = await lock.take()
       const outside: Outside = async (work) => {
         release!()
@@ -271,8 +315,10 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
       send(res, 500, messagePage(frame(null, null, 'Error'), 'Something went wrong', 'Nothing was recorded. Try again; if it keeps happening, tell the administrator.'))
     } finally {
       release?.()
+      if (posted?.changed_tenant && res.statusCode < 400) opts.afterChange?.(posted.changed_tenant)
     }
   }
+  return Object.assign(handle, { withDatabase })
 }
 
 /** Runs `work` with the database let go, for a wait that does not touch it. */
@@ -322,6 +368,7 @@ export async function startServer(platform: Platform): Promise<Server> {
       await createAccount(db, { tenant_id: p.tenant.tenant_id, username, display_name, role, worker_number, password, created_by: 'demo', same_person: true })
       console.log(`  company ${p.tenant.tenant_id}  user ${username.padEnd(9)}  password ${password}  (${role})`)
     }
+    await seedDemoContacts(db, platform)
   } else {
     await syncVertical(db, platform.vertical)
     await syncTenant(db, platform.tenant)
@@ -337,13 +384,27 @@ export async function startServer(platform: Platform): Promise<Server> {
   const advisor = choice === 'anthropic' ? anthropicAdvisor() : choice === 'demo' ? demoAdvisor : noAdvisor
   console.log(`AI: ${advisor.name}. A company has it only with the "ai_advisor" feature on.`)
 
-  const app = createApp(platforms, db, { secureCookies: process.env.COOKIE_SECURE === '1', advisor, migrationsDir: resolve(process.env.MIGRATIONS_DIR ?? 'db/migrations') })
+  // Reminders by email and text, for each company that has them on (see src/notify).
+  const senders = sendersFromEnv(process.env, demo)
+  let reminders: ReminderSchedule | undefined
+  const app = createApp(platforms, db, {
+    secureCookies: process.env.COOKIE_SECURE === '1',
+    advisor,
+    migrationsDir: resolve(process.env.MIGRATIONS_DIR ?? 'db/migrations'),
+    afterChange: (tenantId) => reminders?.kick(tenantId),
+    senders,
+  })
+  reminders = scheduleReminders({ db, platforms, senders, withDb: app.withDatabase, every_minutes: Number(process.env.REMINDER_MINUTES ?? 5), app_url: process.env.APP_URL })
+  const remindedBy = platforms.filter((p) => p.tenant.reminders).map((p) => p.tenant.tenant_id)
+  console.log(`Reminders: ${remindedBy.length ? `on for ${remindedBy.join(', ')}` : 'off (no company has a "reminders" block)'}. Email: ${senders.email.service}. Text: ${senders.text.service}.`)
+  if (remindedBy.length) void reminders.runAll()
   const server = createServer((req, res) => void app(req, res))
   const port = Number(process.env.PORT ?? 3000)
   const host = process.env.HOST ?? '127.0.0.1'
   await new Promise<void>((ok) => server.listen(port, host, ok))
   console.log(`Crane Safety Ops is serving on http://${host}:${port}`)
   const stop = async () => {
+    reminders?.stop()
     server.close()
     await db.close()
     process.exit(0)

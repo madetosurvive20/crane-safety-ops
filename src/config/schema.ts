@@ -1288,8 +1288,23 @@ export const TenantConfig = z.strictObject({
   record_retention_overrides: z.record(id, z.strictObject({ minimum: text, authority: text.optional(), keep_for: text.optional() })).default({}),
   /** The customer's establishments, where its regulator has records kept per establishment. */
   establishments: z.array(Establishment).default([]),
+  /**
+   * Reminders by email and text. Left out, none are sent. A stop goes at once,
+   * whatever the hour; a reminder of something coming due goes only between
+   * the hours given, in the company's time zone.
+   */
+  reminders: z
+    .strictObject({
+      /** How many days before a due date a reminder goes, e.g. [30, 7, 1]; one more goes once it is past due. */
+      due_days: z.array(z.number().int().min(0).max(365)).min(1).max(6).default([30, 7, 1]),
+      send_from_hour: z.number().int().min(0).max(23).default(7),
+      send_until_hour: z.number().int().min(1).max(24).default(18),
+    })
+    .optional(),
 }).superRefine((t, ctx) => {
   const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message })
+  if (t.reminders && t.reminders.send_from_hour >= t.reminders.send_until_hour) issue(['reminders', 'send_until_hour'], 'reminders are sent from one hour until a later one')
+  if (t.reminders && new Set(t.reminders.due_days).size !== t.reminders.due_days.length) issue(['reminders', 'due_days'], 'each number of days is listed once')
   const ids = new Set<string>()
   const sites = new Map<string, string>()
   t.establishments.forEach((e, i) => {

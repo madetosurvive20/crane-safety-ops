@@ -19,6 +19,7 @@ import type { Session } from './accounts.ts'
 import { decisionSectionFor } from './decision-routes.ts'
 import { assemblySectionFor, evidenceSectionFor } from './record-routes.ts'
 import { ATTEST, type PersonStanding, craneNewPage, cranePage, cranesPage, inspectPage, peoplePage, personPage, tagPage, windPage } from './field-pages.ts'
+import type { Senders } from '../notify/senders.ts'
 import { HttpError, type Posted, redirect, send } from './http.ts'
 import { mobileSectionsFor } from './mobile-routes.ts'
 import { type Frame, craneStatus } from './pages.ts'
@@ -50,6 +51,8 @@ export interface FieldContext {
   /** Runs a wait that does not touch the database (the AI's answer) with the database let go. */
   outside: Outside
   advisor: Advisor
+  /** The email and text senders, for the reminders screen to say whether they are live. */
+  senders?: Senders
 }
 
 const DONE: Record<string, string> = {

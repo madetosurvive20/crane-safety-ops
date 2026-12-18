@@ -146,6 +146,10 @@ export const EXPORTABLE_TABLES: Readonly<Record<string, ExportableTable>> = {
   ai_output: { from: 'ai_output t', tenant: 't.tenant_id', date: { column: 't.requested_at', type: 'instant' }, order: 't.requested_at, t.id' },
   ai_image: { ...child('ai_image', 'ai_output', 'ai_output_id', 'requested_at', 'instant', 't.position'), file: FILE },
   ai_decision: child('ai_decision', 'ai_output', 'ai_output_id', 'requested_at', 'instant', 't.decided_at, t.id'),
+  // An address stands until another replaces it: exported whole, so the one in force when a message went can be read.
+  contact_detail: { from: 'contact_detail t', tenant: 't.tenant_id', order: 't.recorded_at, t.id' },
+  reminder_message: { from: 'reminder_message t', tenant: 't.tenant_id', date: { column: 't.created_at', type: 'instant' }, order: 't.created_at, t.id' },
+  reminder_attempt: child('reminder_attempt', 'reminder_message', 'message_id', 'created_at', 'instant', 't.attempted_at, t.id'),
   // The whole chain, since a link can only be checked against the one before it.
   record_seal: { from: 'record_seal t', tenant: 't.tenant_id', order: 't.seq' },
 }

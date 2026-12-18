@@ -2425,6 +2425,19 @@
       "authority": "Company procedure",
       "minimum": "No federal minimum. Kept so that what the AI advised, what it was shown, and what a person decided on it can be read later beside the records it advised on.",
       "note": "Set how long the employer keeps these in the tenant's retention overrides; keeping them as long as the crane records they advised on is the cautious choice."
+    },
+    {
+      "family": "reminders",
+      "title": "Reminders by email and text: the addresses on file, each person's agreement to texts, what each person was told and whether it was delivered",
+      "tables": [
+        "contact_detail",
+        "reminder_message",
+        "reminder_attempt",
+        "record_seal"
+      ],
+      "authority": "Company procedure",
+      "minimum": "No federal minimum. Kept so that it can be shown later who was told of a stop or of a check coming due, when, by what means, and whether it reached them, and on what agreement a number was texted.",
+      "note": "Set how long the employer keeps these in the tenant's retention overrides; keeping them as long as the records they reminded of is the cautious choice. The addresses are personal information: keep them no longer than that."
     }
   ],
   "equipment_records": {

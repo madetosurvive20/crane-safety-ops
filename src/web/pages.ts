@@ -22,11 +22,13 @@ export interface Frame {
   account: Account | null
   csrf: string | null
   title: string
-  active?: 'board' | 'assign' | 'cranes' | 'lifts' | 'briefings' | 'actions' | 'tag' | 'wind' | 'people' | 'designations' | 'me' | 'ai'
+  active?: 'board' | 'assign' | 'cranes' | 'lifts' | 'briefings' | 'actions' | 'tag' | 'wind' | 'people' | 'designations' | 'reminders' | 'me' | 'ai'
   /** Whether the company has the AI advisor switched on (the nav shows it to managers and inspectors). */
   ai?: boolean
   /** The company's time zone, for printing times. */
   time_zone?: string
+  /** Whether the reminders screen applies (the company keeps daily crane assignments). */
+  reminders?: boolean
 }
 
 export function layout(f: Frame, body: string): string {
@@ -37,7 +39,7 @@ export function layout(f: Frame, body: string): string {
         ${a.role !== 'crew' ? link('/board', 'board', 'Board') + link('/assign', 'assign', 'Assign') : ''}
         ${a.worker_number ? link('/me', 'me', 'My day') : ''}
         ${link('/cranes', 'cranes', 'Cranes')}${link('/lifts', 'lifts', 'Lifts')}${link('/briefings', 'briefings', 'Briefings')}${link('/actions', 'actions', 'Actions')}${link('/tag', 'tag', 'Tag out')}${link('/wind', 'wind', 'Wind')}
-        ${a.role !== 'crew' ? link('/people', 'people', 'People') + link('/designations', 'designations', 'Designations') : ''}
+        ${a.role !== 'crew' ? link('/people', 'people', 'People') + link('/designations', 'designations', 'Designations') + (f.reminders ? link('/reminders', 'reminders', 'Reminders') : '') : ''}
         ${a.role !== 'crew' && f.ai ? link('/ai', 'ai', '<span class="ai-mark">AI</span> Advisor') : ''}
         <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf" value="${esc(f.csrf)}"><button class="link">Sign out</button></form>
       </nav>`
@@ -301,7 +303,7 @@ function myBriefing(c: CraneRow, workerNumber: string, timeZone: string): string
   return `${refused}<p>Lift briefing held at ${time(latest.held_at)} by ${esc(latest.led_by)}.</p><div class="actions"><a class="primary" href="/briefings/${esc(latest.id)}">Open the briefing to sign in</a></div>`
 }
 
-export function myDayPage(f: Frame, o: { day: string; board: Board; person: CertificationFile | undefined; standings: { title: string; standing: string; expires_on: string | null }[] }): string {
+export function myDayPage(f: Frame, o: { day: string; board: Board; person: CertificationFile | undefined; standings: { title: string; standing: string; expires_on: string | null }[]; extra?: string }): string {
   const mine = o.board.cranes.flatMap((c) => c.assigned.filter((p) => p.assignment.worker_number === f.account!.worker_number).map((p) => ({ c, p })))
   const rows = mine.length
     ? mine
@@ -324,7 +326,8 @@ ${rows}
       o.standings.length
         ? `<table><tbody>${o.standings.map((s) => `<tr><td>${esc(s.title)}</td><td>${esc(s.standing)}</td><td>${s.expires_on ? `expires ${esc(day(s.expires_on))}` : ''}</td></tr>`).join('')}</tbody></table>`
         : '<p class="muted">None on record.</p>'
-    }</section>`,
+    }</section>
+${o.extra ?? ''}`,
   )
 }
 
@@ -408,6 +411,7 @@ button.danger{background:var(--stop);border-color:var(--stop);color:#fff}
 .people .mark{font-weight:900;font-size:1.2rem;width:1.4rem;text-align:center}
 .people .good .mark{color:var(--ok)}.people .bad .mark{color:var(--stop)}.people .bad{color:var(--stop)}
 .muted{color:var(--muted);font-size:.9rem}
+pre.message{white-space:pre-wrap;font:inherit;font-size:.9rem;background:var(--note-bg);padding:.6rem;border-radius:8px;margin:.4rem 0}
 .ok-text{color:var(--ok)}.bad-text{color:var(--stop)}.warn-text{color:var(--todo);font-weight:600}
 .refused{border-left:6px solid var(--stop)}.list li .actions{margin:.4rem 0 0}
 table{width:100%;border-collapse:collapse;font-size:.95rem}td,th{text-align:left;padding:.45rem .3rem;border-bottom:1px solid var(--line);vertical-align:top}
