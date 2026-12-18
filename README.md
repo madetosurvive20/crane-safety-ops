@@ -37,8 +37,8 @@ Below that are cards for each crane: in service, not to be used, or down in the 
 down for cranes that are erected; the shift, monthly and annual inspections; open and watched
 deficiencies; and each assigned person with a ✓ or ✕ and the reason. After the cards comes a
 list of everyone whose certification for a crane role runs out within 30 days, and a list
-headed **Checks due again**: everyone assigned to a crane role whose certification is current
-but rests on a check that is due within 30 days or already past due, with the date it was last
+headed **Checks due again**: everyone active, assigned today or not, whose certification for a
+crane role is current but rests on a check that is due within 30 days or already past due, with the date it was last
 done, the date it was due, and the rule for how often.
 
 **How often each check is done again.** A certification can be current, by its end date, on an
