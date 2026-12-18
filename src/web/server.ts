@@ -69,7 +69,12 @@ const JSON_TYPE = 'application/json; charset=utf-8'
  *     their own day.
  */
 
-const COOKIE_NAME = 'cso_session'
+/**
+ * Over HTTPS the cookie carries the __Host- prefix: the browser then keeps it to
+ * this host alone, so another app on a sibling address (shop.example.com next to
+ * crane.example.com) can neither read it nor plant one in its place.
+ */
+const sessionCookie = (secure: boolean | undefined) => (secure ? '__Host-cso_session' : 'cso_session')
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 /** The forms that carry photos. */
 const UPLOADS = new Set(['/inspect', '/tag', '/ai/chart', '/designations', '/actions/new'])
@@ -98,6 +103,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
   const advisor = opts.advisor ?? noAdvisor
   const failures = new Map<string, number[]>()
   const cookieFlags = `Path=/; HttpOnly; SameSite=Lax${opts.secureCookies ? '; Secure' : ''}`
+  const COOKIE_NAME = sessionCookie(opts.secureCookies)
   let migrationFiles: Migration[] | undefined
   const migrations = () => (migrationFiles ??= readMigrations(resolve(opts.migrationsDir ?? 'db/migrations')))
 

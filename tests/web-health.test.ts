@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Db } from '../src/db/client.ts'
+import { createAccount } from '../src/web/accounts.ts'
 import { type AppOptions, createApp } from '../src/web/server.ts'
 import { platformDb } from './db-support.ts'
 import { boot } from './support.ts'
@@ -88,6 +89,22 @@ describe('behind HTTPS', () => {
       const res = await fetch(secure + path, { redirect: 'manual' })
       expect([path, res.headers.get('strict-transport-security')]).toEqual([path, 'max-age=31536000'])
     }
+  })
+
+  it('keeps the session cookie to this host alone, so a sibling app on the same domain cannot read or plant it', async () => {
+    await createAccount(db, { tenant_id: 'pilot_lift', username: 'hostonly', display_name: 'Host Only (made up)', role: 'manager', password: 'correct horse battery', created_by: 'test', same_person: true })
+    const signIn = await fetch(`${secure}/login`, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ company: 'pilot_lift', username: 'hostonly', password: 'correct horse battery' }) })
+    expect(signIn.status).toBe(303)
+    const setCookie = signIn.headers.get('set-cookie')!
+    expect(setCookie).toMatch(/^__Host-cso_session=pilot_lift\.[A-Za-z0-9_-]{43};/)
+    expect(setCookie).toContain('; Secure')
+    expect(setCookie).toContain('Path=/;')
+    expect(setCookie).not.toMatch(/domain=/i)
+    const pair = setCookie.split(';')[0]!
+    expect((await fetch(`${secure}/board`, { redirect: 'manual', headers: { cookie: pair } })).status).toBe(200)
+    // The same token under the old name, as a sibling address could set it, is not a session here.
+    const planted = pair.replace('__Host-cso_session=', 'cso_session=')
+    expect((await fetch(`${secure}/board`, { redirect: 'manual', headers: { cookie: planted } })).headers.get('location')).toBe('/login')
   })
 
   it('says nothing of HTTPS when the app is not behind it', async () => {

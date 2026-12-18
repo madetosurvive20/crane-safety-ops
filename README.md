@@ -1135,6 +1135,23 @@ HTTPS, set `COOKIE_SECURE=1` and `APP_URL`, and point its health check at `/heal
 `sh deploy/nightly-backup.sh` with `BACKUP_NOW=1` as a scheduled job that writes to lasting
 storage.
 
+Under a web address the company already has, give the app a name of its own beside the
+main site, such as `crane.example.com` next to `www.example.com`, and link to it from the
+main site with a plain "Sign in" link to `https://crane.example.com/login`. Point that name
+at the app's machine (an `A` record, and `AAAA` for IPv6, where the domain's DNS is kept),
+set `DOMAIN` to it, and Caddy gets its certificate.
+
+- **The sign-in form stays on the app's own page, not on the main site.** The app accepts a
+  form only from its own pages (`form-action 'self'` and a token on every form), so a form
+  copied onto the main site would be refused. And people should learn to type a password
+  only on the address that holds the records.
+- **Other apps on the same domain cannot reach the session.** Over HTTPS the session cookie
+  is named `__Host-cso_session`: the browser keeps it to this one name, never sends it to a
+  sibling such as `shop.example.com`, and refuses one planted from there.
+- **The app needs its own terms and privacy notice.** A main site's policies written for
+  another product do not cover crane inspections, worker files and medical examination
+  results. Have the app's own written before real records go in.
+
 What the company is responsible for:
 
 - **Run one copy of the app.** It sends reminders and applies migrations from inside the one
