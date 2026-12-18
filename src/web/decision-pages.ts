@@ -5,6 +5,7 @@ import type { CertificationFile } from '../compliance/records.ts'
 import type { VerticalConfig } from '../config/schema.ts'
 import { printTime } from '../export/dates.ts'
 import { type Frame, day, esc, layout } from './pages.ts'
+import { documentLines } from './document-pages.ts'
 import { kindTitle, programTitle, readinessBlock } from './record-pages.ts'
 
 /**
@@ -46,6 +47,8 @@ export interface DecisionSection {
   issuable: Set<string>
   /** Certificates that can be printed today: those on a certification in force and current. */
   printable: Set<string>
+  /** This account may file the document behind a decision: staff, other than the person themselves. */
+  canFile: boolean
 }
 
 function certificateLine(n: string, c: Certificate, printable: boolean): string {
@@ -80,7 +83,8 @@ function decisionItem(f: Frame, o: DecisionSection, d: Decision): string {
   ${d.carried_forward ? '<br><span class="muted">Carried forward from an earlier paper file, which remains the record of this decision.</span>' : ''}
   ${certificates.length ? `<ul class="list">${certificates.map((c) => certificateLine(n, c, o.printable.has(c.id))).join('')}</ul>` : ''}
   ${o.issuable.has(d.id) ? issueForm(f, o.file, d) : ''}
-  <br><span class="muted">Recorded${d.recorded_at ? ` ${esc(printTime(d.recorded_at, tz))}` : ''} by ${esc(d.recorded_by ?? '—')}</span></li>`
+  <br><span class="muted">Recorded${d.recorded_at ? ` ${esc(printTime(d.recorded_at, tz))}` : ''} by ${esc(d.recorded_by ?? '—')}</span>
+  ${documentLines(o.file, 'decision', d.id, o.canFile, tz)}</li>`
 }
 
 /** On a person's page: every decision on file, newest first, with the certificates issued on each. */

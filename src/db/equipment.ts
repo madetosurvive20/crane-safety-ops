@@ -6,6 +6,8 @@ import { type AssemblyDraft, type InspectionDraft, assemblyProblems, inspectionP
 import type { Db } from './client.ts'
 import { asTenant, insert, loadCertificationFiles, loadDesignations, reading, workerId } from './held.ts'
 import { insertPhotos } from './photos.ts'
+import { briefingRecordsIn } from './briefings.ts'
+import { liftRecordsIn } from './lifts.ts'
 
 type EquipmentAction = NonNullable<EquipmentFile['actions']>[number]
 
@@ -64,7 +66,12 @@ export const fitmentRow = (x: Record<string, unknown>, equipment_number: string)
 /** The columns of a survey, as the rules read them. */
 export const FITMENT_COLUMNS = `f.id::text as id, f.surveyed_on::text as surveyed_on, f.surveyed_by, f.made, f.answers, f.devices, f.note, ${at('f.recorded_at')}, f.recorded_by`
 
-export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equipment_numbers?: string[] } = {}): Promise<EquipmentFile[]> {
+/**
+ * The equipment files of the company, or of the cranes numbered. With `lifts`,
+ * each also carries its load charts, lift plans and lift briefings, read in
+ * the same snapshot: the printed crane record asks for them, the screens do not.
+ */
+export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equipment_numbers?: string[]; lifts?: boolean } = {}): Promise<EquipmentFile[]> {
   return reading(db, { tenant_id: tenantId }, async () => {
     const equipment = await db.query<Record<string, unknown> & { id: string }>(
       `select id::text as id, tenant_id, vertical_id, equipment_number, equipment_type, make, model, serial_number, description, recorded_by, ${at('recorded_at')}
@@ -152,8 +159,27 @@ export async function loadEquipmentFiles(db: Db, tenantId: string, which: { equi
           [tenantId, actionIds],
         )
       : []
+    const lifts = which.lifts ? await liftRecordsIn(db, tenantId) : null
+    const briefings = which.lifts ? await briefingRecordsIn(db, tenantId) : null
     const orNull = (v: unknown) => (v as string | null) ?? null
+    const liftsOf = (number: string): Pick<EquipmentFile, 'load_charts' | 'lift_plans' | 'lift_briefings'> =>
+      lifts && briefings
+        ? {
+            load_charts: lifts.charts.filter((c) => c.equipment_number === number).map(({ equipment_number: _, ...c }) => c),
+            lift_plans: lifts.plans
+              .filter((x) => x.equipment_number === number)
+              .map(({ equipment_number: _, inputs, results, ...x }) => ({ ...x, inputs: inputs as unknown as Record<string, unknown>, results: results as unknown as Record<string, unknown> })),
+            lift_briefings: briefings.briefings
+              .filter((b) => b.equipment_number === number)
+              .map(({ equipment_number: _, sign_ins, refusals, ...b }) => ({
+                ...b,
+                sign_ins: sign_ins.map(({ briefing_id: _b, statement: _s, ...x }) => x),
+                refusals: refusals.map(({ briefing_id: _b, ...x }) => x),
+              })),
+          }
+        : {}
     return equipment.map((e) => ({
+      ...liftsOf(e.equipment_number as string),
       id: e.id,
       tenant_id: e.tenant_id as string,
       vertical_id: e.vertical_id as string,

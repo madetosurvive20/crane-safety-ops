@@ -171,78 +171,80 @@ export async function signIn(db: Db, scope: Scope, s: SignInMade): Promise<strin
 
 /** The briefings held from `from` to `to` (or the one numbered `id`), each with its sign-ins and refusals. */
 export async function loadBriefingRecords(db: Db, scope: Scope, o: { from?: string; to?: string; id?: string } = {}): Promise<BriefingRecords> {
-  const tenantId = scope.tenant.tenant_id
-  return reading(db, { tenant_id: tenantId }, async () => {
-    const rows = await db.query<Record<string, unknown>>(
-      `select b.id::text as id, e.equipment_number, b.briefing_date::text as briefing_date, b.led_by, b.led_by_title, b.topics, b.plan_ids, b.note, b.attestation,
-              ${at('b.held_at')}, ${at('b.recorded_at')}, b.recorded_by
-       from lift_briefing b join equipment e on e.tenant_id = b.tenant_id and e.id = b.equipment_id
-       where b.tenant_id = $1 and ($2::date is null or b.briefing_date >= $2::date) and ($3::date is null or b.briefing_date <= $3::date) and ($4::text is null or b.id::text = $4)
-       order by b.briefing_date, b.held_at, b.recorded_at, b.id`,
-      [tenantId, o.from ?? null, o.to ?? null, o.id ?? null],
-    )
-    if (!rows.length) return { briefings: [] }
-    const ids = rows.map((r) => r.id as string)
-    const signIns = await db.query<Record<string, unknown>>(
-      `select s.id::text as id, s.briefing_id::text as briefing_id, s.person_name, w.worker_number, s.employer, s.role, s.signed_how, s.statement, ${at('s.signed_at')}, s.recorded_by
-       from lift_briefing_sign_in s left join worker w on w.tenant_id = s.tenant_id and w.id = s.worker_id
-       where s.tenant_id = $1 and s.briefing_id::text = any($2::text[]) order by s.signed_at, s.recorded_at, s.id`,
-      [tenantId, ids],
-    )
-    const refusals = await db.query<Record<string, unknown>>(
-      `select r.id::text as id, r.briefing_id::text as briefing_id, r.person_name, w.worker_number, r.role, r.reasons, ${at('r.refused_at')}, r.recorded_by
-       from lift_briefing_refusal r left join worker w on w.tenant_id = r.tenant_id and w.id = r.worker_id
-       where r.tenant_id = $1 and r.briefing_id::text = any($2::text[]) order by r.refused_at, r.recorded_at, r.id`,
-      [tenantId, ids],
-    )
-    const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T
-    return {
-      briefings: rows.map(
-        (b): LiftBriefing => ({
-          id: b.id as string,
-          equipment_number: b.equipment_number as string,
-          briefing_date: b.briefing_date as string,
-          led_by: b.led_by as string,
-          led_by_title: (b.led_by_title as string | null) ?? null,
-          topics: json<Record<string, TopicAnswer>>(b.topics),
-          plan_ids: json<string[]>(b.plan_ids),
-          note: (b.note as string | null) ?? null,
-          attestation: b.attestation as string,
-          held_at: b.held_at as string,
-          recorded_at: b.recorded_at as string,
-          recorded_by: b.recorded_by as string,
-          sign_ins: signIns
-            .filter((s) => s.briefing_id === b.id)
-            .map(
-              (s): BriefingSignIn => ({
-                id: s.id as string,
-                briefing_id: s.briefing_id as string,
-                person_name: s.person_name as string,
-                worker_number: (s.worker_number as string | null) ?? null,
-                employer: (s.employer as string | null) ?? null,
-                role: s.role as string,
-                signed_how: s.signed_how as SignedHow,
-                statement: s.statement as string,
-                signed_at: s.signed_at as string,
-                recorded_by: s.recorded_by as string,
-              }),
-            ),
-          refusals: refusals
-            .filter((r) => r.briefing_id === b.id)
-            .map(
-              (r): BriefingRefusal => ({
-                id: r.id as string,
-                briefing_id: r.briefing_id as string,
-                person_name: r.person_name as string,
-                worker_number: (r.worker_number as string | null) ?? null,
-                role: r.role as string,
-                reasons: json<string[]>(r.reasons),
-                refused_at: r.refused_at as string,
-                recorded_by: r.recorded_by as string,
-              }),
-            ),
-        }),
-      ),
-    }
-  })
+  return reading(db, { tenant_id: scope.tenant.tenant_id }, () => briefingRecordsIn(db, scope.tenant.tenant_id, o))
+}
+
+/** The same, read inside a snapshot already begun: for a print that reads several kinds of record at one moment. */
+export async function briefingRecordsIn(db: Db, tenantId: string, o: { from?: string; to?: string; id?: string } = {}): Promise<BriefingRecords> {
+  const rows = await db.query<Record<string, unknown>>(
+    `select b.id::text as id, e.equipment_number, b.briefing_date::text as briefing_date, b.led_by, b.led_by_title, b.topics, b.plan_ids, b.note, b.attestation,
+            ${at('b.held_at')}, ${at('b.recorded_at')}, b.recorded_by
+     from lift_briefing b join equipment e on e.tenant_id = b.tenant_id and e.id = b.equipment_id
+     where b.tenant_id = $1 and ($2::date is null or b.briefing_date >= $2::date) and ($3::date is null or b.briefing_date <= $3::date) and ($4::text is null or b.id::text = $4)
+     order by b.briefing_date, b.held_at, b.recorded_at, b.id`,
+    [tenantId, o.from ?? null, o.to ?? null, o.id ?? null],
+  )
+  if (!rows.length) return { briefings: [] }
+  const ids = rows.map((r) => r.id as string)
+  const signIns = await db.query<Record<string, unknown>>(
+    `select s.id::text as id, s.briefing_id::text as briefing_id, s.person_name, w.worker_number, s.employer, s.role, s.signed_how, s.statement, ${at('s.signed_at')}, s.recorded_by
+     from lift_briefing_sign_in s left join worker w on w.tenant_id = s.tenant_id and w.id = s.worker_id
+     where s.tenant_id = $1 and s.briefing_id::text = any($2::text[]) order by s.signed_at, s.recorded_at, s.id`,
+    [tenantId, ids],
+  )
+  const refusals = await db.query<Record<string, unknown>>(
+    `select r.id::text as id, r.briefing_id::text as briefing_id, r.person_name, w.worker_number, r.role, r.reasons, ${at('r.refused_at')}, r.recorded_by
+     from lift_briefing_refusal r left join worker w on w.tenant_id = r.tenant_id and w.id = r.worker_id
+     where r.tenant_id = $1 and r.briefing_id::text = any($2::text[]) order by r.refused_at, r.recorded_at, r.id`,
+    [tenantId, ids],
+  )
+  const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T
+  return {
+    briefings: rows.map(
+      (b): LiftBriefing => ({
+        id: b.id as string,
+        equipment_number: b.equipment_number as string,
+        briefing_date: b.briefing_date as string,
+        led_by: b.led_by as string,
+        led_by_title: (b.led_by_title as string | null) ?? null,
+        topics: json<Record<string, TopicAnswer>>(b.topics),
+        plan_ids: json<string[]>(b.plan_ids),
+        note: (b.note as string | null) ?? null,
+        attestation: b.attestation as string,
+        held_at: b.held_at as string,
+        recorded_at: b.recorded_at as string,
+        recorded_by: b.recorded_by as string,
+        sign_ins: signIns
+          .filter((s) => s.briefing_id === b.id)
+          .map(
+            (s): BriefingSignIn => ({
+              id: s.id as string,
+              briefing_id: s.briefing_id as string,
+              person_name: s.person_name as string,
+              worker_number: (s.worker_number as string | null) ?? null,
+              employer: (s.employer as string | null) ?? null,
+              role: s.role as string,
+              signed_how: s.signed_how as SignedHow,
+              statement: s.statement as string,
+              signed_at: s.signed_at as string,
+              recorded_by: s.recorded_by as string,
+            }),
+          ),
+        refusals: refusals
+          .filter((r) => r.briefing_id === b.id)
+          .map(
+            (r): BriefingRefusal => ({
+              id: r.id as string,
+              briefing_id: r.briefing_id as string,
+              person_name: r.person_name as string,
+              worker_number: (r.worker_number as string | null) ?? null,
+              role: r.role as string,
+              reasons: json<string[]>(r.reasons),
+              refused_at: r.refused_at as string,
+              recorded_by: r.recorded_by as string,
+            }),
+          ),
+      }),
+    ),
+  }
 }

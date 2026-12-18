@@ -72,6 +72,7 @@ const DONE: Record<string, string> = {
   assembly: 'Work recorded.',
   decision: 'Decision recorded. It is written once; a mistake is put right by recording another decision.',
   certificate: 'Certificate issued. Print the card from the decision below.',
+  document: 'Document kept in the records with its SHA-256 and sealed. It is not changed or removed afterwards.',
 }
 const done = (url: URL) => DONE[url.searchParams.get('done') ?? '']
 const segment = (raw: string) => {

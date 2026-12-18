@@ -159,6 +159,8 @@ export const CertificationFile = z.strictObject({
         sha256: z.string().regex(/^[0-9a-f]{64}$/, 'must be a SHA-256 hash in hexadecimal'),
         /** When the file was stored. Files of one record are listed newest first; those with no time, last. */
         recorded_at: instant.nullable().default(null),
+        /** The file itself is kept in the records (certification_document), not only noted. */
+        kept_in_records: z.boolean().optional(),
       }),
     )
     .default([]),
@@ -428,6 +430,64 @@ export const EquipmentFile = z.strictObject({
             recorded_by: id,
           }),
         ),
+      }),
+    )
+    .optional(),
+  /** Its load charts as entered, each with its rows and the second person's check against the manufacturer's chart. */
+  load_charts: z
+    .array(
+      z.strictObject({
+        id,
+        title: id,
+        source: id,
+        entered_how: z.enum(['by_hand', 'read_by_ai']),
+        entered_by: id,
+        entered_at: instant,
+        rows: z.array(z.strictObject({ boom_ft: z.number().positive(), radius_ft: z.number().positive(), capacity_lb: z.number().positive() })),
+        check: z.strictObject({ id, result: z.enum(['matches', 'does_not_match']), note: words, checked_by: id, checked_by_title: words, checked_at: instant, recorded_by: id }).nullable(),
+        ...recorded,
+      }),
+    )
+    .optional(),
+  /** The lifts planned on it, each as entered with its working, and its approval where it has one. */
+  lift_plans: z
+    .array(
+      z.strictObject({
+        id,
+        chart_id: id,
+        lift_date: day,
+        site: id,
+        description: id,
+        level: z.enum(['standard', 'critical']),
+        share: z.number().positive().max(1),
+        inputs: z.record(z.string(), z.unknown()),
+        results: z.record(z.string(), z.unknown()),
+        planned_by: id,
+        planned_at: instant,
+        attestation: id,
+        approval: z.strictObject({ id, approved_by: id, approved_by_title: words, note: words, approved_at: instant, recorded_by: id }).nullable(),
+        ...recorded,
+      }),
+    )
+    .optional(),
+  /** The briefings held at it before lifting, each with who signed in and who was refused. */
+  lift_briefings: z
+    .array(
+      z.strictObject({
+        id,
+        briefing_date: day,
+        led_by: id,
+        led_by_title: words,
+        topics: z.record(z.string(), z.enum(['covered', 'not_applicable'])),
+        plan_ids: z.array(id),
+        note: words,
+        attestation: id,
+        held_at: instant,
+        sign_ins: z.array(
+          z.strictObject({ id, person_name: id, worker_number: words, employer: words, role: id, signed_how: z.enum(['own_account', 'by_leader']), signed_at: instant, recorded_by: id }),
+        ),
+        refusals: z.array(z.strictObject({ id, person_name: id, worker_number: words, role: id, reasons: z.array(z.string()), refused_at: instant, recorded_by: id })),
+        ...recorded,
       }),
     )
     .optional(),

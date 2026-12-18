@@ -14,6 +14,7 @@ import { SIGN_IN_STATEMENT } from '../equipment/briefings.ts'
 import type { ChartRow, LiftInputs } from '../equipment/lifts.ts'
 import { addDays, startOfDay } from '../export/dates.ts'
 import { addDesignationEvidence } from '../db/designations.ts'
+import { keepDocuments } from '../db/documents.ts'
 import { madeUpPdf } from './paper.ts'
 import { drawnSlab } from './picture.ts'
 
@@ -120,14 +121,23 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
     await evidence({ ...o, kind: 'training', event_date: d(-220), conducted_by: 'Sam Trainer', summary: 'Classroom and seat time.' })
     await evidence({ ...o, kind: 'power_line_training', event_date: d(-219), conducted_by: 'Sam Trainer', summary: 'Power line safety.' })
     await evidence({ ...o, kind: 'crane_certification', event_date: d(-215), valid_until: until, details: { issuer: 'Example Crane Certification Board', number: `ECCB-${number.slice(2)}0`, type } })
-    await evidence({ ...o, kind: 'operator_evaluation', event_date: evaluated, conducted_by: 'Lee Evaluator', details: { type, make, model, configuration } })
+    const evaluation = await evidence({ ...o, kind: 'operator_evaluation', event_date: evaluated, conducted_by: 'Lee Evaluator', details: { type, make, model, configuration } })
     await decide({ ...o, service_class: type, decision_date: d(-210), expires_on: until })
+    return evaluation
   }
   await operator('E-201', 'tower_crane', 'Example Towers', 'HT-180', '60 m jib, free-standing', d(1500))
   await operator('E-206', 'telescopic_swing_cab', 'Example Cranes', 'TS-40', '110 ft main boom, full counterweight', d(1400))
   // Evaluated a week short of three years ago: the board warns the evaluation is due again in 7 days.
   // After that day the company's interval stops him: he cannot be assigned until he is evaluated again.
-  await operator('E-207', 'telescopic_swing_cab', 'Example Cranes', 'TS-60', '127 ft main boom, full counterweight', d(1300), d(-1088))
+  const rileyEvaluated = await operator('E-207', 'telescopic_swing_cab', 'Example Cranes', 'TS-60', '127 ft main boom, full counterweight', d(1300), d(-1088))
+  // The signed evaluation form behind it, kept in the records: a made-up one.
+  await keepDocuments(db, p, {
+    worker_number: 'E-207',
+    target: 'evidence',
+    target_id: rileyEvaluated,
+    files: [{ bytes: madeUpPdf(['Operator Evaluation (made up)', 'Operator: Riley Operator, E-207', 'Evaluator: Lee Evaluator', `Date: ${d(-1088)}`, 'Example Cranes TS-60, 127 ft main boom', 'Result: pass']), name: 'Riley Operator evaluation form.pdf' }],
+    recorded_by: SUPERVISOR,
+  })
   await operator('E-209', 'lattice_boom_crawler', 'Example Cranes', 'LC-150', '160 ft boom, no jib', d(21))
 
   // The A/D director, certified for tower cranes.

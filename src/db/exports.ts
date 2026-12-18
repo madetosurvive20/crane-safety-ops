@@ -93,7 +93,7 @@ export async function exportHeld(
   }
   if (reads('equipment_files')) {
     if (!reads('certification_files')) await sealed('equipment records')
-    records.equipmentFiles = await loadEquipmentFiles(db, tenantId, request.equipment_numbers ? { equipment_numbers: request.equipment_numbers } : {})
+    records.equipmentFiles = await loadEquipmentFiles(db, tenantId, { ...(request.equipment_numbers ? { equipment_numbers: request.equipment_numbers } : {}), lifts: true })
   }
   if (reads('designations')) records.designations = await loadDesignations(db, tenantId)
 

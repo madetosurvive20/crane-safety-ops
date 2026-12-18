@@ -3,6 +3,8 @@ import type { EquipmentRecords } from '../../config/schema.ts'
 import { FAULT_STEP_TITLES, devicesFor, devicesOnCrane, faultState, fitmentOn, mobileOfFile, setUpAtSites, setupChecksFor, withMobileRecords } from '../../equipment/mobile.ts'
 import { type ActionItem, SOURCE_TITLES, STATUS_TITLES, UPDATE_TITLES, actionState } from '../../equipment/actions.ts'
 import { WIND_SOURCE_TITLES, fieldOfFile, peakOf, windLimitOn, withFieldRecords } from '../../equipment/field.ts'
+import { type LiftInputs, type LiftWorking, POWER_LINE_TITLES, SUPPORT_TITLES, ft, lb, pct } from '../../equipment/lifts.ts'
+import { SIGNED_HOW_TITLES, TOPIC_ANSWER_TITLES } from '../../equipment/briefings.ts'
 import { DISPOSITION, type Deficiency, equipmentStanding, itemLabel, kindOf, typeOf, workOf } from '../../equipment/records.ts'
 import { dateIn, printDay as day, printTime } from '../../export/dates.ts'
 import { Sheet } from '../../export/sheet.ts'
@@ -17,8 +19,10 @@ import type { EquipmentFile } from '../records.ts'
  * each set-up at a site with each check answered, the safety devices and
  * operational aids found not working with each step to their repair, every tag
  * put on it and its removal, its wind limits and the readings at or near them,
- * the corrective actions raised on it with each step to their close, and every
- * inspection with each item and its result. Each photo kept with a record is
+ * the corrective actions raised on it with each step to their close, the lifts
+ * planned on it with their working and approval, the briefings held at it with
+ * who signed in and who was refused, the load charts entered for it with the
+ * second person's check, and every inspection with each item and its result. Each photo kept with a record is
  * named under it with its SHA-256 fingerprint: the photo itself is a file of
  * its own (the records export gives it), and the fingerprint shows a copy is
  * the one kept.
@@ -80,6 +84,15 @@ function placeProblems(cfg: EquipmentRecords, file: EquipmentFile): string[] {
     for (const ph of x.photos) if (ph.update_id && !updates.has(ph.update_id)) problems.push(`${who}: a photo of the action raised ${x.raised_on} is kept with an update not in it (${ph.update_id})`)
   }
   for (const f of file.device_faults ?? []) if (!cfg.devices?.list.some((d) => d.id === f.device)) problems.push(`${who}: a fault names a device not kept, "${f.device}"`)
+  const charts = new Set((file.load_charts ?? []).map((c) => c.id))
+  for (const x of file.lift_plans ?? []) if (!charts.has(x.chart_id)) problems.push(`${who}: the lift planned for ${x.lift_date} reads a load chart not in the file (${x.chart_id})`)
+  const plans = new Set((file.lift_plans ?? []).map((x) => x.id))
+  const roles = new Set([...(cfg.assignments?.roles ?? []), ...(cfg.lift_briefing?.other_roles ?? [])].map((r) => r.id))
+  for (const b of file.lift_briefings ?? []) {
+    for (const id of b.plan_ids) if (!plans.has(id)) problems.push(`${who}: the briefing of ${b.briefing_date} names a lift plan not in the file (${id})`)
+    for (const t of Object.keys(b.topics)) if (!cfg.lift_briefing?.topics.some((x) => x.id === t)) problems.push(`${who}: the briefing of ${b.briefing_date} answers a topic not kept, "${t}"`)
+    for (const x of [...b.sign_ins, ...b.refusals]) if (!roles.has(x.role)) problems.push(`${who}: the briefing of ${b.briefing_date} names a role not kept, "${x.role}"`)
+  }
   for (const x of file.device_fitments ?? []) {
     for (const d of x.devices) if (!cfg.devices?.list.some((y) => y.id === d.id)) problems.push(`${who}: the survey of ${x.surveyed_on} names a device not kept, "${d.id}"`)
     for (const a of x.answers) if (!cfg.devices?.questions.some((q) => q.id === a.id)) problems.push(`${who}: the survey of ${x.surveyed_on} answers a question not kept, "${a.id}"`)
@@ -219,6 +232,81 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
             ...pics(u.id),
           ]),
       ], `Raised by ${x.raised_by}. Entered by ${x.recorded_by}, ${printTime(x.raised_at, p.zone)}.${kept}`)
+    }
+  }
+
+  // ── lifts ──────────────────────────────────────────────────────────────────
+  const lp = cfg.lift_planning
+  const chartOf = (id: string) => file.load_charts?.find((c) => c.id === id)
+  if (file.lift_plans && (lp || file.lift_plans.length)) {
+    s.section('Lift plans', `Newest first. Each lift as planned, worked out against a load chart a second person checked${lp ? ` (${lp.authority})` : ''}. A critical lift is approved by a designated person before it is made${lp ? ` (${lp.critical.authority})` : ''}.`)
+    if (!file.lift_plans.length) s.para('None on record.', { size: 9, gap: 6 })
+    for (const x of [...file.lift_plans].sort((u, v) => (u.lift_date < v.lift_date ? 1 : u.lift_date > v.lift_date ? -1 : (v.recorded_at ?? '').localeCompare(u.recorded_at ?? '')))) {
+      const d = x.inputs as unknown as LiftInputs
+      const r = x.results as unknown as Omit<LiftWorking, 'problems'>
+      const chart = chartOf(x.chart_id)!
+      const power = POWER_LINE_TITLES[d.power_lines] ?? d.power_lines
+      s.entry(`${day(x.lift_date)} · ${x.level === 'critical' ? 'Critical lift' : 'Standard lift'} · ${x.site}`, [
+        `Lifted: ${sentence(x.description)}`,
+        `Load chart: ${chart.title} (from ${chart.source.trim().replace(/[.]$/, '')}).`,
+        `Load ${lb(d.load_lb)}, rigging ${lb(d.rigging_lb)}, hook block ${lb(d.hook_block_lb)}${d.other_lb ? `, ${d.other_label?.trim() || 'other'} ${lb(d.other_lb)}` : ''}: ${r.total_lb === null ? 'total not worked out' : `${lb(r.total_lb)} in all`}.`,
+        `At ${ft(d.radius_ft)} radius on ${ft(d.boom_ft)} of boom the chart allows ${r.capacity_lb === null ? 'no figure on record' : lb(r.capacity_lb)}: the load is ${pct(x.share)} of it.`,
+        `On ${(SUPPORT_TITLES[d.support] ?? d.support).toLowerCase()}.${r.ground ? ` Bearing pressure ${Math.round(r.ground.pressure_psf).toLocaleString('en-US')} lb per sq ft, ${pct(r.ground.share)} of what the ground allows${r.ground.estimated ? ' (estimated from the crane\'s weight)' : ''}.` : ''}`,
+        d.personnel ? 'Hoists people.' : '',
+        d.multi_crane ? 'More than one crane holds the load.' : '',
+        `Power lines: ${sentence(power)}${d.closest_ft ? ` Closest approach ${ft(d.closest_ft)}.` : ''}${d.measures ? ` ${sentence(d.measures)}` : ''}`,
+        x.level === 'critical' && r.critical_reasons?.length ? `Critical because ${r.critical_reasons.join('; ')}.` : '',
+        ...(r.cautions ?? []).map((c) => `Caution: ${sentence(c)}`),
+        `Planned by ${x.planned_by}, ${printTime(x.planned_at, p.zone)}: "${x.attestation.trim()}"`,
+        x.approval
+          ? `Approved ${printTime(x.approval.approved_at, p.zone)} by ${x.approval.approved_by}${x.approval.approved_by_title ? `, ${x.approval.approved_by_title}` : ''}${x.approval.note ? `: ${sentence(x.approval.note)}` : '.'}`
+          : x.level === 'critical'
+            ? 'Not approved. A critical lift is not made until it is.'
+            : '',
+      ], entered(x))
+    }
+  }
+
+  const lbCfg = cfg.lift_briefing
+  if (file.lift_briefings && (lbCfg || file.lift_briefings.length)) {
+    s.section('Lift briefings', `Newest first. The briefing held at it before lifting, what it covered and who signed in${lbCfg ? ` (${lbCfg.authority})` : ''}. A person refused was not allowed to work in that role.`)
+    if (!file.lift_briefings.length) s.para('None on record.', { size: 9, gap: 6 })
+    const roleTitle = (id: string) => [...(cfg.assignments?.roles ?? []), ...(lbCfg?.other_roles ?? [])].find((r) => r.id === id)?.title ?? id
+    const person = (x: { person_name: string; worker_number: string | null }) => `${x.person_name}${x.worker_number ? ` (${x.worker_number})` : ''}`
+    for (const b of [...file.lift_briefings].sort((u, v) => (u.held_at < v.held_at ? 1 : u.held_at > v.held_at ? -1 : 0))) {
+      const planned = b.plan_ids.map((id) => file.lift_plans?.find((x) => x.id === id)).filter((x) => x !== undefined)
+      s.entry(`${printTime(b.held_at, p.zone)} · Led by ${b.led_by}${b.led_by_title ? `, ${b.led_by_title}` : ''}`, [
+        planned.length ? `For the lifts planned that day: ${planned.map((x) => `${x.description.trim().replace(/[.]$/, '')} (${x.level})`).join('; ')}.` : 'No lift was planned on it that day.',
+        ...(lbCfg?.topics ?? []).filter((t) => b.topics[t.id]).map((t) => `${t.title}: ${TOPIC_ANSWER_TITLES[b.topics[t.id]!]}.`),
+        b.note ? sentence(b.note) : '',
+        `Signed in (${b.sign_ins.length}): ${b.sign_ins.length ? b.sign_ins.map((x) => `${person(x)}${x.employer ? `, ${x.employer}` : ''}, ${roleTitle(x.role).toLowerCase()}, ${printTime(x.signed_at, p.zone)}${x.signed_how === 'by_leader' ? `, ${SIGNED_HOW_TITLES.by_leader.toLowerCase()}` : ''}`).join('; ') : 'nobody'}.`,
+        ...b.refusals.map((x) => `Refused ${printTime(x.refused_at, p.zone)}: ${person(x)}, ${roleTitle(x.role).toLowerCase()}. ${x.reasons.map((why) => sentence(why.charAt(0).toUpperCase() + why.slice(1)).replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => day(d))).join(' ')}`),
+        `Leader's statement: "${b.attestation.trim()}"`,
+      ], entered(b))
+    }
+  }
+
+  if (file.load_charts && (lp || file.load_charts.length)) {
+    s.section('Load charts', `Newest first. Each chart as entered from the manufacturer's, with a second person's check of it against the manufacturer's chart. A plan uses only a chart found to match.`)
+    if (!file.load_charts.length) s.para('None on record.', { size: 9, gap: 6 })
+    for (const c of [...file.load_charts].sort((u, v) => (u.entered_at < v.entered_at ? 1 : u.entered_at > v.entered_at ? -1 : 0))) {
+      const k = c.check
+      const status = !k ? 'Not checked' : k.result === 'matches' ? 'Checked: matches' : 'Checked: does not match'
+      const booms = [...new Set(c.rows.map((r) => r.boom_ft))].sort((u, v) => u - v)
+      const rowLines =
+        c.rows.length <= 120
+          ? booms.map((boom) => `Boom ${ft(boom)}: ${c.rows.filter((r) => r.boom_ft === boom).sort((u, v) => u.radius_ft - v.radius_ft).map((r) => `${ft(r.radius_ft)} ${lb(r.capacity_lb)}`).join('; ')}.`)
+          : [`${c.rows.length.toLocaleString('en-US')} rows, boom ${ft(booms[0]!)} to ${ft(booms.at(-1)!)}. Each row is in the records export.`]
+      s.entry(`${c.title} · ${status}`, [
+        `From: ${sentence(c.source)}`,
+        c.entered_how === 'read_by_ai'
+          ? `Read from a scan by AI and entered by ${c.entered_by}, ${printTime(c.entered_at, p.zone)}; the check below is a person's.`
+          : `Typed in by hand by ${c.entered_by}, ${printTime(c.entered_at, p.zone)}.`,
+        ...rowLines,
+        !k
+          ? 'Not yet checked against the manufacturer\'s chart: no plan may use it until a second person does.'
+          : `Checked against the manufacturer's chart by ${k.checked_by}${k.checked_by_title ? `, ${k.checked_by_title}` : ''}, ${printTime(k.checked_at, p.zone)}: ${k.result === 'matches' ? 'it matches.' : `it does not match. ${sentence(k.note ?? '')} No plan may use it.`}`,
+      ], entered(c))
     }
   }
 

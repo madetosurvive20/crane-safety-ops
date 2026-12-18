@@ -431,6 +431,7 @@ h1 .ai-mark{font-size:.8rem}
 .ai-card h3{font-size:1.05rem;margin:0 0 .5rem}
 .ai-grid{display:grid;gap:0 1rem;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .suggestion .kind{margin:0;font:700 .75rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#3b6c8a}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;word-break:break-all}.documents{margin-top:.35rem}.documents .list{margin:.2rem 0}
 .explained{padding-left:1.2rem}.explained li{margin:.6rem 0}.explained p{margin:.2rem 0}.explained .key{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85rem}
 .decide{display:grid;gap:.5rem;margin-top:.75rem;border-top:1px dashed var(--line);padding-top:.75rem}
 .decided{margin:.75rem 0 0;border-top:1px dashed var(--line);padding-top:.6rem}

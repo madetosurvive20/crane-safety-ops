@@ -308,7 +308,7 @@ function personFile(p: Print, file: CertificationFile, statuses: Status[], withR
     ...file.attachments
       .filter((x) => x.target === target && x.target_id === id)
       .sort(latestFirst)
-      .map((x) => `File: ${x.file_name} (${x.size_bytes.toLocaleString('en-US')} bytes). SHA-256 ${x.sha256}`),
+      .map((x) => `File: ${x.file_name} (${x.size_bytes.toLocaleString('en-US')} bytes)${x.kept_in_records ? ', kept in the records' : ''}. SHA-256 ${x.sha256}`),
     ...amended(target, id),
   ]
   const classLabel = (program: string, serviceClass: string) => p.words.classTitle(program, serviceClass)!

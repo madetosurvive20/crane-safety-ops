@@ -196,79 +196,81 @@ export async function approveLiftPlan(
 
 /** The company's load charts, each with its rows and check, and its lift plans (from `plans_from` on, or all), each with its approval. */
 export async function loadLiftRecords(db: Db, scope: Scope, o: { plans_from?: string; plans?: boolean } = {}): Promise<LiftRecords> {
-  const tenantId = scope.tenant.tenant_id
-  return reading(db, { tenant_id: tenantId }, async () => {
-    const charts = await db.query<Record<string, unknown>>(
-      `select c.id::text as id, e.equipment_number, c.title, c.source, c.entered_how, c.entered_by, ${at('c.entered_at')}, ${at('c.recorded_at')}, c.recorded_by,
-              k.id::text as k_id, k.result, k.note, k.checked_by, k.checked_by_title, to_json(k.checked_at) #>> '{}' as k_at, k.recorded_by as k_by
-       from load_chart c join equipment e on e.tenant_id = c.tenant_id and e.id = c.equipment_id
-       left join load_chart_check k on k.tenant_id = c.tenant_id and k.chart_id = c.id
-       where c.tenant_id = $1 order by e.equipment_number, c.recorded_at, c.id`,
-      [tenantId],
-    )
-    const rows = await db.query<{ chart_id: string; boom_ft: number; radius_ft: number; capacity_lb: number }>(
-      'select chart_id::text as chart_id, boom_ft::float8 as boom_ft, radius_ft::float8 as radius_ft, capacity_lb from load_chart_row where tenant_id = $1 order by chart_id, boom_ft, radius_ft',
-      [tenantId],
-    )
-    const plans =
-      o.plans === false
-        ? []
-        : await db.query<Record<string, unknown>>(
-            `select p.id::text as id, e.equipment_number, p.chart_id::text as chart_id, p.lift_date::text as lift_date, p.site, p.description, p.level, p.share::float8 as share,
-                    p.inputs, p.results, p.planned_by, ${at('p.planned_at')}, p.attestation, ${at('p.recorded_at')}, p.recorded_by,
-                    a.id::text as a_id, a.approved_by, a.approved_by_title, a.note as a_note, to_json(a.approved_at) #>> '{}' as a_at, a.recorded_by as a_by
-             from lift_plan p join equipment e on e.tenant_id = p.tenant_id and e.id = p.equipment_id
-             left join lift_plan_approval a on a.tenant_id = p.tenant_id and a.plan_id = p.id
-             where p.tenant_id = $1 and ($2::date is null or p.lift_date >= $2::date) order by p.lift_date, p.recorded_at, p.id`,
-            [tenantId, o.plans_from ?? null],
-          )
-    const rowsOf = new Map<string, ChartRow[]>()
-    for (const r of rows) {
-      const list = rowsOf.get(r.chart_id) ?? []
-      list.push({ boom_ft: Number(r.boom_ft), radius_ft: Number(r.radius_ft), capacity_lb: Number(r.capacity_lb) })
-      rowsOf.set(r.chart_id, list)
-    }
-    const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T
-    return {
-      charts: charts.map(
-        (c): LoadChart => ({
-          id: c.id as string,
-          equipment_number: c.equipment_number as string,
-          title: c.title as string,
-          source: c.source as string,
-          entered_how: c.entered_how as EnteredHow,
-          entered_by: c.entered_by as string,
-          entered_at: c.entered_at as string,
-          recorded_at: c.recorded_at as string,
-          recorded_by: c.recorded_by as string,
-          rows: rowsOf.get(c.id as string) ?? [],
-          check: c.k_id
-            ? { id: c.k_id as string, result: c.result as 'matches' | 'does_not_match', note: (c.note as string | null) ?? null, checked_by: c.checked_by as string, checked_by_title: (c.checked_by_title as string | null) ?? null, checked_at: c.k_at as string, recorded_by: c.k_by as string }
-            : null,
-        }),
-      ),
-      plans: plans.map(
-        (p): LiftPlan => ({
-          id: p.id as string,
-          equipment_number: p.equipment_number as string,
-          chart_id: p.chart_id as string,
-          lift_date: p.lift_date as string,
-          site: p.site as string,
-          description: p.description as string,
-          level: p.level as 'standard' | 'critical',
-          share: Number(p.share),
-          inputs: json(p.inputs),
-          results: json(p.results),
-          planned_by: p.planned_by as string,
-          planned_at: p.planned_at as string,
-          attestation: p.attestation as string,
-          recorded_at: p.recorded_at as string,
-          recorded_by: p.recorded_by as string,
-          approval: p.a_id
-            ? { id: p.a_id as string, approved_by: p.approved_by as string, approved_by_title: (p.approved_by_title as string | null) ?? null, note: (p.a_note as string | null) ?? null, approved_at: p.a_at as string, recorded_by: p.a_by as string }
-            : null,
-        }),
-      ),
-    }
-  })
+  return reading(db, { tenant_id: scope.tenant.tenant_id }, () => liftRecordsIn(db, scope.tenant.tenant_id, o))
+}
+
+/** The same, read inside a snapshot already begun: for a print that reads several kinds of record at one moment. */
+export async function liftRecordsIn(db: Db, tenantId: string, o: { plans_from?: string; plans?: boolean } = {}): Promise<LiftRecords> {
+  const charts = await db.query<Record<string, unknown>>(
+    `select c.id::text as id, e.equipment_number, c.title, c.source, c.entered_how, c.entered_by, ${at('c.entered_at')}, ${at('c.recorded_at')}, c.recorded_by,
+            k.id::text as k_id, k.result, k.note, k.checked_by, k.checked_by_title, to_json(k.checked_at) #>> '{}' as k_at, k.recorded_by as k_by
+     from load_chart c join equipment e on e.tenant_id = c.tenant_id and e.id = c.equipment_id
+     left join load_chart_check k on k.tenant_id = c.tenant_id and k.chart_id = c.id
+     where c.tenant_id = $1 order by e.equipment_number, c.recorded_at, c.id`,
+    [tenantId],
+  )
+  const rows = await db.query<{ chart_id: string; boom_ft: number; radius_ft: number; capacity_lb: number }>(
+    'select chart_id::text as chart_id, boom_ft::float8 as boom_ft, radius_ft::float8 as radius_ft, capacity_lb from load_chart_row where tenant_id = $1 order by chart_id, boom_ft, radius_ft',
+    [tenantId],
+  )
+  const plans =
+    o.plans === false
+      ? []
+      : await db.query<Record<string, unknown>>(
+          `select p.id::text as id, e.equipment_number, p.chart_id::text as chart_id, p.lift_date::text as lift_date, p.site, p.description, p.level, p.share::float8 as share,
+                  p.inputs, p.results, p.planned_by, ${at('p.planned_at')}, p.attestation, ${at('p.recorded_at')}, p.recorded_by,
+                  a.id::text as a_id, a.approved_by, a.approved_by_title, a.note as a_note, to_json(a.approved_at) #>> '{}' as a_at, a.recorded_by as a_by
+           from lift_plan p join equipment e on e.tenant_id = p.tenant_id and e.id = p.equipment_id
+           left join lift_plan_approval a on a.tenant_id = p.tenant_id and a.plan_id = p.id
+           where p.tenant_id = $1 and ($2::date is null or p.lift_date >= $2::date) order by p.lift_date, p.recorded_at, p.id`,
+          [tenantId, o.plans_from ?? null],
+        )
+  const rowsOf = new Map<string, ChartRow[]>()
+  for (const r of rows) {
+    const list = rowsOf.get(r.chart_id) ?? []
+    list.push({ boom_ft: Number(r.boom_ft), radius_ft: Number(r.radius_ft), capacity_lb: Number(r.capacity_lb) })
+    rowsOf.set(r.chart_id, list)
+  }
+  const json = <T>(v: unknown): T => (typeof v === 'string' ? JSON.parse(v) : v) as T
+  return {
+    charts: charts.map(
+      (c): LoadChart => ({
+        id: c.id as string,
+        equipment_number: c.equipment_number as string,
+        title: c.title as string,
+        source: c.source as string,
+        entered_how: c.entered_how as EnteredHow,
+        entered_by: c.entered_by as string,
+        entered_at: c.entered_at as string,
+        recorded_at: c.recorded_at as string,
+        recorded_by: c.recorded_by as string,
+        rows: rowsOf.get(c.id as string) ?? [],
+        check: c.k_id
+          ? { id: c.k_id as string, result: c.result as 'matches' | 'does_not_match', note: (c.note as string | null) ?? null, checked_by: c.checked_by as string, checked_by_title: (c.checked_by_title as string | null) ?? null, checked_at: c.k_at as string, recorded_by: c.k_by as string }
+          : null,
+      }),
+    ),
+    plans: plans.map(
+      (p): LiftPlan => ({
+        id: p.id as string,
+        equipment_number: p.equipment_number as string,
+        chart_id: p.chart_id as string,
+        lift_date: p.lift_date as string,
+        site: p.site as string,
+        description: p.description as string,
+        level: p.level as 'standard' | 'critical',
+        share: Number(p.share),
+        inputs: json(p.inputs),
+        results: json(p.results),
+        planned_by: p.planned_by as string,
+        planned_at: p.planned_at as string,
+        attestation: p.attestation as string,
+        recorded_at: p.recorded_at as string,
+        recorded_by: p.recorded_by as string,
+        approval: p.a_id
+          ? { id: p.a_id as string, approved_by: p.approved_by as string, approved_by_title: (p.approved_by_title as string | null) ?? null, note: (p.a_note as string | null) ?? null, approved_at: p.a_at as string, recorded_by: p.a_by as string }
+          : null,
+      }),
+    ),
+  }
 }

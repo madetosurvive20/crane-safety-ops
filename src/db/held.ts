@@ -487,7 +487,7 @@ export async function amendRecord(
 }
 
 /** What concerns a medical examination is written only by an account that keeps medical records. */
-async function keeperOnly(db: Db, scope: Scope, userId: string | undefined, what: string): Promise<void> {
+export async function keeperOnly(db: Db, scope: Scope, userId: string | undefined, what: string): Promise<void> {
   const ok = await asTenant(db, { tenant_id: scope.tenant.tenant_id, user_id: userId }, async () => (await db.query<{ ok: boolean }>('select keeps_medical_records($1) as ok', [scope.tenant.tenant_id]))[0]?.ok)
   if (!ok) throw new Error(`${what} recorded only by an account designated to keep medical records, in force today. Nothing was recorded.`)
 }
@@ -549,7 +549,8 @@ export async function loadCertificationFiles(db: Db, tenantId: string, options: 
        from certification_amendment t where t.tenant_id = $1 and (t.target <> 'examination' or ${medical}) order by t.recorded_at, t.id`,
     )
     const attachments = await of(
-      `select t.worker_id::text as worker_id, t.id::text as id, t.target, t.target_id::text as target_id, t.file_name, t.size_bytes::float8 as size_bytes, t.sha256, ${at('t.recorded_at')}
+      `select t.worker_id::text as worker_id, t.id::text as id, t.target, t.target_id::text as target_id, t.file_name, t.size_bytes::float8 as size_bytes, t.sha256, ${at('t.recorded_at')},
+              exists (select 1 from certification_document d where d.tenant_id = t.tenant_id and d.attachment_id = t.id) as kept_in_records
        from certification_attachment t where t.tenant_id = $1 and (t.target <> 'examination' or ${medical}) order by t.recorded_at, t.id`,
     )
     const summaries = await of(

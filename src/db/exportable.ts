@@ -99,6 +99,14 @@ export const EXPORTABLE_TABLES: Readonly<Record<string, ExportableTable>> = {
     restricted_rows: { rule: 'medical_records', open: "t.target <> 'examination'", left_out: 'Files kept with medical examinations' },
     order: 't.recorded_at, t.id',
   },
+  certification_document: {
+    from: 'certification_document t',
+    tenant: 't.tenant_id',
+    date: { column: 't.recorded_at', type: 'instant' },
+    restricted_rows: { rule: 'medical_records', open: "t.target <> 'examination'", left_out: 'Documents kept with medical examinations' },
+    order: 't.recorded_at, t.id',
+    file: FILE,
+  },
   medical_examination: { from: 'medical_examination t', tenant: 't.tenant_id', date: { column: 't.exam_date', type: 'date' }, order: 't.exam_date, t.id' },
   medical_examination_result: { ...child('medical_examination_result', 'medical_examination', 'id', 'exam_date', 'date', 't.id'), order: 'r.exam_date, t.id', restricted: 'medical_records' },
   // A draft has no time of completion and is not a record: a period never finds one.

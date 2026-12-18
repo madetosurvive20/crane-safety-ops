@@ -80,7 +80,7 @@ export function decisionSectionFor(c: FieldContext, file: CertificationFile, des
     for (const x of on) if (!x.temporary || (x.valid_until && x.valid_until >= c.today)) printable.add(x.id)
     if (canDecide && !on.some((x) => !x.temporary) && signerFor(c.p.vertical, designations, c.s.account.display_name, c.today, d.program)) issuable.add(s.certified.id)
   }
-  return decisionSection(c.frame(file.worker.name, 'people'), { file, vertical: c.p.vertical, canDecide, whyNot, issuable, printable })
+  return decisionSection(c.frame(file.worker.name, 'people'), { file, vertical: c.p.vertical, canDecide, whyNot, issuable, printable, canFile: c.staff && c.s.account.worker_number !== file.worker.number })
 }
 
 /** Whether this account may record a decision on the person: for the readiness card's link. */

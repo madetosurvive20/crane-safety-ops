@@ -6,6 +6,7 @@ import type { EquipmentRecords, VerticalConfig } from '../config/schema.ts'
 import { appliesTo, workOf } from '../equipment/records.ts'
 import { printDay, printTime } from '../export/dates.ts'
 import { type Frame, day, esc, layout } from './pages.ts'
+import { documentLines } from './document-pages.ts'
 
 /**
  * The screens for two records the store has kept since they were built: the
@@ -42,13 +43,14 @@ type Evidence = CertificationFile['evidence'][number]
 export const kindTitle = (v: VerticalConfig, kind: string) => v.certification_file?.evidence_kinds[kind] ?? kind
 export const programTitle = (v: VerticalConfig, id: string | null) => (id ? (v.certification_programs.find((p) => p.id === id)?.title ?? id) : null)
 
-function evidenceItem(vertical: VerticalConfig, e: Evidence, tz: string): string {
+function evidenceItem(vertical: VerticalConfig, e: Evidence, tz: string, file: CertificationFile, canFile: boolean): string {
   const lines = detailLines(vertical, e, printDay)
   return `<li><strong>${esc(kindTitle(vertical, e.kind))}</strong> · ${esc(day(e.event_date))} · <span class="${e.result === 'pass' || e.result === 'eligible' || e.result === 'noted' ? '' : 'bad-text'}">${esc(RESULT_TITLES[e.result])}${e.score !== null ? `, ${esc(e.score)}` : ''}</span>
   <br><span class="muted">${esc(programTitle(vertical, e.program) ?? 'Not under one program')}${e.conducted_by ? ` · conducted by ${esc(e.conducted_by)}` : ''}</span>
   ${lines.length ? `<br>${lines.map(esc).join('<br>')}` : ''}
   ${e.summary ? `<br>${esc(e.summary)}` : ''}
-  <br><span class="muted">Entered${e.recorded_at ? ` ${esc(printTime(e.recorded_at, tz))}` : ''} by ${esc(e.recorded_by ?? '—')}</span></li>`
+  <br><span class="muted">Entered${e.recorded_at ? ` ${esc(printTime(e.recorded_at, tz))}` : ''} by ${esc(e.recorded_by ?? '—')}</span>
+  ${documentLines(file, 'evidence', e.id, canFile, tz)}</li>`
 }
 
 /** What the file holds toward a certification: met, or what is missing; the credentials' limits; what it would rely on, and how long it could run. */
@@ -97,7 +99,7 @@ ${o.canDecide ? `<div class="actions"><a class="primary" href="${personHref(n)}/
 <p class="muted">This reads the file; it certifies no one. A certification is a decision a person records, and the file is checked again when it is.</p>`
   return `<section class="card" id="evidence"><div class="title-row"><h2>Evidence on file</h2>${o.canRecord ? `<div class="actions"><a class="primary" href="${personHref(n)}/evidence">Enter evidence</a></div>` : ''}</div>
 ${o.whyNot ? `<p class="muted">${esc(o.whyNot)}</p>` : ''}
-${list.length ? `<ul class="list">${list.map((e) => evidenceItem(o.vertical, e, tz)).join('')}</ul>` : '<p class="muted">No evidence on file.</p>'}
+${list.length ? `<ul class="list">${list.map((e) => evidenceItem(o.vertical, e, tz, o.file, o.canRecord)).join('')}</ul>` : '<p class="muted">No evidence on file.</p>'}
 </section>
 <section class="card" id="readiness"><h2>What the file holds toward a certification</h2>
 <form method="get" action="${personHref(n)}#readiness" class="stack"><label>Program and class<select name="check" required><option value="">Choose one</option>${options}</select></label><button>Check the file</button></form>

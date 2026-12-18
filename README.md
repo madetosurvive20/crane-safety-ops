@@ -609,6 +609,46 @@ put right by recording another decision. The rules are in `src/certification/dec
 and `recordDecision` and `issueCertificate` in `src/db/held.ts`; the screens are
 `src/web/decision-pages.ts` and `src/web/decision-routes.ts`.
 
+### The documents behind evidence and decisions
+
+Under each piece of evidence and each decision on a person's page, **Documents** lists the
+files kept with it: the signed evaluation form, a scan of the operator's card, the training
+roster, the letter a decision rests on. Each shows its name, size, when it was filed and its
+SHA-256 fingerprint, and opens from the page. **Add the document** files one or more (a PDF,
+or a JPEG, PNG, WebP or HEIC photo or scan; up to six at a time, 8 MB each) with the box
+"This is a true copy of the document this record rests on" ticked.
+
+- **The file itself is kept in the records**, not only noted. Its note (name, size,
+  fingerprint) is written beside the record, and its bytes beside the note, in one
+  transaction. Both are written once and sealed. A wrong file is answered by filing the right
+  one beside it; nothing is removed.
+- **The database checks the bytes.** It works out the fingerprint from the bytes and refuses
+  a document whose size or fingerprint differs from its note, or that claims a different kind
+  of record than its note names.
+- **A document is shown only while it still matches its fingerprint.** If the stored bytes
+  ever hash to anything else, the app refuses to serve them and says why. That can only
+  happen if someone goes around the database's own rules, and the seal check reports it as
+  well. A PDF is downloaded, never opened inside the app's own page; a photo or scan is
+  shown as an image.
+- **Who may.** Managers and inspectors see and file documents. Nobody files in their own
+  file, and crew cannot. A document kept with a medical examination is behind the same lock as
+  the examination's results: only an account designated to keep medical records reads or
+  files it. The screens file none.
+- **In the print and the export.** The printed certification file lists each file under its
+  record with its size and fingerprint, and says when it is kept in the records. The records
+  export carries each document as a file of its own (`certification_document`), checked
+  against the fingerprint it was filed with. A document kept with a medical examination is
+  left out unless a keeper of medical records asks.
+
+Why it matters: 1926.1427(f)(6) requires the employer to document each evaluation, and a
+signed form you can produce on the day it is asked for is better proof than an entry that
+says one exists. The file is kept as sent. The app does not read what the document says; the
+person filing it attests that it is a true copy, and the record names them.
+
+The demo keeps a made-up evaluation form with Riley Operator's evaluation. The store is
+`keepDocuments` and `loadDocument` in `src/db/documents.ts` (migration 0020); the screens are
+`src/web/document-pages.ts` and `src/web/document-routes.ts`.
+
 ### The AI advisor
 
 For managers and inspectors, and only in a company that has switched on the `ai_advisor`
@@ -669,6 +709,18 @@ stands that day, open deficiencies, and then, newest first:
 - **Corrective actions.** Each finding with its source, owner, due date and status (late ones
   say how late), and every step: assigned, progress, due date moved, done, verified or not,
   cancelled.
+- **Lift plans.** Each lift planned on it: what was lifted, the load chart it was worked out
+  against, the load, rigging and hook block and their total, the chart's capacity at the
+  radius and boom length and the load's share of it, the support and ground bearing, power
+  lines and what keeps the crane clear of them, why it is critical, the planner's statement,
+  and the approval (a critical lift with none says it is not made until it is approved).
+- **Lift briefings.** Each briefing held at it: who led it, the lifts it was for, each topic
+  as answered (covered or does not apply), who signed in for what role and when, and who was
+  refused and why.
+- **Load charts.** Each chart entered for it, how it was entered, its rows by boom length
+  (up to 120 rows; a longer chart is summarized and each row is in the records export), and
+  the second person's check against the manufacturer's chart, or that it was not checked
+  and no plan may use it.
 - **Assembly work, set-ups, safety devices and operational aids, and every inspection** with
   each item and its result.
 
@@ -677,7 +729,10 @@ tagged crane is in service. Photos are not printed. Each one is named under its 
 or action step with its type, size and SHA-256 fingerprint. The photo itself is a file in the
 records export, and a copy whose fingerprint matches is the one kept. With the seal, each
 record is marked "Not changed since". The print is `src/compliance/adapters/equipment-file.ts`;
-the records it reads are loaded by `loadEquipmentFiles` in `src/db/equipment.ts`.
+the records it reads are loaded by `loadEquipmentFiles` in `src/db/equipment.ts`, with the lift
+records read in the same snapshot as the rest, so the print shows one moment. A plan that
+names a chart not in the file, or a briefing that names a plan, topic or role the file or
+configuration does not have, refuses the whole print instead of printing part of it.
 
 ### The records export
 
@@ -767,11 +822,6 @@ history.
 
 If the database user may not create roles, the app runs as that user and prints a warning.
 
-The printed equipment file does not yet include load charts, lift plans or briefings; the
-records export does. Copies of the documents behind
-evidence and decisions (a scanned certification card) can be kept through `attachFile` in
-`src/db/held.ts`, but not yet from a screen.
-
 The database needs PostgreSQL 15 or later (migration 0010 uses `unique nulls not distinct`).
 
 ## Checks
@@ -845,6 +895,12 @@ and have counsel or your safety director review how the company procedure reads 
 
 Not built yet, in the order I would suggest:
 
-1. **Upload the document behind evidence and decisions** (a scanned certification card, the
-   signed evaluation) from the screens, kept with its fingerprint.
-2. **Load charts, lift plans and lift briefings in the printed crane record.**
+1. **Run it for real.** Host it behind HTTPS on a managed PostgreSQL, with nightly backups
+   that include the kept documents and photos, and a restore that has actually been tried.
+   The records are only as good as the copy you can produce when asked.
+2. **Reminders that reach people.** An email or text to the person and their manager when a
+   check is 30 days from due, and to the crane's crew when a stop is put on it. Today the
+   board shows them, but only to someone who looks.
+3. **Working where the signal is poor.** Let a phone take an inspection, a tag or a wind
+   reading with no connection and send it when it has one, with the time it was taken, not
+   the time it arrived.

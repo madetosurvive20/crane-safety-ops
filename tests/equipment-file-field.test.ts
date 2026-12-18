@@ -90,3 +90,48 @@ describe('the printed crane record: tags, wind, corrective actions and photos', 
     expect(section(lines, 'WIND')).toContain('Dec 17, 2026, 10:30 AM CST · 28 mph gusting 34 mph · at or over its limit of 30 mph')
   })
 })
+
+describe('the printed crane record: lift plans, lift briefings and load charts', () => {
+  it('prints each lift planned on the crane with its figures, why it is critical, and whether it was approved', async () => {
+    const plans = section(await print('MC-204'), 'LIFT PLANS')
+    expect(plans[0]).toMatch(/^Newest first\. Each lift as planned, worked out against a load chart a second person checked \(the manufacturer's load chart; 29 CFR$/)
+    // The newest first: tomorrow's lift, not yet approved; then today's, approved the day before.
+    const tomorrow = plans.indexOf('Dec 18, 2026 · Critical lift · Riverside Rooftop Unit Lift')
+    const today = plans.indexOf('Dec 17, 2026 · Critical lift · Riverside Rooftop Unit Lift')
+    expect(tomorrow).toBeGreaterThan(0)
+    expect(today).toBeGreaterThan(tomorrow)
+    expect(plans.slice(today + 1).join(' ')).toContain('Load 7,200 lb, rigging 450 lb, hook block 650 lb: 8,300 lb in all.')
+    expect(plans.slice(today + 1)).toContain('At 48 ft radius on 70 ft of boom the chart allows 10,400 lb: the load is 79.9% of it.')
+    expect(plans.slice(today + 1)).toContain("Critical because 79.9% of the chart, at or over the company's 75.0%; power lines are near the work.")
+    expect(plans.slice(today + 1)).toContain('Approved Dec 16, 2026, 02:00 PM CST by Sam Supervisor, Safety Director: Reviewed with the crew lead at the site.')
+    expect(plans.slice(tomorrow + 1, today)).toContain('Not approved. A critical lift is not made until it is.')
+    expect(plans.filter((l) => NOW_ENTERED.test(l))).toHaveLength(2)
+  })
+
+  it('prints each briefing: the lifts it was for, each topic as answered, who signed in and who was refused', async () => {
+    const briefings = section(await print('MC-204'), 'LIFT BRIEFINGS')
+    const text = briefings.join(' ')
+    expect(briefings).toContain('Dec 17, 2026, 07:15 AM CST · Led by Lou Competent, Lift Supervisor')
+    expect(briefings).toContain('For the lifts planned that day: Rooftop air handling unit 1, set on its curb (critical).')
+    expect(briefings).toContain('Power lines: where they are, the distance kept, and who watches it: Covered.')
+    expect(briefings).toContain('Hoisting people: the platform, its trial lift, and fall protection: Does not apply.')
+    expect(text).toContain('Signed in (3): Morgan Operator (E-206), operator, Dec 17, 2026, 07:18 AM CST, signed in by the leader;')
+    expect(text).toContain('Quinn Roofer, Example Roofing (made up), works in the swing area or near the load')
+    expect(text).toContain('Refused Dec 17, 2026, 07:21 AM CST: Casey Rigger (E-208), rigger. Casey Rigger cannot work as rigger on MC-204 today: stopped from Qualified rigger service since Dec 16, 2026.')
+    expect(text).toContain('Leader\'s statement: "I led this briefing and covered what is marked covered."')
+    // A briefing with no lift planned that day says so.
+    expect(section(await print('TC-1'), 'LIFT BRIEFINGS')).toContain('No lift was planned on it that day.')
+  })
+
+  it("prints each load chart's rows by boom length, and the second person's check, or that it was not checked", async () => {
+    const charts = section(await print('MC-204'), 'LOAD CHARTS')
+    expect(charts).toContain("Main boom, full counterweight, outriggers fully extended, 360° · Checked: matches")
+    expect(charts).toContain('Typed in by hand by Lou Competent, Dec 06, 2026, 03:00 PM CST.')
+    expect(charts).toContain('Boom 38 ft: 10 ft 41,050 lb; 12 ft 36,500 lb; 15 ft 31,300 lb; 20 ft 25,250 lb; 25 ft 21,200 lb; 30 ft 18,250 lb.')
+    expect(charts).toContain("Checked against the manufacturer's chart by Pat Inspector, Crane Inspector, Dec 07, 2026, 10:00 AM CST: it matches.")
+    const unchecked = section(await print('MC-310'), 'LOAD CHARTS')
+    expect(unchecked).toContain('Main boom, full counterweight, outriggers fully extended, 360° · Not checked')
+    expect(unchecked).toContain("Not yet checked against the manufacturer's chart: no plan may use it until a second person does.")
+    expect(section(await print('MC-310'), 'LIFT PLANS')).toContain('None on record.')
+  })
+})

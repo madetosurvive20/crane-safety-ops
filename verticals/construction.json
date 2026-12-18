@@ -2343,6 +2343,7 @@
         "certificate",
         "certification_amendment",
         "certification_attachment",
+        "certification_document",
         "designation",
         "designation_end",
         "designation_evidence",
@@ -2350,7 +2351,7 @@
       ],
       "authority": "29 CFR 1910.178(l)(6) applied by 1926.602(d); 1926.1427; 1926.1428; 1926.1404; 1926.1401; 1926.503(b)",
       "minimum": "No rule here states a period. A powered industrial truck operator is evaluated at least every three years (1910.178(l)(4)(iii)), so the last training and evaluation are kept at least until the next. A crane operator's evaluation is documented and kept available at the worksite (1926.1427), and a signal person's qualification likewise at the site (1926.1428(a)), for as long as the person works under it. The latest fall protection training certification is kept (1926.503(b)(2)).",
-      "not_held": "The files kept with a record: each is listed with its name, its size and the hash it was stored under, and the file itself stays where the employer stores it.",
+      "not_held": "A file noted with a record but stored elsewhere: it is listed with its name, its size and the hash it was stored under, and the file itself stays where the employer stores it. A document filed from the screens is kept in the records and exported as a file of its own.",
       "note": "Verify against the current edition."
     },
     {
