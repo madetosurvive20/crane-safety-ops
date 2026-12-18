@@ -999,7 +999,8 @@ history.
 | Variable | What it does |
 |---|---|
 | `TENANT_FILE` | Which company to serve. Default: `tenants/pilot-crane.json`. |
-| `DATABASE_URL` | Use a PostgreSQL server instead of `./data`. |
+| `DATABASE_URL` | Use a PostgreSQL server instead of `./data`. With `DEMO=1`, the demo's own database, emptied at every start (see "A free demo on Render"). |
+| `DEMO_PASSWORD` | Demo only: one password, at least 12 characters, for every made-up account, kept across restarts. Without it the demo makes new random ones at each start. Set outside the demo, it stops the app. |
 | `DATA_DIR` | Where the on-disk data is kept. |
 | `PORT` / `HOST` | Where to listen. Default: `127.0.0.1:3000`. |
 | `COOKIE_SECURE=1` | Mark the session cookie Secure and send `Strict-Transport-Security`. Set this behind HTTPS, and only there. |
@@ -1073,6 +1074,50 @@ What to know before relying on it:
   another host and proven against the seals.
 - **A restore that has not been tried is a hope.** Restore last night's backup into a
   scratch database once a month and keep the printed result.
+
+## A free demo on Render
+
+For showing the app to prospects without a server of your own, and without leaving a
+computer awake. **Made-up data only.** The address is public: tell people to type in
+nothing about real people, and never point it at a company's records.
+
+It costs nothing on two free plans: Render runs the app, and Neon keeps the demo's
+made-up records. The demo cannot keep them in memory on Render: the in-memory database
+needs about 400 MB at rest and up to 770 MB while it starts, and Render's free plan stops
+an app at 512 MB. With its own PostgreSQL the demo stayed under 265 MB while every page
+was opened as four different users (415 pages, no errors).
+
+What a visitor sees: the demo sleeps after 15 minutes with no visitors and takes about a
+minute to wake, so open the link a minute before you show it. Every wake-up starts it
+fresh, with new made-up records dated from today. Anything a prospect typed is gone,
+and the password stays the same.
+
+1. **Neon** (neon.com): sign up, create a project in region **AWS US East 2 (Ohio)**, and
+   copy its connection string (Connect, then the string that starts `postgresql://`).
+   Use a project for the demo alone.
+2. **Render** (render.com): sign up with GitHub, choose **New > Blueprint**, and pick
+   this repository. Render reads `render.yaml` and asks for two values:
+   - `DATABASE_URL`: the Neon connection string.
+   - `DEMO_PASSWORD`: a password of at least 12 characters for every made-up account.
+3. Deploy. The address is on the service's page (`https://<name>.onrender.com`). Sign in
+   with company `pilot_lift` and user `manager`, `inspector`, `lou` or `casey`, or company
+   `example_contractor` and user `manager`, all with that password.
+
+Both values are typed into Render and nowhere else; `render.yaml` holds neither. A push
+to `main` redeploys the demo.
+
+The demo empties its database every time it starts, so it is guarded. It marks a
+database it has made, in a schema of its own (`crane_demo`) that no export or backup
+reads. It refuses, before changing anything, a database that has tables and no mark:
+a company's real database given by mistake stops the demo instead of being wiped.
+`DEMO_PASSWORD` and the emptying work only with `DEMO=1`. Set without it, the app does
+not start.
+
+Render's free database would also work, but it expires 30 days after it is made, and
+Render deletes it 14 days after that. Neon's free plan does not expire. The demo's
+reminder check runs every 4 minutes (`REMINDER_MINUTES=4`). That keeps the Neon database
+from going to sleep while the demo is awake, and both sleep once nobody visits. The
+demo sends no email or text.
 
 ## Putting it on a host
 

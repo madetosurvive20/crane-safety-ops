@@ -1,0 +1,48 @@
+# The demo on Render's free plan: made-up data only, never a company's records.
+# README.md, "A free demo on Render", says how to set it up.
+#
+# Render reads this file when you choose New > Blueprint and pick this repository.
+# It asks for the two values marked sync: false. They are typed into Render only,
+# never into this file, which is public.
+#
+# What the free plan does: the demo sleeps after 15 minutes with no visitors and
+# takes about a minute to wake. Every wake-up starts it fresh: the demo empties
+# its database, fills it again with made-up records dated from today, and the
+# sign-ins keep the password in DEMO_PASSWORD.
+services:
+  - type: web
+    name: crane-safety-ops-demo
+    runtime: node
+    plan: free
+    # Ohio, next to a Neon database in AWS us-east-2 (Ohio), so every page is quick.
+    region: ohio
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci
+    # Node directly rather than through npm, which would take memory for nothing.
+    startCommand: node --import tsx src/main.ts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DEMO
+        value: "1"
+      # Render answers on HTTPS and passes requests on to the app inside.
+      - key: HOST
+        value: 0.0.0.0
+      - key: COOKIE_SECURE
+        value: "1"
+      # The demo's reminder check runs every 4 minutes and touches the database,
+      # so a free Neon database (asleep after 5 idle minutes) stays awake while
+      # the demo is awake. The demo sends nothing: messages stay in its outbox.
+      - key: REMINDER_MINUTES
+        value: "4"
+      # One password, at least 12 characters, for every made-up account. Give it
+      # only to the people you show the demo to.
+      - key: DEMO_PASSWORD
+        sync: false
+      # An empty PostgreSQL for the demo alone (Neon's free plan, region AWS
+      # us-east-2). The demo empties it at every start, so never give it a
+      # database with real records: it refuses one it did not make.
+      - key: DATABASE_URL
+        sync: false

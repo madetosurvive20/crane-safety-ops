@@ -9,6 +9,7 @@ import { loadEquipmentFiles } from '../db/equipment.ts'
 import { loadCertificationFiles } from '../db/held.ts'
 import { type Migration, migrateUp, readMigrations, schemaProblems } from '../db/migrate.ts'
 import { syncTenant, syncVertical } from '../db/sync.ts'
+import { resetDemoDatabase } from '../demo/reset.ts'
 import { seedDemo, seedDemoContacts, seedSecondCompany } from '../demo/seed.ts'
 import { appliesTo, typeOf } from '../equipment/records.ts'
 import { dateIn } from '../export/dates.ts'
@@ -34,6 +35,7 @@ import { type Entry, entryAnswer, entryFrom } from './entry.ts'
 import { entryByRef } from '../db/entries.ts'
 import { type ReminderSchedule, scheduleReminders } from '../notify/schedule.ts'
 import { type Senders, sendersFromEnv } from '../notify/senders.ts'
+import { fixedDemoPassword } from './demo-password.ts'
 import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage, outboxPage } from './pages.ts'
 
 /** The phone's helper for working with no signal (src/web/phone), served as written. */
@@ -394,9 +396,15 @@ class Lock {
 /** Opens the database, brings its schema up to date, and serves the app. */
 export async function startServer(platform: Platform): Promise<Server> {
   const demo = process.env.DEMO === '1'
+  // Checked before anything starts: set outside the demo, it stops the app.
+  const fixedPassword = fixedDemoPassword(process.env)
   const platforms = [platform]
   let db: Db
-  if (demo) db = await memoryDb()
+  if (demo && process.env.DATABASE_URL) {
+    // The demo in a small database of its own, so the app fits a free host: wiped and filled again at every start.
+    db = await connect(process.env.DATABASE_URL)
+    await resetDemoDatabase(db)
+  } else if (demo) db = await memoryDb()
   else if (process.env.DATABASE_URL) db = await connect(process.env.DATABASE_URL)
   else {
     const dir = resolve(process.env.DATA_DIR ?? 'data')
@@ -411,7 +419,7 @@ export async function startServer(platform: Platform): Promise<Server> {
     const second = initPlatform({ verticalsDir: resolve(process.env.VERTICALS_DIR ?? 'verticals'), tenantFile: resolve('tenants/example-construction.json') })
     await seedSecondCompany(db, second, day)
     platforms.push(second)
-    console.log('Demo data for', day, '(made up; kept in memory and gone when the app stops). Sign in with:')
+    console.log('Demo data for', day, process.env.DATABASE_URL ? '(made up; kept in the demo\'s own database and wiped when the app starts again). Sign in with:' : '(made up; kept in memory and gone when the app stops). Sign in with:')
     for (const [p, username, display_name, role, worker_number] of [
       [platform, 'manager', 'Sam Supervisor', 'manager', undefined],
       [platform, 'inspector', 'Pat Inspector', 'inspector', undefined],
@@ -419,9 +427,9 @@ export async function startServer(platform: Platform): Promise<Server> {
       [platform, 'casey', 'Casey Rigger', 'crew', 'E-208'],
       [second, 'manager', 'Kim Owner', 'manager', undefined],
     ] as const) {
-      const password = randomBytes(9).toString('base64url')
+      const password = fixedPassword ?? randomBytes(9).toString('base64url')
       await createAccount(db, { tenant_id: p.tenant.tenant_id, username, display_name, role, worker_number, password, created_by: 'demo', same_person: true })
-      console.log(`  company ${p.tenant.tenant_id}  user ${username.padEnd(9)}  password ${password}  (${role})`)
+      console.log(`  company ${p.tenant.tenant_id}  user ${username.padEnd(9)}  password ${fixedPassword ? '(the one in DEMO_PASSWORD)' : password}  (${role})`)
     }
     await seedDemoContacts(db, platform)
   } else {
