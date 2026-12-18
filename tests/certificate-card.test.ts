@@ -76,6 +76,22 @@ describe('the certificate card, for construction', () => {
     expect([e.code, e.problems]).toEqual(['nothing_to_export', ['PB-PIT-0042, Devon Sample (B-204): there is no evaluated date on record']])
   })
 
+  it('does not print the card once the evaluation is past the three years the rule allows, though the certificate runs on', () => {
+    const file = operator()
+    file.evidence = file.evidence.map((e) => (e.id === 'pe-2' ? { ...e, event_date: '2026-06-01' } : e))
+    const printOn = (day: string) => exportAt(builder(), { formatId: CARD, certificationFiles: [file], options: {} }, new Date(`${day}T18:00:00Z`))
+    // The day before it is due: printed.
+    expect(printOn('2029-05-30').files.map((f) => f.name)).toEqual(['certificate_PB-PIT-0042.pdf'])
+    // After: refused, with the rule.
+    const e = refusal(() => printOn('2029-07-01'))
+    expect([e.code, e.problems]).toEqual([
+      'nothing_to_export',
+      [
+        'PB-PIT-0042, Devon Sample (B-204): the holder may not work under it until the check is done again: the last evaluation of the operator\'s performance in the workplace on file is from 2026-06-01, and was due again 2029-05-31; it is done again every 3 years (29 CFR 1910.178(l)(4)(iii): at least once every three years)',
+      ],
+    ])
+  })
+
   it('is off until the tenant turns it on', () => {
     expect(refusal(() => card(builder([]), [operator()])).code).toBe('feature_off')
   })

@@ -29,8 +29,8 @@ stand that morning. Lines are grouped, most serious first:
 
 | Group | What puts a line there |
 |---|---|
-| **Stop**: not to work until put right | A tag on a crane. Wind at or over the crane's limit. An open hazard on a crane. A monthly or annual inspection overdue or never recorded. A crane assigned today that is not to be used. A person assigned to a role they are not certified for, on that type of crane, that day: expired, suspended, stopped from service, or owing retraining. A check a certification rests on that is past an interval that stops work: the crane operator's evaluation (company procedure) and the forklift evaluation (every three years, by rule). |
-| **To do** | Today's shift inspection is not yet recorded for a crane that is assigned. An inspection is due within 7 days. An assigned person's certification expires within 30 days. Wind at 80% or more of the limit, or a reading for a crane with no limit on record. No lift briefing yet today at a crane that is assigned and in service, or an assigned person who has not signed in to it. A corrective action with no owner, or past its due date. A check a certification rests on (the evaluation, practical test or training) that is past the interval the company set for doing it again, where that interval flags rather than stops. |
+| **Stop**: not to work until put right | A tag on a crane. Wind at or over the crane's limit. An open hazard on a crane. A monthly or annual inspection overdue or never recorded. A crane assigned today that is not to be used. A person assigned to a role they are not certified for, on that type of crane, that day: expired, suspended, stopped from service, or owing retraining. A check a certification rests on (the evaluation, practical test or training) that is past the interval for doing it again, or not on file at all: every program's, the forklift's by rule and the rest by company procedure. |
+| **To do** | Today's shift inspection is not yet recorded for a crane that is assigned. An inspection is due within 7 days. An assigned person's certification expires within 30 days. Wind at 80% or more of the limit, or a reading for a crane with no limit on record. No lift briefing yet today at a crane that is assigned and in service, or an assigned person who has not signed in to it. A corrective action with no owner, or past its due date. |
 | **Worth knowing** | A deficiency being watched from one inspection to the next. A sign-in to a lift briefing that was refused. A corrective action due within 3 days. A check due again within 30 days. |
 
 Below that are cards for each crane: in service, not to be used, or down in the yard; up or
@@ -50,14 +50,15 @@ authority:
 |---|---|---|---|---|
 | Powered industrial truck operator | Evaluation in the workplace | 3 years | 29 CFR 1910.178(l)(4)(iii) | Stop |
 | Crane operator | Employer's evaluation on the type | 3 years | Company procedure (1926.1427 leaves the interval to the employer) | Stop |
-| Qualified rigger | Practical demonstration | 3 years | Company procedure | To do |
-| A/D director | Assessment to direct the work | 3 years | Company procedure | To do |
-| Signal person | Practical test | 3 years | Company procedure | To do |
-| Fall protection | Training | 3 years | Company procedure (1926.503(c) also calls for retraining whenever there is reason to believe it is needed) | To do |
+| Qualified rigger | Practical demonstration | 3 years | Company procedure | Stop |
+| A/D director | Assessment to direct the work | 3 years | Company procedure | Stop |
+| Signal person | Practical test | 3 years | Company procedure | Stop |
+| Fall protection | Training | 3 years | Company procedure (1926.503(c) also calls for retraining whenever there is reason to believe it is needed) | Stop |
 
 The intervals marked company procedure are the company's to set: change `every_days` in the
-configuration. `stops: true` makes a past-due check stop the person from working, not just
-flag it.
+configuration. `stops: true` makes a past-due check stop the person from working; every
+interval shipped stops. Leave it out (or set it false) for one the company wants only flagged:
+the board then shows it as a to-do.
 
 **A stop is a stop everywhere.** A check past an interval that stops work, or never on file, is
 part of the person check that every screen and record uses (`notCertified` in
@@ -598,7 +599,10 @@ what it relied on, who recorded it and when, and the certificates issued on it.
   with a company device). It is signed by the signer, today, under their designation's
   title, and never on their own file.
 - **The card.** "Print the card" gives the wallet card, front and back, as a PDF, for a
-  certificate that can be carried today. Each printing is logged like any export.
+  certificate that can be carried today. Each printing is logged like any export. A card is
+  not printed while the holder is stopped, owes retraining, or is past the interval for a check
+  the certification rests on, though the certificate itself runs on: the card would say the
+  person may do work the company does not let them do.
 
 Every decision and certificate is written once and sealed (migration 0005). A mistake is
 put right by recording another decision. The rules are in `src/certification/decisions.ts`

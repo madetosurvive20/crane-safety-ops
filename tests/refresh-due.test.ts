@@ -46,6 +46,12 @@ describe('checks due again', () => {
     expect(due[0]!.authority).toContain('29 CFR 1910.178(l)(4)(iii)')
   })
 
+  it('stops work past every interval the company runs: none is a warning only', () => {
+    const intervals = p.vertical.certification_programs.flatMap((x) => x.requirements.filter((r) => r.refresh).map((r) => [x.id, r.label, r.refresh!.every_days, r.refresh!.stops]))
+    expect(intervals.map(([id]) => id)).toEqual(['powered_industrial_truck', 'crane_operator', 'qualified_rigger', 'ad_director', 'signal_person', 'fall_protection'])
+    expect(intervals.filter(([, , , stops]) => !stops)).toEqual([])
+  })
+
   it('words the interval', () => {
     expect([spanWords(1095), spanWords(365), spanWords(540), spanWords(30), spanWords(45)]).toEqual(['3 years', 'year', '18 months', 'month', '45 days'])
   })

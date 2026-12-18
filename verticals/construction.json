@@ -1468,7 +1468,8 @@
           },
           "refresh": {
             "every_days": 1095,
-            "authority": "Company procedure"
+            "authority": "Company procedure",
+            "stops": true
           }
         },
         {
@@ -1616,7 +1617,8 @@
           },
           "refresh": {
             "every_days": 1095,
-            "authority": "Company procedure"
+            "authority": "Company procedure",
+            "stops": true
           }
         }
       ],
@@ -1734,7 +1736,8 @@
           },
           "refresh": {
             "every_days": 1095,
-            "authority": "Company procedure"
+            "authority": "Company procedure",
+            "stops": true
           }
         }
       ],
@@ -1842,7 +1845,8 @@
           },
           "refresh": {
             "every_days": 1095,
-            "authority": "Company procedure; 29 CFR 1926.503(c) also calls for retraining whenever there is reason to believe it is needed"
+            "authority": "Company procedure; 29 CFR 1926.503(c) also calls for retraining whenever there is reason to believe it is needed",
+            "stops": true
           }
         }
       ],

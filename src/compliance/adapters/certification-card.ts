@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { type Certificate, type ProgramStanding, certificateOrder, classStanding, newestEvidence } from '../../certification/standing.ts'
-import { type Retraining, missingWords, retrainingIndicated } from '../../certification/requirements.ts'
+import { type Retraining, missingWords, refreshStops, refreshText, retrainingIndicated } from '../../certification/requirements.ts'
 import type { CertificationProgram } from '../../config/schema.ts'
 import { dateIn, printDay as day } from '../../export/dates.ts'
 import { PdfDoc, ellipsize, textWidth, wrapText } from '../../export/pdf.ts'
@@ -281,7 +281,10 @@ export const certificationCardAdapter: ComplianceAdapter = {
           const now = classStanding(file, program, c.service_class, today, fileProblems, program.title)
           const owed = retrainingIndicated(input.vertical, program, file, today)
           const reason = whyNot(file, program, c, now, fileProblems, today) ?? (owed ? retrainingReason(input, program, owed) : null)
-          const made = reason ? reason : card(file, program, c, input, today)
+          // Nor while a check the program has done again is past an interval that stops work.
+          const stale = refreshStops(input.vertical, program, file, c.service_class ?? null, today)
+          const built = reason ? reason : card(file, program, c, input, today)
+          const made = typeof built !== 'string' && stale ? `the holder may not work under it until the check is done again: ${refreshText(stale)}` : built
           if (typeof made === 'string') excluded.push({ record_id: c.id, reason: `${c.certificate_number}, ${file.worker.name} (${file.worker.number}): ${made}` })
           else cards.push(made)
         }
