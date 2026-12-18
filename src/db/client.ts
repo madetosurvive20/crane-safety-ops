@@ -1,3 +1,4 @@
+import { ConfigError } from '../config/errors.ts'
 /**
  * The one database interface the platform uses. Two implementations: a real
  * PostgreSQL connection, and an in-process PostgreSQL for tests.
@@ -15,7 +16,26 @@ export interface Db {
   actingRole?: string
 }
 
+/**
+ * A database address must be the bare connection string. Pasted with quotes,
+ * a space, a `psql` command or `DATABASE_URL=` around it, the driver reads it
+ * as a host called "base" and fails with a message that names neither cause
+ * nor fix. The address holds a password, so the message never repeats it.
+ */
+export function checkDatabaseUrl(url: string): void {
+  if (/^postgres(ql)?:\/\/[^\s'"]+$/.test(url)) return
+  throw new ConfigError([
+    {
+      source: 'environment',
+      path: 'DATABASE_URL',
+      message:
+        'is not a database address. It must start with postgresql:// and hold nothing else: no quotes, no spaces, no "psql" in front and no "DATABASE_URL=". Copy the connection string again.',
+    },
+  ])
+}
+
 export async function connect(url: string): Promise<Db> {
+  checkDatabaseUrl(url)
   const { default: pg } = await import('pg')
   const client = new pg.Client({ connectionString: url })
   await client.connect()
