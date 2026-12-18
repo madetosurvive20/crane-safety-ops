@@ -74,7 +74,7 @@ describe('the printed crane record: tags, wind, corrective actions and photos', 
     const lines = await print('TC-1')
     const actions = section(lines, 'CORRECTIVE ACTIONS').join('\n')
     expect(actions).toContain('Raised Dec 7, 2026 · Done: to be verified\nAn inspection deficiency: Counterweight and ballast blocks, found Oct 13, 2026.\nFound: Surface rust on counterweight slab 3, no section loss.')
-    expect(actions).toMatch(/Photo 1: Made up: a drawing standing in for a photo of slab 3 with surface rust\. PNG, \d+ KB\. SHA-256\n[0-9a-f]{64}\n/)
+    expect(actions).toMatch(/Photo 1: Made up: a drawing standing in for a photo of slab 3 with surface rust\. PNG, \d+ KB\.\nSHA-256 [0-9a-f]{64}\n/)
     expect(actions).toContain('Done Dec 16, 2026, 04:00 PM CST by Avery Director: Brushed to bare metal and painted with two coats of primer.')
     expect(actions).toContain('Raised Nov 28, 2026 · Closed: verified')
     expect(actions).toContain('Verified Dec 03, 2026, 09:00 AM CST by Pat Inspector, Crane Inspector: Saw the new switch fitted and tested it three times')

@@ -120,7 +120,7 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
     ['Make', e.make ?? ''],
     ['Model', e.model ?? ''],
     ['Serial number', e.serial_number ?? ''],
-    ['On record since', e.recorded_at ? day(e.recorded_at.slice(0, 10)) : ''],
+    ['On record since', e.recorded_at ? day(dateIn(p.zone, e.recorded_at)) : ''],
   ])
   if (e.description) s.para(e.description, { size: 9 })
 
@@ -152,9 +152,12 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
   }
 
   // What is kept with a record, each photo by its fingerprint.
-  const photoLine = (ph: { position: number; caption: string | null; content_type: string; byte_size: number; sha256: string }) =>
-    `Photo ${ph.position}${ph.caption ? `: ${sentence(ph.caption)}` : '.'} ${(ph.content_type.split('/')[1] ?? ph.content_type).toUpperCase()}, ${bytes(ph.byte_size)}. SHA-256 ${ph.sha256}`
-  const photosOf = (which: 'inspection_id' | 'tag_id', recordId: string) => (file.photos ?? []).filter((ph) => ph[which] === recordId).sort((x, y) => x.position - y.position).map(photoLine)
+  // The fingerprint on a line of its own, so it is never broken across lines.
+  const photoLine = (ph: { position: number; caption: string | null; content_type: string; byte_size: number; sha256: string }) => [
+    `Photo ${ph.position}${ph.caption ? `: ${sentence(ph.caption)}` : '.'} ${(ph.content_type.split('/')[1] ?? ph.content_type).toUpperCase()}, ${bytes(ph.byte_size)}.`,
+    `SHA-256 ${ph.sha256}`,
+  ]
+  const photosOf = (which: 'inspection_id' | 'tag_id', recordId: string) => (file.photos ?? []).filter((ph) => ph[which] === recordId).sort((x, y) => x.position - y.position).flatMap(photoLine)
 
   if (cfg.tags || file.tags?.length) {
     s.section('Tags', `Newest first. A tag keeps it out of service until a person designated to take tags off removes it${cfg.tags ? ` (${cfg.tags.authority})` : ''}.`)
@@ -202,7 +205,7 @@ function printFile(p: Print, file: EquipmentFile): Uint8Array {
       const item: ActionItem = { ...x, equipment_number: e.number, updates: x.updates.map((u) => ({ ...u, action_id: x.id })) }
       const st = actionState(item, p.today, p.zone)
       const late = st.overdue_days ? `, ${st.overdue_days} day${st.overdue_days === 1 ? '' : 's'} past due` : st.done_late ? ', done after its due date' : ''
-      const pics = (updateId: string | null) => x.photos.filter((ph) => ph.update_id === updateId).sort((a, b) => a.position - b.position).map(photoLine)
+      const pics = (updateId: string | null) => x.photos.filter((ph) => ph.update_id === updateId).sort((a, b) => a.position - b.position).flatMap(photoLine)
       s.entry(`Raised ${day(x.raised_on)} · ${STATUS_TITLES[st.status]}${late}`, [
         `${SOURCE_TITLES[x.source_kind]}${x.source_note ? `: ${sentence(x.source_note.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (d) => day(d)))}` : '.'}`,
         `Found: ${sentence(x.finding)}`,
