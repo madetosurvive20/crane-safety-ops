@@ -88,6 +88,7 @@ export async function designationRoute(c: FieldContext): Promise<boolean> {
         recorder_id: s.account.id,
         evidence: papersFrom(body),
         evidence_caption: f.evidence_caption,
+        now: c.now(),
       })
     } catch (e) {
       return (await view(422, { error: (e as Error).message, values: f })), true

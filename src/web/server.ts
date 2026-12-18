@@ -7,7 +7,7 @@ import { type Db, connect, fileDb, memoryDb } from '../db/client.ts'
 import { assignCrane, cancelAssignment, loadAssignments, loadBoard } from '../db/assignments.ts'
 import { loadEquipmentFiles } from '../db/equipment.ts'
 import { loadCertificationFiles } from '../db/held.ts'
-import { migrateUp } from '../db/migrate.ts'
+import { type Migration, migrateUp, readMigrations, schemaProblems } from '../db/migrate.ts'
 import { syncTenant, syncVertical } from '../db/sync.ts'
 import { seedDemo, seedSecondCompany } from '../demo/seed.ts'
 import { typeOf } from '../equipment/records.ts'
@@ -58,6 +58,8 @@ export interface AppOptions {
   secureCookies?: boolean
   /** Who the AI questions go to. None, when left out. */
   advisor?: Advisor
+  /** The migrations the app was built with, which /health checks the database has. Default: db/migrations. */
+  migrationsDir?: string
 }
 
 export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) {
@@ -66,6 +68,8 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
   const advisor = opts.advisor ?? noAdvisor
   const failures = new Map<string, number[]>()
   const cookieFlags = `Path=/; HttpOnly; SameSite=Lax${opts.secureCookies ? '; Secure' : ''}`
+  let migrationFiles: Migration[] | undefined
+  const migrations = () => (migrationFiles ??= readMigrations(resolve(opts.migrationsDir ?? 'db/migrations')))
 
   const frame = (p: Platform | null, s: Session | null, title: string, active?: Frame['active']): Frame => ({
     company: p?.tenant.display_name ?? '',
@@ -110,7 +114,11 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     const method = req.method ?? 'GET'
 
     if (method === 'GET' && path === '/app.css') return send(res, 200, CSS, 'text/css; charset=utf-8')
-    if (method === 'GET' && path === '/health') return send(res, 200, 'ok', 'text/plain; charset=utf-8')
+    if (method === 'GET' && path === '/health') {
+      // For the host's health check: 200 only when the database answers and has exactly the app's migrations.
+      const problems = await schemaProblems(db, migrations()).catch(() => ['the database does not answer'])
+      return send(res, problems.length ? 503 : 200, problems.length ? `not ready: ${problems.join('; ')}\n` : 'ok\n', 'text/plain; charset=utf-8')
+    }
 
     // A form posted from another site is refused before anything else is read.
     if (method === 'POST') {
@@ -241,6 +249,8 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
   const lock = new Lock()
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     let release: (() => void) | null = null
+    // Behind HTTPS, the browser is told to come back only over HTTPS for a year (this host only; other names of the company's are its own business).
+    if (opts.secureCookies) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
     try {
       const path = new URL(req.url ?? '/', 'http://app.local').pathname
       const posted: Posted = req.method === 'POST' ? await readForm(req, takesFiles(path)) : { fields: {}, files: [] }
@@ -327,7 +337,7 @@ export async function startServer(platform: Platform): Promise<Server> {
   const advisor = choice === 'anthropic' ? anthropicAdvisor() : choice === 'demo' ? demoAdvisor : noAdvisor
   console.log(`AI: ${advisor.name}. A company has it only with the "ai_advisor" feature on.`)
 
-  const app = createApp(platforms, db, { secureCookies: process.env.COOKIE_SECURE === '1', advisor })
+  const app = createApp(platforms, db, { secureCookies: process.env.COOKIE_SECURE === '1', advisor, migrationsDir: resolve(process.env.MIGRATIONS_DIR ?? 'db/migrations') })
   const server = createServer((req, res) => void app(req, res))
   const port = Number(process.env.PORT ?? 3000)
   const host = process.env.HOST ?? '127.0.0.1'

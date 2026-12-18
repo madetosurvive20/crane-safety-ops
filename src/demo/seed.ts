@@ -260,7 +260,8 @@ export async function seedDemo(db: Db, p: Scope, day: string): Promise<void> {
     ['MC-310', 30, 'Example Cranes TS-60 load chart, wind notes, page 2'],
     ['LC-150', 35, 'Example Cranes LC-150 operator manual, section 3.7'],
   ] as const) {
-    await setWindLimit(db, p, { equipment_number: number, max_mph, source, recorded_by: SUPERVISOR })
+    // Taken from the manuals when the cranes came onto the job, a month before the demo's day.
+    await setWindLimit(db, p, { equipment_number: number, max_mph, source, recorded_by: SUPERVISOR, now: clock(-30, 10) })
   }
   await logWind(db, p, { equipment_number: 'TC-1', read_at: clock(0, 6.75), speed_mph: 18, gust_mph: 24, source: 'crane_anemometer', recorded_by: 'Lou Competent', now })
   await logWind(db, p, { equipment_number: 'MC-204', read_at: clock(0, 7.1), speed_mph: 22, gust_mph: 26, source: 'handheld', note: 'Read at the setup, roof level.', recorded_by: 'Morgan Operator', now })

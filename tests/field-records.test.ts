@@ -118,7 +118,7 @@ describe('wind', () => {
       'Wind read Dec 17, 2026, 08:00 AM CST from a handheld anemometer: 31 mph, at or over its limit of 30 mph (Example Cranes TS-60 load chart, wind notes, page 2). It is not to be used until a reading under the limit is on record (the manufacturer\'s limit; 29 CFR 1926.1417(n) and, for tower cranes, 1926.1435(b)(4)(iii)).',
     )
     // A later, higher limit (a corrected figure from the manual) and a later, calmer reading.
-    await setWindLimit(db, p, { equipment_number: 'MC-310', max_mph: 35, source: 'Example Cranes TS-60 operator manual, section 2.4 (corrected)', recorded_by: 'Sam Supervisor' })
+    await setWindLimit(db, p, { equipment_number: 'MC-310', max_mph: 35, source: 'Example Cranes TS-60 operator manual, section 2.4 (corrected)', recorded_by: 'Sam Supervisor', now: at(8.25) })
     await logWind(db, p, { equipment_number: 'MC-310', read_at: at(8.5), speed_mph: 12, gust_mph: 15, source: 'crane_anemometer', recorded_by: 'Riley Operator', now: NOW })
     const calm = await mc()
     expect(calm.wind).toMatchObject({ level: null, limit: { max_mph: 35 }, latest: { speed_mph: 12, gust_mph: 15 } })

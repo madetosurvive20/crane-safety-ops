@@ -146,7 +146,7 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
       }
       if (maxMph !== undefined) {
         try {
-          await setWindLimit(db, p, { equipment_number: n, max_mph: maxMph, source: f.limit_source!, recorded_by: me })
+          await setWindLimit(db, p, { equipment_number: n, max_mph: maxMph, source: f.limit_source!, recorded_by: me, now: c.now() })
         } catch (e) {
           redirect(res, `/cranes/${encodeURIComponent(n)}?done=registered&limit=${encodeURIComponent((e as Error).message)}`)
           return true
@@ -162,7 +162,7 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
     mustBeStaff(c, 'Recording a wind limit')
     const n = segment(limit[1]!)
     try {
-      await setWindLimit(db, p, { equipment_number: n, max_mph: number(f.max_mph) ?? Number.NaN, source: f.source ?? '', recorded_by: me })
+      await setWindLimit(db, p, { equipment_number: n, max_mph: number(f.max_mph) ?? Number.NaN, source: f.source ?? '', recorded_by: me, now: c.now() })
     } catch (e) {
       return (await craneView(c, n, 422, { error: (e as Error).message })), true
     }

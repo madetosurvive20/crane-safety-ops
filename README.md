@@ -775,6 +775,8 @@ Security:
   are refused.
 - Five wrong passwords lock that user name for 15 minutes.
 - Every page sets a strict Content-Security-Policy.
+- Behind HTTPS (`COOKIE_SECURE=1`), every answer tells the browser to come back to this host
+  only over HTTPS for a year (`Strict-Transport-Security`).
 
 The app runs its database work as `crane_app`, an account that owns no table, so the row rules
 apply to it. The company always comes from the session, never from the request. See migration
@@ -816,13 +818,77 @@ history.
 | `DATABASE_URL` | Use a PostgreSQL server instead of `./data`. |
 | `DATA_DIR` | Where the on-disk data is kept. |
 | `PORT` / `HOST` | Where to listen. Default: `127.0.0.1:3000`. |
-| `COOKIE_SECURE=1` | Mark the session cookie Secure. Set this behind HTTPS. |
+| `COOKIE_SECURE=1` | Mark the session cookie Secure and send `Strict-Transport-Security`. Set this behind HTTPS, and only there. |
 | `AI` | `anthropic` (Claude; the default for real use), `demo` (made-up answers; the default in the demo) or `off`. A company still needs the `ai_advisor` feature. |
 | `ANTHROPIC_API_KEY` | The key for `AI=anthropic`, unless you signed in with `ant auth login`. |
 
 If the database user may not create roles, the app runs as that user and prints a warning.
 
 The database needs PostgreSQL 15 or later (migration 0010 uses `unique nulls not distinct`).
+
+### The health check
+
+`GET /health` answers `200 ok` only when the database answers and has exactly the migrations
+this version of the app was built with. Otherwise it answers `503` and says what kind of
+problem it is (`1 migration not applied`, `the database does not answer`), with no names,
+versions or error text, because anyone can call it. Point the host's health check at it, so
+that a copy of the app that cannot reach its records is taken out of service instead of
+serving pages that fail.
+
+### Backups, and a restore that proves itself
+
+```
+DATABASE_URL=…  npm run db -- backup make    --by "Sam Supervisor, safety manager" --out /backups/2026-12-18
+                npm run db -- backup verify  /backups/2026-12-18 --manifest-sha256 <hash>
+DATABASE_URL=…  npm run db -- backup restore /backups/2026-12-18 --manifest-sha256 <hash>
+```
+
+`backup make` reads every table at one moment (one read-only snapshot) into a folder of its
+own: one file a table, one row a line, and a `manifest.json` with each file's row count and
+SHA-256, the migrations the database had, and for each company the number of sealed records
+and the hash at the head of its chain of seals. The documents, photos and papers kept in the
+records are in it byte for byte. It prints the SHA-256 of the manifest: **write that down
+somewhere other than beside the backup** (the backup log, an email to yourself, the job's
+output). The files prove the rows; that hash proves the files are the ones made that night,
+because someone able to change the backup could rewrite the files and the manifest together,
+but not the hash written down elsewhere.
+
+`backup verify` checks a backup folder without a database: every file against the manifest,
+no file the manifest does not name, and the manifest against the hash.
+
+`backup restore` puts a backup into an **empty** database migrated to exactly the backup's
+migrations, in one transaction, so it restores everything or nothing. It refuses, writing
+nothing, when a file does not match, the hash does not match, the migrations differ or any
+table already has rows. Afterwards it counts every table again and re-does every company's
+chain of seals from the restored rows, and the chain must end at the head the manifest gives.
+It exits with an error unless all of that agrees, and it prints what it checked, which is
+the record of the restore drill. New records sealed after a restore chain on from the
+restored head.
+
+Left out of a backup: sign-in sessions (a backup that leaks should not let anyone in;
+everyone signs in again after a restore) and the migrations' own bookkeeping, which the
+database restored into already has. Run `make` and `restore` as the account that owns the
+tables, the one that runs the migrations: it reads every company's rows, and a restore sets
+the triggers aside while the rows go back in exactly as they were (a record already sealed is
+not sealed again).
+
+Tried here against PostgreSQL 16 with the two made-up companies: the restored database's data,
+dumped with `pg_dump` and compared row for row with the original, was identical, sequence
+positions included.
+
+What to know before relying on it:
+
+- **A backup holds everything,** medical examination results and personal details included.
+  Keep it encrypted, where only the people who may see those records can reach it, and
+  delete old backups on the schedule the company keeps its records by.
+- **It is held in memory while it is made and restored.** That is fine for a company's
+  records and photos into the hundreds of megabytes; past that, it should be changed to
+  stream.
+- **It does not replace the database host's own backups** (point-in-time recovery). Keep
+  both: the host's to recover from a bad hour, this one because it can be checked, moved to
+  another host and proven against the seals.
+- **A restore that has not been tried is a hope.** Restore last night's backup into a
+  scratch database once a month and keep the printed result.
 
 ## Checks
 
@@ -895,9 +961,12 @@ and have counsel or your safety director review how the company procedure reads 
 
 Not built yet, in the order I would suggest:
 
-1. **Run it for real.** Host it behind HTTPS on a managed PostgreSQL, with nightly backups
-   that include the kept documents and photos, and a restore that has actually been tried.
-   The records are only as good as the copy you can produce when asked.
+1. **Put it on a host.** The app side is built: the health check, HTTPS headers, and a
+   backup that carries the documents and photos and a restore that proves itself against the
+   seals (see *Running it*). What is left needs an account with a host: a managed PostgreSQL,
+   the app behind HTTPS with `COOKIE_SECURE=1`, `backup make` every night to storage that
+   keeps old versions and cannot be overwritten, the manifest's hash sent somewhere else,
+   and a monthly restore drill into a scratch database.
 2. **Reminders that reach people.** An email or text to the person and their manager when a
    check is 30 days from due, and to the crane's crew when a stop is put on it. Today the
    board shows them, but only to someone who looks.

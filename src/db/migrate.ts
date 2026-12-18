@@ -78,3 +78,20 @@ export async function migrationStatus(db: Db, dir: string): Promise<{ migration:
   const done = await applied(db)
   return readMigrations(dir).map((m) => ({ migration: `${m.version}_${m.name}`, applied: done.some((d) => d.version === m.version) }))
 }
+
+/**
+ * Why the database is not ready to serve, read without writing anything: a
+ * migration not applied, one applied that is not in `dir`, or one changed
+ * since it was applied. Counts only, so that it can be shown to anyone.
+ */
+export async function schemaProblems(db: Db, files: Migration[]): Promise<string[]> {
+  const done = await db.query<Applied>('select version, name, checksum from schema_migration order by version')
+  const problems: string[] = []
+  const pending = files.filter((f) => !done.some((d) => d.version === f.version)).length
+  const unknown = done.filter((d) => !files.some((f) => f.version === d.version)).length
+  const changed = done.filter((d) => files.some((f) => f.version === d.version && f.checksum !== d.checksum)).length
+  if (pending) problems.push(`${pending} migration${pending === 1 ? '' : 's'} not applied`)
+  if (unknown) problems.push(`${unknown} applied migration${unknown === 1 ? '' : 's'} this version of the app does not have`)
+  if (changed) problems.push(`${changed} migration${changed === 1 ? '' : 's'} changed since applied`)
+  return problems
+}

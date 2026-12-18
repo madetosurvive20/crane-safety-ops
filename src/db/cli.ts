@@ -9,6 +9,10 @@
  *                                   [--from day --to day] [--workers n,n] [--equipment n,n] [--user-id account] [--medical-results] [--options '{…}']
  *   DATABASE_URL=…  npm run db -- seal verify    --tenant tenants/x.json [--user-id account]
  *
+ *   DATABASE_URL=…  npm run db -- backup make    --by "Name, title" --out folder
+ *                   npm run db -- backup verify  folder [--manifest-sha256 hex]
+ *   DATABASE_URL=…  npm run db -- backup restore folder [--manifest-sha256 hex]
+ *
  * DATABASE_URL is the database of crane-safety-ops.
  *
  * "export records" writes one family of the tenant's retention schedule, for
@@ -24,12 +28,24 @@
  *
  * "seal verify" re-does the arithmetic of the tenant's chain of sealed
  * records and lists every record that no longer agrees with it.
+ *
+ * "backup make" reads the whole database at one moment into a folder of its
+ * own (see src/db/backup.ts), documents and photos included, and prints the
+ * SHA-256 of its manifest: write that down somewhere other than beside the
+ * backup. "backup verify" checks a backup folder against its manifest, and
+ * the manifest against that hash, without a database. "backup restore" puts a
+ * backup into an empty database migrated to the backup's migrations, then
+ * counts every table again and re-does every company's chain of seals; it
+ * exits with an error unless all of it agrees. Run "make" and "restore" as
+ * the account that owns the tables (the one that runs the migrations).
  */
 import { join, resolve } from 'node:path'
 import { ExportError } from '../compliance/adapter.ts'
 import { ADAPTERS } from '../compliance/registry.ts'
 import { folderProblem, writeExportFiles } from '../export/folder.ts'
 import { initPlatform } from '../startup.ts'
+import { RestoreRefused, backupProblems, makeBackup, restoreBackup } from './backup.ts'
+import { readBackupFolder, writeBackupFolder } from './backup-folder.ts'
 import { type Db, connect } from './client.ts'
 import { migrateDown, migrateUp, migrationStatus } from './migrate.ts'
 import { StoreRefusal, exportHeld } from './exports.ts'
@@ -51,8 +67,29 @@ function fail(message: string): never {
   process.exit(1)
 }
 
+/** A backup folder read and checked; exits when it is not to be trusted. */
+function checkedBackup(folder: string, restoring = false) {
+  const read = readBackupFolder(folder)
+  const { manifest, problems } = backupProblems(read.files)
+  if (read.extra.length) problems.push(`the folder holds ${read.extra.join(', ')}, which the manifest does not name`)
+  const expected = flag('manifest-sha256')?.toLowerCase()
+  if (expected && expected !== read.manifest_sha256) problems.push(`manifest.json hashes to ${read.manifest_sha256 ?? 'nothing'}, and the SHA-256 written down for this backup is ${expected}`)
+  if (manifest) {
+    console.log(`Backup made ${manifest.made_at} by ${manifest.made_by}: ${manifest.tables.length} tables, ${manifest.tables.reduce((n, t) => n + t.rows, 0)} rows, at migration ${manifest.migrations.at(-1) ?? 'none'}.`)
+    console.log(`manifest.json SHA-256 ${read.manifest_sha256}${expected ? (expected === read.manifest_sha256 ? ', as written down.' : '.') : ' (no --manifest-sha256 given to check it against).'}`)
+  }
+  for (const p of problems) console.log(`  problem: ${p}`)
+  if (!manifest || problems.length) fail(`The backup in ${folder} is not to be trusted.${restoring ? ' Nothing was restored.' : ''}`)
+  return read.files
+}
+
 let target: Db | undefined
 try {
+  if (area === 'backup' && action === 'verify') {
+    checkedBackup(resolve(need('the backup folder', rest[0])))
+    console.log('Every file is the file the backup wrote, with the rows the manifest gives.')
+    process.exit(0)
+  }
   target = await connect(need('DATABASE_URL', process.env.DATABASE_URL))
   if (area === 'migrate') {
     if (action === 'up') console.log((await migrateUp(target, MIGRATIONS)).map((m) => `applied ${m}`).join('\n') || 'Nothing to apply.')
@@ -116,7 +153,32 @@ try {
       console.error(error.message)
       process.exitCode = 1
     }
-  } else fail('Use: migrate …, export … or seal verify …')
+  } else if (area === 'backup' && action === 'make') {
+    const by = need('--by', flag('by'))
+    const out = resolve(need('--out', flag('out')))
+    const blocked = folderProblem(out)
+    if (blocked) fail(blocked.replace('An export goes', 'A backup goes'))
+    const { manifest, files } = await makeBackup(target, { made_by: by })
+    const hash = writeBackupFolder(out, files)
+    console.log(`Backup of ${manifest.tables.length} tables, ${manifest.tables.reduce((n, t) => n + t.rows, 0)} rows, written to ${out}, by ${by}.`)
+    for (const s of manifest.seals) console.log(`  ${s.tenant_id}: ${s.sealed_records} sealed records, chain head ${s.head_hash}`)
+    console.log(`\nmanifest.json SHA-256 ${hash}`)
+    console.log('Write this down somewhere other than beside the backup. A restore checks the backup against it.')
+  } else if (area === 'backup' && action === 'restore') {
+    const files = checkedBackup(resolve(need('the backup folder', rest[0])), true)
+    try {
+      const report = await restoreBackup(target, files)
+      console.log(`Restored ${report.tables} tables, ${report.rows} rows.`)
+      for (const s of report.seals) console.log(`  ${s.tenant_id}: ${s.sealed_records} sealed records, chain head ${s.head_hash}${s.matches_backup ? ', as in the backup' : ', NOT as in the backup'}; ${s.problems ? `${s.problems} record(s) do not agree with the chain` : 'every record agrees with the chain'}.`)
+      for (const p of report.problems) console.log(`  problem: ${p}`)
+      console.log(report.ok ? 'The restore checks out: every table has the rows it had, and every chain of seals ends where it ended.' : 'The restore does NOT check out. Do not use this database as the record until the problems above are explained.')
+      if (!report.ok) process.exitCode = 1
+    } catch (error) {
+      if (!(error instanceof RestoreRefused)) throw error
+      console.error(error.message)
+      process.exitCode = 1
+    }
+  } else fail('Use: migrate …, export …, seal verify … or backup make | verify | restore …')
 } catch (error) {
   console.error((error as Error).message)
   process.exitCode = 1

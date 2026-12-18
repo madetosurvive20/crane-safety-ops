@@ -47,6 +47,8 @@ export interface DesignationEntry extends DesignationDraft {
   evidence?: EvidenceDraft[]
   /** What the papers are, in a few words. */
   evidence_caption?: string
+  /** The app's clock, for when it is written down. */
+  now?: Date
 }
 
 /** Writes papers beside a designation, inside the transaction that writes it. Checked first by `evidenceProblems`. */
@@ -157,6 +159,7 @@ export async function recordDesignation(db: Db, scope: Scope, d: DesignationEntr
       designated_on: draft.designated_on,
       note: d.basis.trim(),
       recorded_by: d.recorded_by,
+      recorded_at: d.now?.toISOString(),
     })
     await insertEvidence(db, scope, id, d.evidence ?? [], d.evidence_caption, d.recorded_by)
     return id

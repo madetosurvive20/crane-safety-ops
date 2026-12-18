@@ -91,14 +91,18 @@ export async function clearTag(db: Db, scope: Scope, c: { tag_id: string; what_w
 }
 
 /** Records the manufacturer's highest wind speed for working a crane. A later limit replaces an earlier one, which stays on record. */
-export async function setWindLimit(db: Db, scope: Scope, l: { equipment_number: string; max_mph: number; source: string; recorded_by: string }): Promise<string> {
+export async function setWindLimit(
+  db: Db,
+  scope: Scope,
+  l: { equipment_number: string; max_mph: number; source: string; recorded_by: string; /** The app's clock: a limit is in force from when it is recorded. */ now?: Date },
+): Promise<string> {
   const problems: string[] = []
   if (!Number.isFinite(l.max_mph) || l.max_mph <= 0 || l.max_mph >= 200) problems.push('a wind limit is a speed in miles per hour, more than 0 and under 200')
   if (!l.source?.trim()) problems.push("a wind limit says where it comes from (the manufacturer's manual or load chart, and the page)")
   if (problems.length) refuse(problems)
   const equipmentId = await equipmentIdOf(db, scope, l.equipment_number)
   return asTenant(db, { tenant_id: scope.tenant.tenant_id }, () =>
-    insert(db, 'crane_wind_limit', { ...owner(scope), equipment_id: equipmentId, max_mph: Math.round(l.max_mph * 10) / 10, source: l.source.trim(), recorded_by: l.recorded_by }),
+    insert(db, 'crane_wind_limit', { ...owner(scope), equipment_id: equipmentId, max_mph: Math.round(l.max_mph * 10) / 10, source: l.source.trim(), recorded_by: l.recorded_by, recorded_at: l.now?.toISOString() }),
   )
 }
 
