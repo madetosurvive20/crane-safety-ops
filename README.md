@@ -508,6 +508,43 @@ The record functions are the same ones the demo uses (`recordEvidence` in `src/d
 `recordAssembly` in `src/db/equipment.ts`); the screens are `src/web/record-pages.ts` and
 `src/web/record-routes.ts`, and the check is `src/certification/readiness.ts`.
 
+### Certification decisions, certificates and the card
+
+On each person's page, **Decisions and certificates** lists every decision, newest first:
+what was decided, the class, the date it runs to, its conditions and limitations, why,
+what it relied on, who recorded it and when, and the certificates issued on it.
+
+- **Who decides.** Only a person designated, on the day of the decision, as one of the
+  program's signers (in the demo, Sam Supervisor as Certificate signer). Nobody decides
+  about themselves. Both are checked by the store, whatever calls it; a decision carried
+  forward from an earlier paper file, which remains the record, is the one exception to
+  the first.
+- **Record a decision**, in two steps: choose the program and class, then the form shows
+  where the person stands now and what the file holds, and offers only the decisions that
+  can follow. Nothing decided yet: certify or deny. Current: recertify, suspend or revoke.
+  Suspended: reinstate or revoke. Expired: recertify, deny or revoke.
+- **A certification is held to the file.** Certify and recertify can't be chosen until
+  the file meets every requirement, and the store checks again when it is recorded. The
+  end date is filled in with the latest the evidence allows and can't run past it. A
+  credential's limit (a certification for 40 tons) goes into the conditions, and a
+  certification without it is refused. It relies on the evidence that met each
+  requirement, and says so.
+- **An adverse decision says why.** Deny, suspend, reinstate and revoke need a reason. A
+  reinstatement is refused while retraining is owed (an unsafe operation since the last
+  refresher and evaluation, for example).
+- **Dates.** A decision dated after today, or a certification with no end date, is refused.
+- **The certificate.** On a certification in force and current, with no certificate yet, a
+  signer issues one: a number and the form (the printed card; electronic only for a person
+  with a company device). It is signed by the signer, today, under their designation's
+  title, and never on their own file.
+- **The card.** "Print the card" gives the wallet card, front and back, as a PDF, for a
+  certificate that can be carried today. Each printing is logged like any export.
+
+Every decision and certificate is written once and sealed (migration 0005). A mistake is
+put right by recording another decision. The rules are in `src/certification/decisions.ts`
+and `recordDecision` and `issueCertificate` in `src/db/held.ts`; the screens are
+`src/web/decision-pages.ts` and `src/web/decision-routes.ts`.
+
 ### The AI advisor
 
 For managers and inspectors, and only in a company that has switched on the `ai_advisor`
@@ -643,10 +680,10 @@ history.
 
 If the database user may not create roles, the app runs as that user and prints a warning.
 
-Still without a screen: recording a certification decision. Until then, record one through
-`recordDecision` in `src/db/held.ts` (see `src/demo/seed.ts`). The printed equipment file
-does not yet include tags, wind, photos, load charts, lift plans, briefings or corrective
-actions; the records export does.
+The printed equipment file does not yet include tags, wind, photos, load charts, lift plans,
+briefings or corrective actions; the records export does. Copies of the documents behind
+evidence and decisions (a scanned certification card) can be kept through `attachFile` in
+`src/db/held.ts`, but not yet from a screen.
 
 The database needs PostgreSQL 15 or later (migration 0010 uses `unique nulls not distinct`).
 
@@ -721,6 +758,6 @@ and have counsel or your safety director review how the company procedure reads 
 
 Not built yet, in the order I would suggest:
 
-1. **A screen for certification decisions:** record a decision from what the file holds,
-   with its conditions and limits, signed by a designated person, and print the card.
-2. **Tags, wind, photos and corrective actions in the printed equipment file.**
+1. **Tags, wind, photos and corrective actions in the printed equipment file.**
+2. **Upload the document behind evidence and decisions** (a scanned certification card, the
+   signed evaluation) from the screens, kept with its fingerprint.

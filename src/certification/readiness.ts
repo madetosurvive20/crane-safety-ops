@@ -39,6 +39,8 @@ export interface Readiness {
   retraining: string | null
   /** The program lists no evidence it requires. */
   no_requirements: boolean
+  /** The limits of the credentials relied on (a capacity), which the decision's conditions must carry: "40 tons (capacity covered)". */
+  limits: string[]
 }
 
 export function readiness(vertical: VerticalConfig, file: CertificationFile, programId: string, serviceClass: string, today: string, designations: Designation[]): Readiness | null {
@@ -48,7 +50,12 @@ export function readiness(vertical: VerticalConfig, file: CertificationFile, pro
   const draft = { program: program.id, service_class: cls.id, decision_date: today }
   // Once to learn how long it could run, then as a decision running that long would be checked.
   const first = checkRequirements(vertical, program, file, draft, designations)
-  const check = checkRequirements(vertical, program, file, { ...draft, expires_on: first.latest_expiry }, designations)
+  // A credential's limit is not something missing: it is a condition the decision carries. It is listed apart, and the check run as if the decision carried it.
+  const limits = first.relied_on.flatMap((id) => {
+    const e = file.evidence.find((x) => x.id === id)
+    return (vertical.certification_file!.evidence_details[e?.kind ?? '']?.fields ?? []).filter((f) => f.limit && e?.details[f.id]?.trim()).map((f) => `${e!.details[f.id]!.trim()} (${f.label.toLowerCase()})`)
+  })
+  const check = checkRequirements(vertical, program, file, { ...draft, expires_on: first.latest_expiry, restrictions: limits.join('; ') }, designations)
   const owed = retrainingIndicated(vertical, program, file, today)
   const label = (kind: string) => vertical.certification_file?.evidence_kinds[kind] ?? kind
   const retraining = owed
@@ -63,5 +70,6 @@ export function readiness(vertical: VerticalConfig, file: CertificationFile, pro
     latest_expiry: check.latest_expiry,
     retraining,
     no_requirements: program.requirements.length === 0,
+    limits,
   }
 }

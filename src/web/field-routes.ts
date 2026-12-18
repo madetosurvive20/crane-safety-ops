@@ -14,6 +14,7 @@ import { type PhotoDraft, type WindSource, mayClearTags } from '../equipment/fie
 import { type InspectionDraft, appliesTo, openDeficiencies, typeOf } from '../equipment/records.ts'
 import type { Platform } from '../startup.ts'
 import type { Session } from './accounts.ts'
+import { decisionSectionFor } from './decision-routes.ts'
 import { assemblySectionFor, evidenceSectionFor } from './record-routes.ts'
 import { ATTEST, type PersonStanding, craneNewPage, cranePage, cranesPage, inspectPage, peoplePage, personPage, tagPage, windPage } from './field-pages.ts'
 import { HttpError, type Posted, redirect, send } from './http.ts'
@@ -67,6 +68,8 @@ const DONE: Record<string, string> = {
   repaired: 'Repair recorded. It stays on record.',
   evidence: 'Evidence entered. It is written once; a mistake is put right by entering it again.',
   assembly: 'Work recorded.',
+  decision: 'Decision recorded. It is written once; a mistake is put right by recording another decision.',
+  certificate: 'Certificate issued. Print the card from the decision below.',
 }
 const done = (url: URL) => DONE[url.searchParams.get('done') ?? '']
 const segment = (raw: string) => {
@@ -337,7 +340,7 @@ export async function fieldRoute(c: FieldContext): Promise<boolean> {
           standings: standingsOf(p, file, c.today),
           programs: p.vertical.certification_programs.map((x) => ({ id: x.id, title: x.title })),
           history,
-          extra: evidenceSectionFor(c, file, designations),
+          extra: decisionSectionFor(c, file, designations) + evidenceSectionFor(c, file, designations),
           values: { on: c.today, ...o.values },
           ...o,
         }),

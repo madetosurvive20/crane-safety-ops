@@ -39,8 +39,8 @@ type Evidence = CertificationFile['evidence'][number]
 
 // ── certification evidence ────────────────────────────────────────────────────
 
-const kindTitle = (v: VerticalConfig, kind: string) => v.certification_file?.evidence_kinds[kind] ?? kind
-const programTitle = (v: VerticalConfig, id: string | null) => (id ? (v.certification_programs.find((p) => p.id === id)?.title ?? id) : null)
+export const kindTitle = (v: VerticalConfig, kind: string) => v.certification_file?.evidence_kinds[kind] ?? kind
+export const programTitle = (v: VerticalConfig, id: string | null) => (id ? (v.certification_programs.find((p) => p.id === id)?.title ?? id) : null)
 
 function evidenceItem(vertical: VerticalConfig, e: Evidence, tz: string): string {
   const lines = detailLines(vertical, e, printDay)
@@ -51,12 +51,28 @@ function evidenceItem(vertical: VerticalConfig, e: Evidence, tz: string): string
   <br><span class="muted">Entered${e.recorded_at ? ` ${esc(printTime(e.recorded_at, tz))}` : ''} by ${esc(e.recorded_by ?? '—')}</span></li>`
 }
 
+/** What the file holds toward a certification: met, or what is missing; the credentials' limits; what it would rely on, and how long it could run. */
+export function readinessBlock(vertical: VerticalConfig, r: Readiness): string {
+  return `<div class="${r.ready ? '' : 'alert warn'}">
+  ${
+    r.ready
+      ? `<p class="ok-text">${r.no_requirements ? `${esc(r.program_title)} lists no evidence it requires; the decision rests on the person who records it.` : `Every requirement of ${esc(r.program_title)}, ${esc(r.class_title.toLowerCase())}, is met by what is on file.`}</p>`
+      : `<p><strong>Not yet: ${esc(r.program_title)}, ${esc(r.class_title.toLowerCase())}.</strong></p><ul>${r.problems.map((p) => `<li>${esc(p.charAt(0).toUpperCase() + p.slice(1))}.</li>`).join('')}${r.retraining ? `<li>Retraining is owed: ${esc(r.retraining)}.</li>` : ''}</ul>`
+  }
+  ${r.limits.length ? `<p>A credential relied on is limited to ${r.limits.map(esc).join('; ')}: a certification carries that limit in its conditions.</p>` : ''}
+  ${r.relied_on.length ? `<p class="muted">What it would rely on: ${r.relied_on.map((e) => `${esc(kindTitle(vertical, e.kind))}, ${esc(day(e.event_date))}`).join('; ')}.</p>` : ''}
+  ${r.latest_expiry ? `<p class="muted">It could run to ${esc(day(r.latest_expiry))} at the latest, when what it relies on runs out.</p>` : ''}
+</div>`
+}
+
 export interface EvidenceSection {
   file: CertificationFile
   vertical: VerticalConfig
   /** The program and class asked about, and what the file holds toward it. */
   check: { program: string; service_class: string; result: Readiness | null } | null
   canRecord: boolean
+  /** This account may record a decision on this person. */
+  canDecide?: boolean
   /** Why this account may not enter evidence for this person, where it may not. */
   whyNot: string | null
 }
@@ -75,15 +91,8 @@ export function evidenceSection(f: Frame, o: EvidenceSection): string {
     ? ''
     : !r
       ? '<p class="alert stop">There is no such program or class.</p>'
-      : `<div class="${r.ready ? '' : 'alert warn'}">
-  ${
-    r.ready
-      ? `<p class="ok-text">${r.no_requirements ? `${esc(r.program_title)} lists no evidence it requires; the decision rests on the person who records it.` : `Every requirement of ${esc(r.program_title)}, ${esc(r.class_title.toLowerCase())}, is met by what is on file.`}</p>`
-      : `<p><strong>Not yet: ${esc(r.program_title)}, ${esc(r.class_title.toLowerCase())}.</strong></p><ul>${r.problems.map((p) => `<li>${esc(p.charAt(0).toUpperCase() + p.slice(1))}.</li>`).join('')}${r.retraining ? `<li>Retraining is owed: ${esc(r.retraining)}.</li>` : ''}</ul>`
-  }
-  ${r.relied_on.length ? `<p class="muted">What it would rely on: ${r.relied_on.map((e) => `${esc(kindTitle(o.vertical, e.kind))}, ${esc(day(e.event_date))}`).join('; ')}.</p>` : ''}
-  ${r.latest_expiry ? `<p class="muted">It could run to ${esc(day(r.latest_expiry))} at the latest, when what it relies on runs out.</p>` : ''}
-</div>
+      : `${readinessBlock(o.vertical, r)}
+${o.canDecide ? `<div class="actions"><a class="primary" href="${personHref(n)}/decision?check=${encodeURIComponent(`${o.check.program}:${o.check.service_class}`)}">Record a decision on this</a></div>` : ''}
 <p class="muted">This reads the file; it certifies no one. A certification is a decision a person records, and the file is checked again when it is.</p>`
   return `<section class="card" id="evidence"><div class="title-row"><h2>Evidence on file</h2>${o.canRecord ? `<div class="actions"><a class="primary" href="${personHref(n)}/evidence">Enter evidence</a></div>` : ''}</div>
 ${o.whyNot ? `<p class="muted">${esc(o.whyNot)}</p>` : ''}

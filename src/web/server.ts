@@ -18,6 +18,7 @@ import { fieldRoute } from './field-routes.ts'
 import { mobileRoute } from './mobile-routes.ts'
 import { designationRoute } from './designation-routes.ts'
 import { actionRoute } from './action-routes.ts'
+import { decisionRoute } from './decision-routes.ts'
 import { recordRoute } from './record-routes.ts'
 import { aiOn, aiRoute } from './ai-routes.ts'
 import { briefingRoute } from './briefing-routes.ts'
@@ -221,6 +222,7 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     if (await fieldRoute(context)) return
     if (await mobileRoute(context)) return
     if (await recordRoute(context)) return
+    if (await decisionRoute(context)) return
     if (await designationRoute(context)) return
     if (await liftRoute(context)) return
     if (await briefingRoute(context)) return

@@ -2,6 +2,7 @@ import type { BriefingAttendance, BriefingRecord, CertificationFile, Designation
 import { inForce } from '../compliance/records.ts'
 import type { TenantConfig, VerticalConfig } from '../config/schema.ts'
 import { checkRequirements, detailProblems, missingWords, retrainingIndicated } from '../certification/requirements.ts'
+import { CERTIFIES, NEEDS_BASIS, notOpen } from '../certification/decisions.ts'
 import { classStanding } from '../certification/standing.ts'
 import { addDays, dayAfter, daysBetween, startOfDay } from '../export/dates.ts'
 import { type Db, transaction } from './client.ts'
@@ -267,6 +268,14 @@ export async function recordExamination(
  *     past the day what it relies on runs out, or a credential's limit (a
  *     capacity) missing from the decision's conditions;
  *   - a certification or recertification while retraining is indicated.
+ *   - a decision recorded by a person not designated, on the day of the
+ *     decision, as one of the program's signers, or by the person it is
+ *     about (an entry carried forward from an earlier paper file, which
+ *     remains the record, is exempt from the first);
+ *   - a suspension or revocation with no certification in the class to act
+ *     on, or a reinstatement of one that is not suspended;
+ *   - a denial, suspension, reinstatement or revocation that does not say why;
+ *   - a reinstatement while retraining is indicated.
  * Where the decision does not name what it relied on, it is written down as
  * relying on the evidence that met each requirement.
  *
@@ -300,15 +309,36 @@ export async function recordDecision(
   if (!program) return refuse(`"${d.program}" is not a certification program of ${industry}.`)
   if (!program.service_classes.some((c) => c.id === d.service_class)) return refuse(`${program.title} has no class "${d.service_class}" (it has: ${program.service_classes.map((c) => c.id).join(', ')}).`)
   const row = { ...d }
-  if ((d.decision === 'certified' || d.decision === 'recertified') && (program.requirements.length || program.retraining)) {
-    const [file] = await loadCertificationFiles(db, scope.tenant.tenant_id, { worker_numbers: [d.worker_number] })
-    if (!file) return refuse(`Worker "${d.worker_number}" has no certification file.`)
+  const [file] = await loadCertificationFiles(db, scope.tenant.tenant_id, { worker_numbers: [d.worker_number] })
+  if (!file) return refuse(`Worker "${d.worker_number}" has no certification file.`)
+  const designations = await loadDesignations(db, scope.tenant.tenant_id)
+  if (file.worker.name === d.recorded_by) return refuse(`A decision on a person's certification is not recorded by the person it is about, and ${d.recorded_by} is.`)
+  if (!d.carried_forward) {
+    if (!designations.some((x) => program.signers.includes(x.kind) && x.person_name === d.recorded_by && inForce(x, d.decision_date))) {
+      const kinds = program.signers.map((k) => scope.vertical.certification_file?.designation_guide?.find((g) => g.kind === k)?.title ?? k.replaceAll('_', ' '))
+      return refuse(`A decision under ${program.title} is made by a person designated, on the day of the decision, as one of: ${kinds.join(', ')}. ${d.recorded_by} is not designated so on ${d.decision_date}.`)
+    }
+    const problems: string[] = []
+    const standing = classStanding(file, program, d.service_class, d.decision_date, problems, program.title)
+    if (problems.length) return refuse(`The file cannot say where ${file.worker.name} stands: ${problems.join('; ')}.`)
+    const closed = notOpen(d.decision, standing?.standing ?? null)
+    if (closed) return refuse(`${capitalize(closed)}.`)
+  }
+  if (NEEDS_BASIS.has(d.decision) && !d.basis?.trim()) return refuse(`A decision to ${d.decision === 'denied' ? 'deny' : d.decision === 'suspended' ? 'suspend' : d.decision === 'reinstated' ? 'reinstate' : 'revoke'} says why.`)
+  if (d.decision === 'reinstated' && program.retraining) {
+    const owed = retrainingIndicated(scope.vertical, program, file, d.decision_date)
+    if (owed) {
+      const trigger = scope.vertical.certification_file?.evidence_kinds[owed.trigger.kind] ?? owed.trigger.kind
+      return refuse(`${file.worker.name} is to be retrained under ${program.title} (${program.retraining.authority}) before a reinstatement: ${trigger.toLowerCase()} on ${owed.trigger.event_date}, and since then no ${missingWords(owed.missing).toLowerCase()}.`)
+    }
+  }
+  if (CERTIFIES.has(d.decision) && (program.requirements.length || program.retraining)) {
     const owed = retrainingIndicated(scope.vertical, program, file, d.decision_date)
     if (owed) {
       const trigger = scope.vertical.certification_file?.evidence_kinds[owed.trigger.kind] ?? owed.trigger.kind
       return refuse(`${file.worker.name} is to be retrained under ${program.title} (${program.retraining!.authority}): ${trigger.toLowerCase()} on ${owed.trigger.event_date}, and since then no ${missingWords(owed.missing).toLowerCase()}.`)
     }
-    const check = checkRequirements(scope.vertical, program, file, d, await loadDesignations(db, scope.tenant.tenant_id))
+    const check = checkRequirements(scope.vertical, program, file, d, designations)
     if (check.problems.length) return refuse(`${program.title}: ${check.problems.join('; ')}.`)
     if (!d.relied_on?.length) row.relied_on = check.relied_on
   }
@@ -392,6 +422,7 @@ export async function issueCertificate(
   if (!taken.expires_on) return refuse('The certification has no expiry date.')
 
   const worker = file.worker
+  if (worker.name === c.signed_by) return refuse(`A certificate is not signed by the person it is for, and ${c.signed_by} is.`)
   const employer = scope.tenant.display_name
   if (program.card.physical_description && !worker.physical_description?.trim()) return refuse('The certificate carries a physical description of the person. Enter it in their certification file.')
   if ((c.form === 'electronic' || c.form === 'both') && !worker.employer_issued_device) return refuse('An electronic certificate is for a person with a device issued by the employer. Without one, the certificate is the printed card.')

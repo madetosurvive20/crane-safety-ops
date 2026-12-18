@@ -3,6 +3,7 @@ import type { CertificationFile, Designation } from '../compliance/records.ts'
 import { loadEquipmentFiles, recordAssembly } from '../db/equipment.ts'
 import { loadCertificationFiles, recordEvidence } from '../db/held.ts'
 import { appliesTo, notCertified, typeOf, workOf } from '../equipment/records.ts'
+import { mayDecide } from './decision-routes.ts'
 import type { FieldContext } from './field-routes.ts'
 import { HttpError, redirect, send } from './http.ts'
 import { ASSEMBLY_ATTEST, CREW_ROWS, EVIDENCE_ATTEST, assemblyNewPage, assemblySection, evidenceNewPage, evidenceSection } from './record-pages.ts'
@@ -45,6 +46,7 @@ export function evidenceSectionFor(c: FieldContext, file: CertificationFile, des
     vertical: c.p.vertical,
     check: program && cls ? { program, service_class: cls, result: readiness(c.p.vertical, file, program, cls, c.today, designations) } : null,
     canRecord: c.staff && !whyNot,
+    canDecide: mayDecide(c, file, designations),
     whyNot: c.staff ? whyNot : null,
   })
 }
