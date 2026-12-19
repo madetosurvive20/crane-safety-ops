@@ -14,7 +14,7 @@ import { seedDemo, seedDemoContacts, seedSecondCompany } from '../demo/seed.ts'
 import { appliesTo, typeOf } from '../equipment/records.ts'
 import { dateIn } from '../export/dates.ts'
 import { initPlatform, type Platform } from '../startup.ts'
-import { type Session, createAccount, sameSecret, sessionFor, signIn, signOut } from './accounts.ts'
+import { type Session, createAccount, demoSignInAs, sameSecret, sessionFor, signIn, signOut } from './accounts.ts'
 import { fieldRoute } from './field-routes.ts'
 import { mobileRoute } from './mobile-routes.ts'
 import { designationRoute } from './designation-routes.ts'
@@ -36,7 +36,7 @@ import { entryByRef } from '../db/entries.ts'
 import { type ReminderSchedule, scheduleReminders } from '../notify/schedule.ts'
 import { type Senders, sendersFromEnv } from '../notify/senders.ts'
 import { fixedDemoPassword } from './demo-password.ts'
-import { CSS, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage, outboxPage } from './pages.ts'
+import { CSS, type DemoPerson, type Frame, assignPage, boardPage, loginPage, messagePage, myDayPage, outboxPage } from './pages.ts'
 
 /** The phone's helper for working with no signal (src/web/phone), served as written. */
 const PHONE = Object.fromEntries(['sw.js', 'page.js', 'outbox.js'].map((f) => [`/${f}`, readFileSync(new URL(`./phone/${f}`, import.meta.url), 'utf8')]))
@@ -97,6 +97,13 @@ export interface AppOptions {
   afterChange?: (tenantId: string) => void
   /** The email and text senders, so the reminders screen can say whether each is live. */
   senders?: Senders
+  /**
+   * The demo only: its made-up accounts. Someone signed in as one of them can
+   * switch to any other from a bar on every page, with no password, to see the
+   * app as each role. Each stays its own account, so every record still names
+   * the person who made it. Never set outside the demo.
+   */
+  demoPeople?: DemoPerson[]
 }
 
 export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) {
@@ -119,7 +126,10 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     time_zone: p?.tenant.time_zone ?? 'UTC',
     ai: p ? aiOn(p) : false,
     reminders: !!p?.vertical.equipment_records?.assignments,
+    demoPeople: !s || isDemoPerson(s.account) ? demoPeople : undefined,
   })
+  const demoPeople = opts.demoPeople?.length ? opts.demoPeople : undefined
+  const isDemoPerson = (a: { tenant_id: string; username: string }) => !!demoPeople?.some((d) => d.tenant_id === a.tenant_id && d.username === a.username)
   const today = (p: Platform) => dateIn(p.tenant.time_zone ?? 'UTC', now())
   const dayParam = (p: Platform, value: string | null | undefined) => (value && DAY.test(value) ? value : today(p))
 
@@ -231,6 +241,15 @@ export function createApp(platforms: Platform[], db: Db, opts: AppOptions = {}) 
     if (method === 'POST' && path === '/logout') {
       await signOut(db, cookie)
       return redirect(res, '/login', { 'Set-Cookie': `${COOKIE_NAME}=; ${cookieFlags}; Max-Age=0` })
+    }
+    if (method === 'POST' && path === '/demo/switch') {
+      // Only in the demo, only from one of its own made-up accounts, and only to another of them.
+      const [tenantId = '', username = ''] = (body.to ?? '').split('/')
+      if (!demoPeople || !isDemoPerson(s.account) || !isDemoPerson({ tenant_id: tenantId, username })) throw new HttpError(404, 'There is no such page.')
+      const signed = await demoSignInAs(db, tenantId, username, now())
+      if (!signed) throw new HttpError(404, 'That demo account is not there.')
+      await signOut(db, cookie)
+      return redirect(res, '/', { 'Set-Cookie': `${COOKIE_NAME}=${signed.cookie}; ${cookieFlags}; Expires=${signed.expires.toUTCString()}` })
     }
     if (method === 'GET' && path === '/') return redirect(res, staff ? '/board' : '/me')
 
@@ -413,6 +432,7 @@ export async function startServer(platform: Platform): Promise<Server> {
   }
   await migrateUp(db, resolve(process.env.MIGRATIONS_DIR ?? 'db/migrations'))
 
+  const demoPeople: DemoPerson[] = []
   if (demo) {
     const day = dateIn(platform.tenant.time_zone ?? 'UTC', new Date())
     await seedDemo(db, platform, day)
@@ -429,6 +449,7 @@ export async function startServer(platform: Platform): Promise<Server> {
     ] as const) {
       const password = fixedPassword ?? randomBytes(9).toString('base64url')
       await createAccount(db, { tenant_id: p.tenant.tenant_id, username, display_name, role, worker_number, password, created_by: 'demo', same_person: true })
+      demoPeople.push({ tenant_id: p.tenant.tenant_id, username, label: `${display_name}, ${role}${p === platform ? '' : `, ${p.tenant.display_name}`}` })
       console.log(`  company ${p.tenant.tenant_id}  user ${username.padEnd(9)}  password ${fixedPassword ? '(the one in DEMO_PASSWORD)' : password}  (${role})`)
     }
     await seedDemoContacts(db, platform)
@@ -458,6 +479,7 @@ export async function startServer(platform: Platform): Promise<Server> {
     migrationsDir: resolve(process.env.MIGRATIONS_DIR ?? 'db/migrations'),
     afterChange: (tenantId) => reminders?.kick(tenantId),
     senders,
+    demoPeople: demo ? demoPeople : undefined,
   })
   reminders = scheduleReminders({ db, platforms, senders, withDb: app.withDatabase, every_minutes: Number(process.env.REMINDER_MINUTES ?? 5), app_url: process.env.APP_URL })
   const remindedBy = platforms.filter((p) => p.tenant.reminders).map((p) => p.tenant.tenant_id)

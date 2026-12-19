@@ -985,6 +985,13 @@ reminders (Drew has none, so the Reminders screen shows someone who cannot be re
 demo sends nothing and keeps each message in its own outbox, which the screen shows. The
 dates are counted from today, so the board always has one of each kind of line.
 
+One sign-in is enough to see every role: the sign-in page fills in company `pilot_lift`
+and user `manager`, and a bar under the menu on every page switches to any of the demo's
+people (the inspectors, the crew member, or the second company's manager) without a
+password. Each is still a separate account, so every record names the person who made it,
+and the rules that keep one person from signing off their own work still apply. The bar is
+only in the demo, and only for its made-up accounts: a real install has no switch.
+
 For real use, with the data kept on disk in `./data`:
 
 ```
@@ -1100,8 +1107,8 @@ and the password stays the same.
    - `DATABASE_URL`: the Neon connection string.
    - `DEMO_PASSWORD`: a password of at least 12 characters for every made-up account.
 3. Deploy. The address is on the service's page (`https://<name>.onrender.com`). Sign in
-   with company `pilot_lift` and user `manager`, `inspector`, `lou` or `casey`, or company
-   `example_contractor` and user `manager`, all with that password.
+   with company `pilot_lift`, user `manager` and that password (the first two are filled
+   in), then use the demo bar to see the app as each of the other people.
 
 Both values are typed into Render and nowhere else; `render.yaml` holds neither. A push
 to `main` redeploys the demo.

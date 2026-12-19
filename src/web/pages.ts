@@ -29,6 +29,28 @@ export interface Frame {
   time_zone?: string
   /** Whether the reminders screen applies (the company keeps daily crane assignments). */
   reminders?: boolean
+  /** The demo only: its made-up people, to switch between without signing in again. */
+  demoPeople?: DemoPerson[]
+}
+
+/** One of the demo's made-up accounts, as the switch shows it. */
+export interface DemoPerson {
+  tenant_id: string
+  username: string
+  label: string
+}
+
+/** The demo's bar for seeing the app as each of its made-up people in turn. */
+function demoBar(f: Frame): string {
+  const a = f.account
+  if (!a || !f.demoPeople?.length) return ''
+  const buttons = f.demoPeople
+    .map((d) => {
+      const me = d.tenant_id === a.tenant_id && d.username === a.username
+      return `<button name="to" value="${esc(`${d.tenant_id}/${d.username}`)}"${me ? ' aria-pressed="true" disabled' : ''}>${esc(d.label)}</button>`
+    })
+    .join('')
+  return `<form method="post" action="/demo/switch" class="demo-bar"><input type="hidden" name="csrf" value="${esc(f.csrf)}"><span>Demo, made-up data. See it as:</span>${buttons}</form>`
 }
 
 export function layout(f: Frame, body: string): string {
@@ -66,6 +88,7 @@ export function layout(f: Frame, body: string): string {
   ${a ? `<div class="who">${esc(a.display_name)} · ${esc(a.role)}</div>` : ''}
   ${nav}
 </header>
+${demoBar(f)}
 <main>
 <p id="outbox-note" role="status" hidden></p>
 ${body}
@@ -97,6 +120,7 @@ const CRANE = `<svg class="crane-art" viewBox="0 0 320 300" aria-hidden="true" f
 </svg>`
 
 export function loginPage(f: Frame, o: { company?: string; username?: string; error?: string }): string {
+  const first = f.demoPeople?.[0]
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -127,11 +151,12 @@ export function loginPage(f: Frame, o: { company?: string; username?: string; er
       <h2>Sign in</h2>
       ${o.error ? `<p class="alert stop" role="alert">${esc(o.error)}</p>` : ''}
       <form method="post" action="/login" class="stack">
-        <label>Company code<input name="company" autocomplete="organization" required value="${esc(o.company)}" autocapitalize="none" spellcheck="false"></label>
-        <label>User name<input name="username" autocomplete="username" required value="${esc(o.username)}" autocapitalize="none" spellcheck="false"></label>
+        <label>Company code<input name="company" autocomplete="organization" required value="${esc(o.company ?? first?.tenant_id)}" autocapitalize="none" spellcheck="false"></label>
+        <label>User name<input name="username" autocomplete="username" required value="${esc(o.username ?? first?.username)}" autocapitalize="none" spellcheck="false"></label>
         <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary">Sign in</button>
       </form>
+      ${first ? `<p class="login-fine">Demo with made-up data: company <code>${esc(first.tenant_id)}</code>, user <code>${esc(first.username)}</code>, and the demo password. Once in, the bar at the top switches between the manager, the inspectors, a crew member and a second company.</p>` : ''}
       <p class="login-fine">For authorized staff of the company only. Repeated failed sign-ins lock the account for a while.</p>
     </div>
     <p class="login-motto"><span>AI advises</span><span>Rules decide</span><span>People sign</span></p>
@@ -373,6 +398,9 @@ body{margin:0;font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-seri
 .nav{display:flex;gap:.25rem;flex-wrap:wrap;width:100%}
 .nav a,.nav .link{color:#fff;text-decoration:none;padding:.55rem .8rem;border-radius:8px;font-weight:600;background:none;border:0;font:inherit;cursor:pointer;min-height:44px}
 .nav a[aria-current=page]{background:#2c3644}
+.demo-bar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.5rem 1rem;background:#2a2410;border-bottom:1px solid #6b5a1e;color:#f3e3a8;font-size:.9rem}
+.demo-bar button{background:#3a3218;color:#fff;border:1px solid #6b5a1e;border-radius:8px;padding:.45rem .7rem;font:inherit;cursor:pointer;min-height:44px}
+.demo-bar button[aria-pressed=true]{background:#f0c040;color:#141a22;border-color:#f0c040;font-weight:700;cursor:default}
 .inline{display:inline;margin:0}
 main{max-width:980px;margin:0 auto;padding:1rem}
 h1{font-size:1.5rem;margin:.2rem 0}h2{font-size:1.15rem;margin:.2rem 0 .5rem}h3{margin:0;font-size:1.3rem}

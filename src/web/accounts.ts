@@ -112,15 +112,31 @@ export async function signIn(db: Db, tenantId: string, username: string, passwor
   )
   const ok = await verifyPassword(password, row?.password_hash ?? (await NOBODY))
   if (!row || !ok) return null
+  return openSession(db, tenantId, row.id, now)
+}
+
+/**
+ * The demo's switch between its made-up people: a session for another of them,
+ * with no password. Only the demo's switch calls it, and only for someone
+ * already signed in as one of the demo's own accounts (see createApp).
+ */
+export async function demoSignInAs(db: Db, tenantId: string, username: string, now: Date = new Date()): Promise<{ cookie: string; expires: Date } | null> {
+  const [row] = await asTenant(db, { tenant_id: tenantId }, () =>
+    db.query<{ id: string }>('select id::text as id from app_account where tenant_id = $1 and username = $2 and active', [tenantId, username]),
+  )
+  return row ? openSession(db, tenantId, row.id, now) : null
+}
+
+async function openSession(db: Db, tenantId: string, accountId: string, now: Date): Promise<{ cookie: string; expires: Date }> {
   const token = randomBytes(32).toString('base64url')
   const expires = new Date(now.getTime() + SESSION_HOURS * 3600_000)
   await asTenant(db, { tenant_id: tenantId }, async () => {
     // Sessions that have run out go when their owner next signs in.
-    await db.query('delete from app_session where tenant_id = $1 and account_id = $2 and expires_at <= $3', [tenantId, row.id, now.toISOString()])
+    await db.query('delete from app_session where tenant_id = $1 and account_id = $2 and expires_at <= $3', [tenantId, accountId, now.toISOString()])
     await db.query('insert into app_session (token_hash, tenant_id, account_id, csrf_token, expires_at) values ($1, $2, $3, $4, $5)', [
       sha256(token),
       tenantId,
-      row.id,
+      accountId,
       randomBytes(24).toString('base64url'),
       expires.toISOString(),
     ])
