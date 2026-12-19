@@ -50,7 +50,9 @@ function demoBar(f: Frame): string {
       return `<button name="to" value="${esc(`${d.tenant_id}/${d.username}`)}"${me ? ' aria-pressed="true" disabled' : ''}>${esc(d.label)}</button>`
     })
     .join('')
-  return `<form method="post" action="/demo/switch" class="demo-bar"><input type="hidden" name="csrf" value="${esc(f.csrf)}"><span>Demo, made-up data. See it as:</span>${buttons}</form>`
+  const current = f.demoPeople.find((d) => d.tenant_id === a.tenant_id && d.username === a.username)
+  // Closed until opened, so on a phone it takes one line; a <details> needs no script.
+  return `<details class="demo-bar"><summary><span>Demo, made-up data. Seeing it as <strong>${esc(current?.label ?? a.display_name)}</strong></span><span class="demo-open">Switch person</span></summary><form method="post" action="/demo/switch"><input type="hidden" name="csrf" value="${esc(f.csrf)}">${buttons}</form></details>`
 }
 
 export function layout(f: Frame, body: string): string {
@@ -398,7 +400,14 @@ body{margin:0;font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-seri
 .nav{display:flex;gap:.25rem;flex-wrap:wrap;width:100%}
 .nav a,.nav .link{color:#fff;text-decoration:none;padding:.55rem .8rem;border-radius:8px;font-weight:600;background:none;border:0;font:inherit;cursor:pointer;min-height:44px}
 .nav a[aria-current=page]{background:#2c3644}
-.demo-bar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;padding:.5rem 1rem;background:#2a2410;border-bottom:1px solid #6b5a1e;color:#f3e3a8;font-size:.9rem}
+.demo-bar{margin:0;background:#2a2410;border-bottom:1px solid #6b5a1e;color:#f3e3a8;font-size:.9rem}
+.demo-bar summary{color:#f3e3a8;font-weight:400;background:none;display:flex;flex-wrap:wrap;gap:.3rem .8rem;align-items:center;justify-content:space-between;padding:.5rem 1rem;min-height:44px;cursor:pointer;list-style:none}
+.demo-bar summary::-webkit-details-marker{display:none}
+.demo-bar strong{color:#fff}
+.demo-open{border:1px solid #6b5a1e;border-radius:8px;padding:.35rem .7rem;color:#fff;white-space:nowrap}
+.demo-open::after{content:" ▾"}
+.demo-bar[open] .demo-open::after{content:" ▴"}
+.demo-bar form{display:flex;flex-wrap:wrap;gap:.4rem;padding:0 1rem .6rem}
 .demo-bar button{background:#3a3218;color:#fff;border:1px solid #6b5a1e;border-radius:8px;padding:.45rem .7rem;font:inherit;cursor:pointer;min-height:44px}
 .demo-bar button[aria-pressed=true]{background:#f0c040;color:#141a22;border-color:#f0c040;font-weight:700;cursor:default}
 .inline{display:inline;margin:0}

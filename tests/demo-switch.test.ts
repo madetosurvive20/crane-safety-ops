@@ -85,6 +85,8 @@ describe('the demo switch', () => {
     const cookie = await signIn(demo, 'pilot_lift', 'manager')
     const html = await (await get(demo, '/board', cookie)).text()
     expect(html).toContain('action="/demo/switch"')
+    // Folded into one line until opened.
+    expect(html).toMatch(/<details class="demo-bar"><summary>.*Seeing it as <strong>Sam Supervisor, manager<\/strong>/)
     expect(html).toMatch(/value="pilot_lift\/manager" aria-pressed="true" disabled>Sam Supervisor, manager/)
     expect(html).toContain('value="pilot_lift/casey">Casey Rigger, crew')
     expect(html).toContain('value="example_contractor/manager">Kim Owner, manager, second company')

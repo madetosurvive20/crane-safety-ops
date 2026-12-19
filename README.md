@@ -986,7 +986,7 @@ demo sends nothing and keeps each message in its own outbox, which the screen sh
 dates are counted from today, so the board always has one of each kind of line.
 
 One sign-in is enough to see every role: the sign-in page fills in company `pilot_lift`
-and user `manager`, and a bar under the menu on every page switches to any of the demo's
+and user `manager`, and a "Switch person" bar under the menu on every page (folded to one line until opened) switches to any of the demo's
 people (the inspectors, the crew member, or the second company's manager) without a
 password. Each is still a separate account, so every record names the person who made it,
 and the rules that keep one person from signing off their own work still apply. The bar is
